@@ -24,6 +24,19 @@ def collect_jobs(client: JobSearchClient, candidate: Candidate, days: int) -> li
     return list(unique.values())
 
 
+def deduplicate(rows: list[tuple[ScoredJob, str]]) -> list[tuple[ScoredJob, str]]:
+    seen: set[tuple[str, str, str]] = set()
+    unique = []
+    for row in rows:
+        job = row[0].job
+        key = (" ".join(job.employer.lower().split()), " ".join(job.title.lower().split()), job.city.lower())
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(row)
+    return unique
+
+
 def run_search(args: argparse.Namespace) -> int:
     rules = load_scoring()
     candidates = [c for c in load_candidates() if c.active]
@@ -64,8 +77,12 @@ def run_search(args: argparse.Namespace) -> int:
         if fresh and fetch_details:
             print()
         rows.sort(key=lambda row: row[0].score, reverse=True)
-        print(f"  {len(rows)} offers kept (score >= {min_score})")
-        results[candidate.name] = rows
+        rows = deduplicate(rows)
+        limit = rules.get("max_offers_per_candidate", 40)
+        print(f"  {len(rows)} offers kept (score >= {min_score}), top {min(limit, len(rows))} in main sheet")
+        results[candidate.name] = rows[:limit]
+        if rows[limit:]:
+            results[f"{candidate.name} - more"] = rows[limit:]
 
     history.save()
     path = write_report(results, OUTPUT_DIR)

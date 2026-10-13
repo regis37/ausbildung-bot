@@ -118,3 +118,13 @@ def test_uppercase_region_gets_bonus():
     lower = score_job(make_job(region="Thüringen"), make_candidate(), RULES, TODAY)
     upper = score_job(make_job(region="THUERINGEN"), make_candidate(), RULES, TODAY)
     assert lower.score == upper.score
+
+
+def test_agency_emails_are_ignored():
+    assert extract_emails("oschatz.berufsberatung@arbeitsagentur.de oder info@firma.de") == ["info@firma.de"]
+
+
+def test_appreciation_is_not_visa_keyword():
+    plain = score_job(make_job(description="kontakt@firma.de"), make_candidate(), RULES, TODAY)
+    praise = score_job(make_job(description="Anerkennung und Wertschätzung. kontakt@firma.de"), make_candidate(), RULES, TODAY)
+    assert plain.score == praise.score

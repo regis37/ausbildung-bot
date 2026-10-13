@@ -1,63 +1,65 @@
-base_score: 50
-min_score_to_list: 45
+base_score: 40
+min_score_to_list: 55
+max_offers_per_candidate: 40
 published_within_days: 30
 fetch_descriptions: true
 
 start_date:
   visa_lead_months: 5
   too_soon: -30
-  ok: 10
+  ok: 5
 
 posting_age_bonus:
-  21: 5
-  45: 10
+  21: 3
+  45: 6
+  90: 8
 
 contact:
   email_found: 15
-  no_email: -5
+  no_email: -10
 
 language_too_high: -25
 
 regions:
   preferred_bonus: 10
   bonus:
-    Bayern: 5
-    Baden-Württemberg: 5
-    Thüringen: 8
-    Sachsen: 8
-    Sachsen-Anhalt: 8
-    Mecklenburg-Vorpommern: 8
-    Brandenburg: 6
+    Bayern: 4
+    Baden-Württemberg: 4
+    Thüringen: 6
+    Sachsen: 6
+    Sachsen-Anhalt: 6
+    Mecklenburg-Vorpommern: 6
+    Brandenburg: 5
   big_cities: [Berlin, Hamburg, München, Köln, Frankfurt am Main, Stuttgart, Düsseldorf]
   big_city_penalty: -5
 
 keywords:
   positive:
-    "international|ausländische Bewerber|aus dem Ausland|alle Nationalitäten|weltoffen": 15
-    "Unterkunft|Wohnheim|Wohnung wird|Wohnmöglichkeit|Zimmer": 10
-    "Sprachkurs|Deutschkurs|Sprachförderung": 8
-    "Visum|Visa|Einreise|Anerkennung": 10
-    "Familienbetrieb|Handwerksbetrieb|kleines Team|familiär": 5
+    "internationale (Bewerb|Auszubild|Azubi|Fachkr)|ausländische (Bewerb|Auszubild|Azubi)|aus dem Ausland|alle Nationalitäten|aus allen (Ländern|Nationen)|Herkunft (spielt )?keine Rolle|weltoffen": 20
+    "Unterkunft|Wohnheim|Wohnung (wird|kann|stellen)|Wohnmöglichkeit|Personalwohn|Mitarbeiterwohn|Azubi-?(WG|Wohn)|Zimmer (wird|kann|zur Verfügung)": 12
+    "Visum|Visa\\b|Einreise|Anerkennungsverfahren|Aufenthaltstitel|Integrationskurs|Integration (ausländischer|internationaler)": 12
+    "Sprachkurs|Deutschkurs|Sprachförderung|Sprachunterricht": 8
+    "Familienbetrieb|Handwerksbetrieb|kleines Team|familiär": 4
     "Video(call|gespräch|interview)|Online-(Vorstellungs)?gespräch|virtuell": 5
   negative:
-    "Praktikum vorab|Probearbeiten|Schnuppertag|Probetag": -10
+    "Praktikum vorab|Probearbeiten|Schnuppertag|Probetag|Schnupperpraktikum": -10
     "persönlich(es)? Vorstellungsgespräch vor Ort": -10
     "nur Bewerber aus der Region|wohnhaft in": -15
+    "Arbeitserlaubnis (ist )?(erforderlich|vorausgesetzt|zwingend)|gültige Arbeitserlaubnis": -20
     "Führerschein (Klasse B )?(erforderlich|zwingend|Voraussetzung)": -10
+    "über unser (Online-|Karriere-?)?(Portal|Bewerbungsportal)|ausschließlich online|Online-Bewerbungsformular": -8
     "Duales Studium": -30
 
 domains:
   nursing:
     positive:
-      "Pflegeheim|Seniorenheim|Altenheim|Senioren(zentrum|residenz)": 5
-      "Klinik|Krankenhaus|Klinikum": 3
-      "ambulant": 2
-      "Ausbildungsvergütung|TVöD|Tarif": 3
+      "Pflegeheim|Seniorenheim|Altenheim|Senioren(zentrum|residenz)|Altenpflege": 4
+      "Klinik|Krankenhaus|Klinikum": 2
     negative:
       "Studium|Hebamme": -20
   metal:
     positive:
-      "SHK|Sanitär|Heizung|Rohrleitung|Anlagenbau": 10
-      "Schweißen|Schweißer|Stahlbau|Metallbau": 5
+      "SHK|Sanitär|Heizung|Rohrleitung|Anlagenbau|Behälterbau|Apparatebau": 8
+      "Stahlbau|Schweißfachbetrieb": 3
     negative:
       "Realschulabschluss (erforderlich|vorausgesetzt)|Abitur (erforderlich|vorausgesetzt)|Bildungsabschluss: (ABITUR|FACHHOCHSCHULREIFE)": -10

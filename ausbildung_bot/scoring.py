@@ -5,6 +5,7 @@ from datetime import date
 from .api import Job
 from .config import Candidate
 
+IGNORED_EMAIL_DOMAINS = ("arbeitsagentur.de", "jobcenter-ge.de", "example.com")
 EMAIL_PATTERN = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 LANGUAGE_LEVELS = {"A1": 1, "A2": 2, "B1": 3, "B2": 4, "C1": 5, "C2": 6}
 
@@ -22,6 +23,8 @@ def extract_emails(text: str) -> list[str]:
     found = []
     for email in EMAIL_PATTERN.findall(text or ""):
         email = email.strip(".").lower()
+        if email.endswith(IGNORED_EMAIL_DOMAINS):
+            continue
         if email not in found:
             found.append(email)
     return found
@@ -84,7 +87,7 @@ def score_job(job: Job, candidate: Candidate, rules: dict, today: date | None = 
 
     if job.published:
         age_days = (today - job.published).days
-        for threshold, bonus in sorted(rules.get("posting_age_bonus", {}).items(), reverse=True):
+        for threshold, bonus in sorted(rules.get("posting_age_bonus", {}).items(), key=lambda item: int(item[0]), reverse=True):
             if age_days >= int(threshold):
                 score += bonus
                 reasons.append(f"+{bonus} posted {age_days} days ago (hard to fill)")
