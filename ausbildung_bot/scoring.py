@@ -27,6 +27,18 @@ def extract_emails(text: str) -> list[str]:
     return found
 
 
+def normalize_region(value: str) -> str:
+    value = (value or "").lower()
+    for source, target in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+        value = value.replace(source, target)
+    return re.sub(r"[^a-z]", "", value)
+
+
+def _region_in(region: str, regions) -> bool:
+    key = normalize_region(region)
+    return bool(key) and any(normalize_region(r) == key for r in regions)
+
+
 def _months_between(start: date, end: date) -> float:
     return (end - start).days / 30.44
 
@@ -55,7 +67,7 @@ def score_job(job: Job, candidate: Candidate, rules: dict, today: date | None = 
     for keyword in candidate.excluded_keywords:
         if _match(keyword, text):
             return ScoredJob(job, 0, [f"excluded keyword '{keyword}'"], excluded=True)
-    if job.region and job.region in candidate.excluded_regions:
+    if _region_in(job.region, candidate.excluded_regions):
         return ScoredJob(job, 0, [f"excluded region {job.region}"], excluded=True)
 
     start_rules = rules.get("start_date", {})
@@ -88,11 +100,14 @@ def score_job(job: Job, candidate: Candidate, rules: dict, today: date | None = 
         reasons.append("no email in ad")
 
     region_rules = rules.get("regions", {})
-    if job.region in candidate.preferred_regions:
+    if _region_in(job.region, candidate.preferred_regions):
         bonus = region_rules.get("preferred_bonus", 10)
         score += bonus
         reasons.append(f"+{bonus} preferred region {job.region}")
-    region_bonus = region_rules.get("bonus", {}).get(job.region)
+    region_bonus = next(
+        (value for name, value in region_rules.get("bonus", {}).items() if normalize_region(name) == normalize_region(job.region)),
+        None,
+    )
     if region_bonus:
         score += region_bonus
         reasons.append(f"+{region_bonus} region {job.region}")

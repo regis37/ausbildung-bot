@@ -94,3 +94,27 @@ def test_title_filter_excludes_unrelated_offers():
     job = make_job(title="Ausbildung Kaufmann im Einzelhandel", occupation="Kaufmann/-frau")
     result = score_job(job, make_candidate(title_filter="Pflege"), RULES, TODAY)
     assert result.excluded
+
+
+def test_v6_search_item_parsing():
+    item = {
+        "stellenangebotsTitel": "Metallbauer (m/w/d)",
+        "eintrittszeitraum": {"von": "2027-09-01"},
+        "stellenlokationen": [{"adresse": {"plz": "94327", "ort": "Bogen, Niederbayern", "region": "BAYERN"}}],
+        "datumErsteVeroeffentlichung": "2026-10-13",
+        "hauptberuf": "Metallbauer/in - Konstruktionstechnik",
+        "firma": "Franz Prebeck  GmbH & Co. KG",
+        "referenznummer": "10000-1208264592-S",
+        "alleBerufe": ["Metallbauer/in - Konstruktionstechnik"],
+    }
+    job = _job_from_search_item(item)
+    assert job.refnr == "10000-1208264592-S"
+    assert job.employer == "Franz Prebeck GmbH & Co. KG"
+    assert job.start_date == date(2027, 9, 1)
+    assert job.region == "BAYERN"
+
+
+def test_uppercase_region_gets_bonus():
+    lower = score_job(make_job(region="Thüringen"), make_candidate(), RULES, TODAY)
+    upper = score_job(make_job(region="THUERINGEN"), make_candidate(), RULES, TODAY)
+    assert lower.score == upper.score

@@ -47,6 +47,10 @@ def run_search(args: argparse.Namespace) -> int:
         print(f"  {len(fresh)} new offers to score")
         rows: list[tuple[ScoredJob, str]] = []
         for index, job in enumerate(fresh, start=1):
+            prescore = score_job(job, candidate, rules)
+            if prescore.excluded:
+                history.record(candidate.id, job.refnr, job.employer, 0)
+                continue
             if fetch_details:
                 job.description = client.fetch_description(job)
                 print(f"\r  details {index}/{len(fresh)}", end="", flush=True)
@@ -77,9 +81,14 @@ def main() -> int:
     search.add_argument("--days", type=int, help="offers published within N days")
     search.add_argument("--all", action="store_true", help="include offers already seen")
     search.add_argument("--no-details", action="store_true", help="skip fetching full descriptions")
+    sub.add_parser("probe", help="check which API endpoints respond")
     args = parser.parse_args()
     if args.command == "search":
         return run_search(args)
+    if args.command == "probe":
+        for line in JobSearchClient().probe(OUTPUT_DIR):
+            print(line)
+        return 0
     return 1
 
 

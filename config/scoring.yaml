@@ -60,4 +60,4 @@ domains:
       "SHK|Sanitär|Heizung|Rohrleitung|Anlagenbau": 10
       "Schweißen|Schweißer|Stahlbau|Metallbau": 5
     negative:
-      "Realschulabschluss (erforderlich|vorausgesetzt)|Abitur (erforderlich|vorausgesetzt)": -10
+      "Realschulabschluss (erforderlich|vorausgesetzt)|Abitur (erforderlich|vorausgesetzt)|Bildungsabschluss: (ABITUR|FACHHOCHSCHULREIFE)": -10
