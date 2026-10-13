@@ -1,0 +1,96 @@
+from datetime import date
+
+from ausbildung_bot.api import Job, _job_from_search_item
+from ausbildung_bot.config import Candidate, SearchQuery, load_scoring
+from ausbildung_bot.scoring import extract_emails, score_job
+
+TODAY = date(2026, 10, 13)
+RULES = load_scoring()
+
+
+def make_candidate(**overrides) -> Candidate:
+    values = dict(
+        id="test",
+        name="Test",
+        domain="nursing",
+        status="active",
+        german_level="B2",
+        earliest_start=date(2027, 4, 1),
+        searches=[SearchQuery("Pflegefachfrau")],
+    )
+    values.update(overrides)
+    return Candidate(**values)
+
+
+def make_job(**overrides) -> Job:
+    values = dict(
+        refnr="10000-1",
+        title="Ausbildung Pflegefachfrau",
+        occupation="Pflegefachmann/-frau",
+        employer="Seniorenheim Sonnenhof",
+        postal_code="07743",
+        city="Jena",
+        region="Thüringen",
+        published=date(2026, 8, 1),
+        start_date=date(2027, 9, 1),
+        description="",
+    )
+    values.update(overrides)
+    return Job(**values)
+
+
+def test_extract_emails_deduplicates():
+    assert extract_emails("Mail an Info@Firma.de oder info@firma.de.") == ["info@firma.de"]
+
+
+def test_good_offer_scores_high():
+    job = make_job(description="Internationale Bewerber willkommen. Unterkunft wird gestellt. bewerbung@sonnenhof.de")
+    result = score_job(job, make_candidate(), RULES, TODAY)
+    assert result.score >= 90
+    assert result.emails == ["bewerbung@sonnenhof.de"]
+
+
+def test_start_too_soon_is_penalised():
+    early = score_job(make_job(start_date=date(2026, 12, 1)), make_candidate(), RULES, TODAY)
+    late = score_job(make_job(start_date=date(2027, 9, 1)), make_candidate(), RULES, TODAY)
+    assert early.score < late.score
+
+
+def test_higher_language_requirement_is_penalised():
+    normal = score_job(make_job(description="Deutsch B2"), make_candidate(), RULES, TODAY)
+    strict = score_job(make_job(description="Deutschkenntnisse C1 erforderlich"), make_candidate(), RULES, TODAY)
+    assert strict.score < normal.score
+
+
+def test_excluded_keyword_removes_offer():
+    result = score_job(make_job(description="Nachtdienst"), make_candidate(excluded_keywords=["Nachtdienst"]), RULES, TODAY)
+    assert result.excluded
+
+
+def test_domain_rules_apply_only_to_their_domain():
+    job = make_job(title="Ausbildung Anlagenmechaniker SHK", description="Sanitär und Heizung")
+    metal = score_job(job, make_candidate(domain="metal"), RULES, TODAY)
+    nursing = score_job(job, make_candidate(domain="nursing"), RULES, TODAY)
+    assert metal.score > nursing.score
+
+
+def test_search_item_parsing():
+    item = {
+        "refnr": "10000-123-S",
+        "titel": "Metallbauer",
+        "beruf": "Metallbauer/in",
+        "arbeitgeber": "Metallbau GmbH",
+        "arbeitsort": {"plz": "96184", "ort": "Rentweinsdorf", "region": "Bayern"},
+        "aktuelleVeroeffentlichungsdatum": "2026-09-14",
+        "eintrittsdatum": "2027-08-02",
+    }
+    job = _job_from_search_item(item)
+    assert job.region == "Bayern"
+    assert job.start_date == date(2027, 8, 2)
+    assert job.url.endswith("10000-123-S")
+
+
+def test_title_filter_excludes_unrelated_offers():
+    job = make_job(title="Ausbildung Kaufmann im Einzelhandel", occupation="Kaufmann/-frau")
+    result = score_job(job, make_candidate(title_filter="Pflege"), RULES, TODAY)
+    assert result.excluded

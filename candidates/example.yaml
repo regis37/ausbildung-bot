@@ -1,0 +1,17 @@
+id: firstname-lastname
+name: Firstname Lastname
+status: active
+domain: nursing
+german_level: B2
+earliest_start: 2027-04-01
+mailbox:
+  provider: gmail
+  address: firstname.lastname@gmail.com
+title_filter: "Pflege"
+searches:
+  - Pflegefachfrau
+  - query: Pflegefachassistent
+    location: Bayern
+preferred_regions: []
+excluded_regions: []
+excluded_keywords: []

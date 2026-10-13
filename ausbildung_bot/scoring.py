@@ -1,0 +1,122 @@
+import re
+from dataclasses import dataclass, field
+from datetime import date
+
+from .api import Job
+from .config import Candidate
+
+EMAIL_PATTERN = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+LANGUAGE_LEVELS = {"A1": 1, "A2": 2, "B1": 3, "B2": 4, "C1": 5, "C2": 6}
+
+
+@dataclass
+class ScoredJob:
+    job: Job
+    score: int
+    reasons: list[str] = field(default_factory=list)
+    emails: list[str] = field(default_factory=list)
+    excluded: bool = False
+
+
+def extract_emails(text: str) -> list[str]:
+    found = []
+    for email in EMAIL_PATTERN.findall(text or ""):
+        email = email.strip(".").lower()
+        if email not in found:
+            found.append(email)
+    return found
+
+
+def _months_between(start: date, end: date) -> float:
+    return (end - start).days / 30.44
+
+
+def _match(pattern: str, text: str) -> bool:
+    return re.search(pattern, text, flags=re.IGNORECASE) is not None
+
+
+def _apply_keywords(rules: dict, text: str, reasons: list[str]) -> int:
+    total = 0
+    for pattern, weight in (rules or {}).items():
+        if _match(pattern, text):
+            total += weight
+            reasons.append(f"{'+' if weight >= 0 else ''}{weight} '{pattern}'")
+    return total
+
+
+def score_job(job: Job, candidate: Candidate, rules: dict, today: date | None = None) -> ScoredJob:
+    today = today or date.today()
+    text = " ".join([job.title, job.occupation, job.employer, job.description])
+    reasons: list[str] = []
+    score = rules.get("base_score", 50)
+
+    if candidate.title_filter and not _match(candidate.title_filter, f"{job.title} {job.occupation}"):
+        return ScoredJob(job, 0, ["title does not match target occupations"], excluded=True)
+    for keyword in candidate.excluded_keywords:
+        if _match(keyword, text):
+            return ScoredJob(job, 0, [f"excluded keyword '{keyword}'"], excluded=True)
+    if job.region and job.region in candidate.excluded_regions:
+        return ScoredJob(job, 0, [f"excluded region {job.region}"], excluded=True)
+
+    start_rules = rules.get("start_date", {})
+    earliest = candidate.earliest_start
+    lead_months = start_rules.get("visa_lead_months", 5)
+    if job.start_date:
+        months = _months_between(today, job.start_date)
+        if months < lead_months or (earliest and job.start_date < earliest):
+            score += start_rules.get("too_soon", -30)
+            reasons.append(f"start {job.start_date:%d.%m.%Y} too soon for visa")
+        else:
+            score += start_rules.get("ok", 10)
+            reasons.append(f"start {job.start_date:%d.%m.%Y} leaves time for visa")
+
+    if job.published:
+        age_days = (today - job.published).days
+        for threshold, bonus in sorted(rules.get("posting_age_bonus", {}).items(), reverse=True):
+            if age_days >= int(threshold):
+                score += bonus
+                reasons.append(f"+{bonus} posted {age_days} days ago (hard to fill)")
+                break
+
+    emails = extract_emails(job.description)
+    contact = rules.get("contact", {})
+    if emails:
+        score += contact.get("email_found", 15)
+        reasons.append("email contact found")
+    else:
+        score += contact.get("no_email", -5)
+        reasons.append("no email in ad")
+
+    region_rules = rules.get("regions", {})
+    if job.region in candidate.preferred_regions:
+        bonus = region_rules.get("preferred_bonus", 10)
+        score += bonus
+        reasons.append(f"+{bonus} preferred region {job.region}")
+    region_bonus = region_rules.get("bonus", {}).get(job.region)
+    if region_bonus:
+        score += region_bonus
+        reasons.append(f"+{region_bonus} region {job.region}")
+    if job.city and any(job.city.lower().startswith(c.lower()) for c in region_rules.get("big_cities", [])):
+        penalty = region_rules.get("big_city_penalty", -5)
+        score += penalty
+        reasons.append(f"{penalty} big city {job.city}")
+
+    candidate_level = LANGUAGE_LEVELS.get(candidate.german_level.upper(), 3)
+    for level, value in LANGUAGE_LEVELS.items():
+        if value > candidate_level and _match(rf"\b{level}\b", job.description):
+            penalty = rules.get("language_too_high", -25)
+            score += penalty
+            reasons.append(f"{penalty} asks for German {level}")
+            break
+    if _match(r"muttersprach|verhandlungssicher", job.description):
+        penalty = rules.get("language_too_high", -25)
+        score += penalty
+        reasons.append(f"{penalty} native-level German required")
+
+    score += _apply_keywords(rules.get("keywords", {}).get("positive"), text, reasons)
+    score += _apply_keywords(rules.get("keywords", {}).get("negative"), text, reasons)
+    domain_rules = rules.get("domains", {}).get(candidate.domain, {})
+    score += _apply_keywords(domain_rules.get("positive"), text, reasons)
+    score += _apply_keywords(domain_rules.get("negative"), text, reasons)
+
+    return ScoredJob(job, max(0, min(100, score)), reasons, emails)

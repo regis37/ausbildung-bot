@@ -1,0 +1,63 @@
+base_score: 50
+min_score_to_list: 45
+published_within_days: 30
+fetch_descriptions: true
+
+start_date:
+  visa_lead_months: 5
+  too_soon: -30
+  ok: 10
+
+posting_age_bonus:
+  21: 5
+  45: 10
+
+contact:
+  email_found: 15
+  no_email: -5
+
+language_too_high: -25
+
+regions:
+  preferred_bonus: 10
+  bonus:
+    Bayern: 5
+    Baden-Württemberg: 5
+    Thüringen: 8
+    Sachsen: 8
+    Sachsen-Anhalt: 8
+    Mecklenburg-Vorpommern: 8
+    Brandenburg: 6
+  big_cities: [Berlin, Hamburg, München, Köln, Frankfurt am Main, Stuttgart, Düsseldorf]
+  big_city_penalty: -5
+
+keywords:
+  positive:
+    "international|ausländische Bewerber|aus dem Ausland|alle Nationalitäten|weltoffen": 15
+    "Unterkunft|Wohnheim|Wohnung wird|Wohnmöglichkeit|Zimmer": 10
+    "Sprachkurs|Deutschkurs|Sprachförderung": 8
+    "Visum|Visa|Einreise|Anerkennung": 10
+    "Familienbetrieb|Handwerksbetrieb|kleines Team|familiär": 5
+    "Video(call|gespräch|interview)|Online-(Vorstellungs)?gespräch|virtuell": 5
+  negative:
+    "Praktikum vorab|Probearbeiten|Schnuppertag|Probetag": -10
+    "persönlich(es)? Vorstellungsgespräch vor Ort": -10
+    "nur Bewerber aus der Region|wohnhaft in": -15
+    "Führerschein (Klasse B )?(erforderlich|zwingend|Voraussetzung)": -10
+    "Duales Studium": -30
+
+domains:
+  nursing:
+    positive:
+      "Pflegeheim|Seniorenheim|Altenheim|Senioren(zentrum|residenz)": 5
+      "Klinik|Krankenhaus|Klinikum": 3
+      "ambulant": 2
+      "Ausbildungsvergütung|TVöD|Tarif": 3
+    negative:
+      "Studium|Hebamme": -20
+  metal:
+    positive:
+      "SHK|Sanitär|Heizung|Rohrleitung|Anlagenbau": 10
+      "Schweißen|Schweißer|Stahlbau|Metallbau": 5
+    negative:
+      "Realschulabschluss (erforderlich|vorausgesetzt)|Abitur (erforderlich|vorausgesetzt)": -10
