@@ -25,6 +25,7 @@ class Job:
     published: date | None
     start_date: date | None
     description: str = ""
+    occupations: list[str] = field(default_factory=list)
     raw: dict = field(default_factory=dict, repr=False)
 
     @property
@@ -57,6 +58,7 @@ def _job_from_search_item(item: dict) -> Job:
             region=address.get("region", ""),
             published=_parse_date(item.get("datumErsteVeroeffentlichung")),
             start_date=_parse_date(start),
+            occupations=[o for o in occupations if o],
             raw=item,
         )
     location = item.get("arbeitsort") or {}
@@ -70,6 +72,7 @@ def _job_from_search_item(item: dict) -> Job:
         region=location.get("region", ""),
         published=_parse_date(item.get("aktuelleVeroeffentlichungsdatum")),
         start_date=_parse_date(item.get("eintrittsdatum")),
+        occupations=[item["beruf"]] if item.get("beruf") else [],
         raw=item,
     )
 

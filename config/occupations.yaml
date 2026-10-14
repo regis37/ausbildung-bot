@@ -1,0 +1,17 @@
+domains:
+  nursing:
+    label: Nursing
+    occupations:
+      - search: Pflegefachfrau
+        match: "Pflegefachmann/-frau"
+  metal:
+    label: Metalworking
+    occupations:
+      - search: Metallbauer
+        match: "Metallbauer/in"
+      - search: Konstruktionsmechaniker
+        match: "Konstruktionsmechaniker/in"
+      - search: Anlagenmechaniker
+        match: "Anlagenmechaniker/in"
+      - search: Industriemechaniker
+        match: "Industriemechaniker/in"

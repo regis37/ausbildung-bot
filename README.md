@@ -1,58 +1,61 @@
 # ausbildung-bot
 
-Outil en ligne de commande qui **cherche, note et classe automatiquement des offres d'Ausbildung** en Allemagne pour plusieurs candidats, dans plusieurs domaines (soins, métal, …).
+Command-line tool that **finds, scores and ranks German apprenticeship (Ausbildung) offers** for several candidates across several fields (nursing, metalworking, …).
 
-Il a été conçu pour accompagner des candidats qui se trouvent encore à l'étranger (Cameroun) : le score favorise les employeurs qui ont le plus de chances d'accepter une candidature internationale (logement, visa, candidats étrangers bienvenus, contact par mail, début de formation assez tardif pour le visa…).
+It is built for candidates who still live abroad (e.g. Cameroon). The score favours employers that are most likely to accept an international application: accommodation offered, visa support, foreign applicants welcome, e-mail contact, and a start date late enough to obtain a visa.
 
-> Statut : la **recherche + notation + rapport Excel** fonctionne. La génération des lettres et des brouillons de mails est prévue (voir [Feuille de route](#feuille-de-route)).
+> Status: **search, scoring and Excel report** are working. Cover letters and e-mail drafts are planned (see [Roadmap](#roadmap)).
 
 ---
 
-## Sommaire
+## Table of contents
 
-1. [Fonctionnement en bref](#fonctionnement-en-bref)
+1. [How it works](#how-it-works)
 2. [Installation](#installation)
-3. [Utilisation](#utilisation)
-4. [Structure du projet](#structure-du-projet)
-5. [Configuration d'un candidat](#configuration-dun-candidat)
-6. [Le système de score](#le-système-de-score)
-7. [Le rapport Excel](#le-rapport-excel)
-8. [L'API de la Bundesagentur für Arbeit](#lapi-de-la-bundesagentur-für-arbeit)
-9. [Adapter le projet](#adapter-le-projet)
-10. [Données personnelles](#données-personnelles)
-11. [Dépannage](#dépannage)
-12. [Conventions de code](#conventions-de-code)
-13. [Feuille de route](#feuille-de-route)
+3. [Usage](#usage)
+4. [Adding a candidate](#adding-a-candidate)
+5. [Domains and occupations](#domains-and-occupations)
+6. [Naming conventions](#naming-conventions)
+7. [Project structure](#project-structure)
+8. [Candidate profile reference](#candidate-profile-reference)
+9. [Scoring](#scoring)
+10. [Excel report](#excel-report)
+11. [Bundesagentur für Arbeit API](#bundesagentur-für-arbeit-api)
+12. [Extending the project](#extending-the-project)
+13. [Personal data](#personal-data)
+14. [Troubleshooting](#troubleshooting)
+15. [Code conventions](#code-conventions)
+16. [Roadmap](#roadmap)
 
 ---
 
-## Fonctionnement en bref
+## How it works
 
 ```mermaid
 flowchart LR
-    A[candidates/*.yaml] --> B[Recherche API BA<br/>v6 /jobs]
-    B --> C[Filtre titre +<br/>mots exclus]
-    C --> D[Détails de l'offre<br/>v4 /jobdetails]
+    A[candidates/*.yaml] --> B[BA search API<br/>v6 /jobs]
+    B --> C[Title filter +<br/>excluded keywords]
+    C --> D[Offer details<br/>v4 /jobdetails]
     D --> E[Score 0–100<br/>config/scoring.yaml]
-    E --> F[Dédoublonnage +<br/>tri]
-    F --> G[output/AAAA-MM-JJ_offers.xlsx]
+    E --> F[Deduplicate +<br/>sort]
+    F --> G[output/YYYY-MM-DD_offers.xlsx]
     E --> H[data/history.json]
 ```
 
-Pour chaque candidat actif :
+For every active candidate:
 
-1. **Recherche** : chaque métier listé dans sa fiche est cherché sur la Jobbörse de la Bundesagentur für Arbeit (offres d'Ausbildung uniquement, sans intérim ni agences privées).
-2. **Filtre rapide** : les offres dont le titre ne correspond pas au métier visé, ou qui contiennent un mot exclu, sont écartées *avant* de télécharger leur description (gain de temps).
-3. **Détails** : la description complète est récupérée (pour trouver l'adresse mail et les mots-clés).
-4. **Score** : chaque offre reçoit un score de 0 à 100 selon les règles de `config/scoring.yaml`.
-5. **Rapport** : les meilleures offres sont écrites dans un fichier Excel, un onglet par candidat.
-6. **Historique** : chaque offre traitée est mémorisée dans `data/history.json` pour ne pas la proposer deux fois.
+1. **Search** – every occupation listed in the profile is searched on the Bundesagentur für Arbeit job board (apprenticeships only, no temp agencies, no private recruiters).
+2. **Pre-filter** – the API returns every offer that mentions the search word, including unrelated jobs. Each offer carries an official occupation label from the Bundesagentur (e.g. `Metallbauer/in - Konstruktionstechnik`). Offers whose label does not belong to the candidate's domain, or that contain an excluded keyword, are dropped automatically *before* their details are downloaded.
+3. **Details** – the full description is fetched (needed for e-mail addresses and keywords).
+4. **Score** – each offer gets a 0–100 score based on `config/scoring.yaml`.
+5. **Report** – the best offers are written to an Excel file, one sheet per candidate.
+6. **History** – every processed offer is stored in `data/history.json` so it is not proposed twice.
 
 ---
 
 ## Installation
 
-Prérequis : **Python 3.10+** et **Git**.
+Requirements: **Python 3.10+** and **Git**.
 
 ```powershell
 git clone https://github.com/regis37/ausbildung-bot.git
@@ -62,93 +65,187 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Sous Linux/macOS, remplacer `.venv\Scripts\activate` par `source .venv/bin/activate`.
+On Linux/macOS use `source .venv/bin/activate` instead of `.venv\Scripts\activate`.
 
-> L'environnement virtuel (`.venv`) ne se crée **qu'une seule fois**. Les fois suivantes, il suffit de l'activer.
-
-Ensuite, créer au moins une fiche candidat (voir [Configuration d'un candidat](#configuration-dun-candidat)).
+> The virtual environment is created **once**. Afterwards, only activate it.
 
 ---
 
-## Utilisation
+## Usage
 
-| Commande | Effet |
+| Command | Effect |
 |---|---|
-| `python -m ausbildung_bot search` | Cherche les **nouvelles** offres pour tous les candidats actifs et crée le rapport |
-| `python -m ausbildung_bot search --candidate tsafack-tracy` | Un seul candidat (valeur = champ `id` de sa fiche) |
-| `python -m ausbildung_bot search --days 60` | Offres publiées dans les 60 derniers jours (défaut : `published_within_days` dans `scoring.yaml`) |
-| `python -m ausbildung_bot search --all` | Re-note **toutes** les offres, y compris celles déjà vues (utile après avoir modifié le barème) |
-| `python -m ausbildung_bot search --no-details` | Sans télécharger les descriptions (rapide, mais score moins précis et pas d'adresses mail) |
-| `python -m ausbildung_bot probe` | Diagnostic de l'API : teste les endpoints et enregistre des réponses brutes dans `output/` |
-| `python -m pytest -q` | Lance les tests |
+| `python -m ausbildung_bot add-candidate` | Interactive wizard: creates a candidate profile and documents folder |
+| `python -m ausbildung_bot search` | Searches **new** offers for all active candidates and writes the report |
+| `python -m ausbildung_bot search --candidate tsafack-tracy` | Single candidate (value = `id` of the profile) |
+| `python -m ausbildung_bot search --days 60` | Offers published within the last 60 days (default: `published_within_days`) |
+| `python -m ausbildung_bot search --all` | Re-scores **all** offers, including ones already seen (use after changing the scoring rules) |
+| `python -m ausbildung_bot search --no-details` | Skips description download (fast, but less accurate and no e-mail addresses) |
+| `python -m ausbildung_bot probe` | API diagnostics: tests endpoints and saves raw responses to `output/` |
+| `python -m pytest -q` | Runs the test suite |
 
-Routine conseillée : **une fois par semaine**, lancer `search`, ouvrir le rapport, marquer les offres retenues.
+Recommended routine: **once a week**, run `search`, open the report, mark the offers to apply for.
 
-Le premier lancement peut prendre 10–15 minutes (des centaines de descriptions à télécharger). Les suivants ne traitent que les nouvelles offres.
+The first run can take 10–15 minutes (hundreds of descriptions to download). Later runs only process new offers.
+
+**Ctrl+C** stops any command at any time:
+- during `search`, progress is saved and a partial report is written;
+- during `add-candidate`, nothing is written (files are only created at the very end).
 
 ---
 
-## Structure du projet
+## Adding a candidate
+
+```powershell
+python -m ausbildung_bot add-candidate
+```
+
+Fields with a fixed set of valid values are shown as **numbered lists**. Answer with one number, several numbers separated by commas (`2,13`), the exact value, or `all`. Values outside the list are rejected.
+
+| Prompt | Input type | Options |
+|---|---|---|
+| First name(s), last name(s) | free text | – |
+| Domain | one number | domains in `config/occupations.yaml` |
+| German level | one number (default B2) | A1–C2 |
+| Earliest possible start | date `YYYY-MM-DD` or empty | – |
+| Mailbox provider | one number | gmail, yahoo, outlook, gmx, web.de, other |
+| Mailbox address | free text (validated) | – |
+| Preferred / excluded federal states | several numbers or empty | the 16 German federal states |
+| Excluded keywords | free text, comma-separated | – |
+
+The occupations to search are **not asked**: they come from the chosen domain (see [Domains and occupations](#domains-and-occupations)).
+
+The wizard then:
+
+- creates `candidates/<id>.yaml`,
+- creates `documents/<id>/` for the application documents,
+- prints the command to run the first search.
+
+An existing profile is never overwritten unless `--force` is given. The profile can be edited by hand afterwards.
+
+---
+
+## Domains and occupations
+
+`config/occupations.yaml` defines, for each domain, which occupations are searched and which official labels are kept. It is maintained by the developer, not by the end user.
+
+```yaml
+domains:
+  metal:
+    label: Metalworking
+    occupations:
+      - search: Metallbauer
+        match: "Metallbauer/in"
+      - search: Industriemechaniker
+        match: "Industriemechaniker/in"
+```
+
+| Key | Meaning |
+|---|---|
+| `domains.<key>` | Domain key used in candidate profiles and in `scoring.yaml` → `domains:` |
+| `label` | Display name in the wizard |
+| `occupations[].search` | Word sent to the search API (`was` parameter) |
+| `occupations[].match` | Regex matched against the official occupation label of each offer. Offers matching no `match` of the domain are dropped |
+
+Example: searching `Metallbauer` returns ~1,900 offers, labelled `Metallbauer/in - Konstruktionstechnik`, `Metallbauer/in - Nutzfahrzeugbau`, but also a few `Lokführer/in` or `Bachelor of Engineering`. The `match` pattern `Metallbauer/in` keeps the first two and drops the others.
+
+If an offer has no official label, its title is used instead.
+
+A profile may still override the domain search words with its own `searches` list (see [Candidate profile reference](#candidate-profile-reference)).
+
+---
+
+## Naming conventions
+
+| Item | Rule | Example |
+|---|---|---|
+| Candidate `id` | `<last-name>-<first-name>`, lowercase, accents removed, spaces and special characters replaced by `-` | `Tracy Rymainta Tsafack` → `tsafack-tracy-rymainta` |
+| Profile file | `candidates/<id>.yaml` | `candidates/tsafack-tracy-rymainta.yaml` |
+| Documents folder | `documents/<id>/` | `documents/tsafack-tracy-rymainta/` |
+| Domain key | short English word, lowercase | `nursing`, `metal`, `gastronomy` |
+| Report | `output/<date>_offers.xlsx` | `output/2026-10-14_offers.xlsx` |
+
+The `id` is the key that links everything: profile, documents, history and `--candidate`. **Do not change an `id` once offers have been processed**, otherwise the history no longer matches. Profiles created by hand may use a shorter `id` (e.g. `tsafack-tracy`) as long as the file name and documents folder use the same value.
+
+---
+
+## Project structure
 
 ```
 ausbildung-bot/
-├── ausbildung_bot/          Code source (package Python)
-│   ├── __main__.py          Point d'entrée CLI : commandes search / probe, orchestration
-│   ├── api.py               Client de l'API Jobbörse (recherche, détails, diagnostic)
-│   ├── config.py            Chargement des fiches candidats et du barème, chemins du projet
-│   ├── scoring.py           Calcul du score d'une offre + extraction des e-mails
-│   ├── history.py           Mémoire des offres déjà vues (data/history.json)
-│   └── report.py            Génération du fichier Excel
-├── candidates/              Fiches candidats (YAML) — NON versionnées sauf example.yaml
-│   └── example.yaml         Modèle à copier
+├── ausbildung_bot/          Source package
+│   ├── __main__.py          CLI entry point: search / add-candidate / probe
+│   ├── api.py               Job board API client (search, details, diagnostics)
+│   ├── candidates.py        Candidate creation: id generation, validation, file creation
+│   ├── prompts.py           Interactive prompts: numbered single/multiple choice, dates, lists
+│   ├── config.py            Loads candidate profiles and scoring rules, project paths
+│   ├── scoring.py           Offer scoring and e-mail extraction
+│   ├── history.py           Already-seen offers (data/history.json)
+│   └── report.py            Excel report generation
+├── candidates/              Candidate profiles (YAML) — NOT versioned except example.yaml
+│   └── example.yaml         Template
 ├── config/
-│   └── scoring.yaml         Barème : points, mots-clés, régions, seuils
+│   ├── occupations.yaml     Domains: search words and occupation filters
+│   └── scoring.yaml         Scoring rules: points, keywords, regions, thresholds
 ├── tests/
-│   └── test_scoring.py      Tests unitaires (score, parsing de l'API)
-├── data/                    Généré — historique (non versionné)
-├── output/                  Généré — rapports Excel, sorties de probe (non versionné)
-├── documents/               Prévu — CV/diplômes par candidat (non versionné)
-├── requirements.txt         Dépendances Python
+│   ├── test_scoring.py      Scoring and API parsing tests
+│   ├── test_candidates.py   Candidate creation tests
+│   └── test_prompts.py      Choice parsing tests
+├── documents/               CVs and certificates per candidate — NOT versioned
+├── data/                    Generated — history — NOT versioned
+├── output/                  Generated — reports, probe output — NOT versioned
+├── requirements.txt
 └── .gitignore
 ```
 
-### Rôle de chaque module
+### Modules
 
 **`api.py`**
-- `Job` : une offre normalisée (référence, titre, employeur, ville, région, dates, description).
-- `JobSearchClient.search()` : recherche paginée (100 offres/page, 5 pages max par métier).
-- `JobSearchClient.fetch_description()` : description complète d'une offre (+ diplôme exigé).
-- `JobSearchClient.probe()` : diagnostic quand l'API change.
-- `_job_from_search_item()` : convertit la réponse de l'API en `Job`. Gère l'ancien format (v4) et le nouveau (v6).
-- Les endpoints sont essayés dans l'ordre de `SEARCH_PATHS` / `DETAIL_PATHS` ; le premier qui répond est retenu.
+- `Job` – normalised offer (reference, title, employer, city, region, dates, description).
+- `JobSearchClient.search()` – paginated search (100 offers per page, max 5 pages per query).
+- `JobSearchClient.fetch_description()` – full description plus required school degree.
+- `JobSearchClient.probe()` – diagnostics when the API changes.
+- `_job_from_search_item()` – converts an API item into a `Job`; supports both the old (v4) and current (v6) formats.
+- Endpoints are tried in the order of `SEARCH_PATHS` / `DETAIL_PATHS`; the first one that answers is kept.
+
+**`candidates.py`**
+- `make_candidate_id()` – builds the `id` from the names.
+- `validate()` – checks names, domain, language level, e-mail format.
+- `FEDERAL_STATES`, `LANGUAGE_LEVELS`, `MAIL_PROVIDERS` – valid values for the wizard.
+- `create_candidate()` – writes the YAML profile and creates the documents folder.
+
+**`prompts.py`**
+- `choose()` / `choose_many()` – numbered lists, single or comma-separated multiple choice, input validated against the list.
+- `ask()`, `ask_date()`, `ask_list()` – free text, date and list input.
 
 **`config.py`**
-- `Candidate`, `SearchQuery` : structure d'une fiche candidat.
-- `load_candidates()` : lit tous les `candidates/*.yaml` (sauf ceux commençant par `example`).
-- `load_scoring()` : lit `config/scoring.yaml`.
-- Constantes de chemins : `CANDIDATES_DIR`, `SCORING_FILE`, `DATA_DIR`, `OUTPUT_DIR`.
+- `Candidate`, `SearchQuery` – profile structure.
+- `load_domains()` – reads `config/occupations.yaml`.
+- `load_candidates()` – reads every `candidates/*.yaml` except files starting with `example`, and attaches the search words and occupation filters of its domain.
+- `load_scoring()` – reads `config/scoring.yaml`.
+- Path constants: `CANDIDATES_DIR`, `DOCUMENTS_DIR`, `OCCUPATIONS_FILE`, `SCORING_FILE`, `DATA_DIR`, `OUTPUT_DIR`.
 
 **`scoring.py`**
-- `score_job(job, candidate, rules)` → `ScoredJob` (score, raisons, e-mails, exclu ou non).
-- `extract_emails()` : trouve les adresses dans la description (ignore celles de l'Arbeitsagentur).
-- `normalize_region()` : compare les régions quelle que soit l'écriture (`BADEN_WUERTTEMBERG` = `Baden-Württemberg`).
+- `score_job(job, candidate, rules)` → `ScoredJob` (score, reasons, e-mails, excluded flag).
+- `extract_emails()` – finds addresses in the description, ignoring Arbeitsagentur addresses.
+- `normalize_region()` – compares regions regardless of spelling (`BADEN_WUERTTEMBERG` = `Baden-Württemberg`).
 
 **`history.py`**
-- Clé = `candidat:référence`. Statut par défaut `new`.
-- `other_candidates_at_employer()` : signale si un autre candidat a déjà postulé chez le même employeur (statuts `selected` / `applied`).
+- Key = `candidate:reference`, default status `new`.
+- `other_candidates_at_employer()` – flags employers where another candidate already applied (status `selected` / `applied`).
 
 **`report.py`**
-- Un onglet par candidat, couleurs selon le score, lien cliquable vers l'offre, filtres automatiques.
+- One sheet per candidate, colour by score, clickable link, auto-filters.
 
 **`__main__.py`**
-- `run_search()` : enchaîne recherche → filtre → détails → score → dédoublonnage → rapport.
-- `deduplicate()` : supprime les doublons (même employeur + même titre + même ville).
+- `run_search()` – search → filter → details → score → deduplicate → report.
+- `run_add_candidate()` – interactive candidate wizard.
+- `entry()` – handles Ctrl+C cleanly.
+- `deduplicate()` – removes duplicates (same employer + title + city).
 
 ---
 
-## Configuration d'un candidat
-
-Copier `candidates/example.yaml` vers `candidates/<prenom-nom>.yaml` :
+## Candidate profile reference
 
 ```yaml
 id: tsafack-tracy
@@ -159,190 +256,192 @@ german_level: B2
 earliest_start: 2027-04-01
 mailbox:
   provider: gmail
-  address: prenom.nom@gmail.com
-title_filter: "Pflege"
-searches:
-  - Pflegefachfrau
-  - Pflegefachmann
-  - query: Pflegefachassistent
-    location: Bayern
-    radius_km: 100
+  address: firstname.lastname@gmail.com
 preferred_regions: [Bayern, Sachsen]
 excluded_regions: []
 excluded_keywords: [Nachtdienst]
 ```
 
-| Champ | Obligatoire | Description |
+| Field | Required | Description |
 |---|---|---|
-| `id` | non (défaut : nom du fichier) | Identifiant court, utilisé dans `--candidate` et l'historique |
-| `name` | oui | Nom affiché (nom de l'onglet Excel) |
-| `status` | non (défaut `active`) | `active` = traité ; toute autre valeur (`paused`, `placed`) = ignoré |
-| `domain` | oui | Clé d'un domaine dans `config/scoring.yaml` → `domains:` (`nursing`, `metal`, …) |
-| `german_level` | non (défaut `B1`) | Niveau CECR. Une offre qui exige plus est pénalisée |
-| `earliest_start` | non | Date de début la plus tôt possible. Une offre qui commence avant est pénalisée |
-| `mailbox` | non | Boîte mail du candidat (utilisée plus tard pour les brouillons) |
-| `title_filter` | non | Regex que le titre ou le métier de l'offre **doit** contenir. Sinon, l'offre est écartée |
-| `searches` | oui | Liste de recherches. Texte simple ou objet `{query, location, radius_km}` |
-| `preferred_regions` | non | Bonus si l'offre est dans une de ces régions |
-| `excluded_regions` | non | Offres écartées dans ces régions |
-| `excluded_keywords` | non | Regex : si trouvée dans le titre/la description, l'offre est écartée |
+| `id` | no (default: file name) | Short identifier used by `--candidate`, the history and `documents/` |
+| `name` | yes | Display name (Excel sheet name) |
+| `status` | no (default `active`) | `active` = processed; any other value (`paused`, `placed`) = skipped |
+| `domain` | yes | Key in `config/occupations.yaml`; defines what is searched and kept |
+| `german_level` | no (default `B1`) | CEFR level. Offers requiring more are penalised |
+| `earliest_start` | no | Earliest possible start. Offers starting earlier are penalised |
+| `mailbox` | no | Candidate's mailbox (used later for drafts) |
+| `preferred_regions` | no | Bonus for offers in these federal states |
+| `excluded_regions` | no | Offers in these federal states are dropped |
+| `excluded_keywords` | no | Regex; if found in title/description, the offer is dropped |
+| `searches` | no | Overrides the domain search words: plain text or `{query, location, radius_km}` |
 
-Les noms de régions s'écrivent librement (`Bayern`, `BAYERN`, `Baden-Württemberg`…), ils sont normalisés.
+Region names are normalised, so `Bayern`, `BAYERN` and `bayern` are equivalent.
 
 ---
 
-## Le système de score
+## Scoring
 
-Chaque offre part de `base_score` (40) puis gagne ou perd des points. Le score final est borné entre 0 et 100. Chaque ajustement est expliqué dans la colonne **Reasons** du rapport.
+Every offer starts at `base_score` (40) and gains or loses points. The final score is clamped to 0–100. Each adjustment is listed in the **Reasons** column of the report.
 
-| Critère | Effet par défaut | Pourquoi |
+| Criterion | Default | Rationale |
 |---|---|---|
-| Début de formation ≥ 5 mois et ≥ `earliest_start` | +5 | Temps nécessaire pour le visa |
-| Début trop proche | −30 | Visa impossible à temps |
-| Offre publiée depuis ≥ 21 / 45 / 90 jours | +3 / +6 / +8 | Poste difficile à pourvoir → employeur plus ouvert |
-| Adresse mail dans l'annonce | +15 | Candidature directe possible |
-| Pas d'adresse mail | −10 | Candidature plus compliquée |
-| Région à forte pénurie (Est, Bavière, BW) | +4 à +6 | Plus de places non pourvues |
-| Région préférée du candidat | +10 | Choix personnel |
-| Grande ville | −5 | Plus de concurrence |
-| Niveau d'allemand exigé > niveau du candidat | −25 | Candidature vouée à l'échec |
-| « internationale Bewerber », « aus dem Ausland »… | +20 | Signal le plus fort |
-| Logement proposé | +12 | Facilite l'arrivée |
-| Visa / Anerkennungsverfahren / Integrationskurs | +12 | Employeur habitué aux démarches |
-| Cours de langue | +8 | |
-| Petite entreprise / familiale | +4 | Décision plus rapide, plus flexible |
-| Entretien vidéo mentionné | +5 | Compatible avec un candidat à l'étranger |
-| Praktikum / Probearbeiten préalable | −10 | Impossible depuis l'étranger |
-| Arbeitserlaubnis déjà exigée | −20 | Exclut de fait les candidats à l'étranger |
-| Candidature uniquement via portail | −8 | Pas automatisable par mail |
-| Duales Studium | −30 | Hors sujet |
-| + règles propres au domaine (`domains:`) | variable | Ex. SHK/Rohrleitung +8 pour le métal |
+| Start ≥ 5 months away and ≥ `earliest_start` | +5 | Time needed for the visa |
+| Start too early | −30 | Visa not possible in time |
+| Published ≥ 21 / 45 / 90 days ago | +3 / +6 / +8 | Hard-to-fill position, employer more open |
+| E-mail address in the offer | +15 | Direct application possible |
+| No e-mail address | −10 | Harder to apply |
+| Region with high shortage (East, Bavaria, BW) | +4 to +6 | More unfilled positions |
+| Candidate's preferred region | +10 | Personal preference |
+| Large city | −5 | More competition |
+| Required German level above candidate's | −25 | Application unlikely to succeed |
+| "internationale Bewerber", "aus dem Ausland", … | +20 | Strongest signal |
+| Accommodation offered | +12 | Eases relocation |
+| Visa / Anerkennungsverfahren / Integrationskurs | +12 | Employer familiar with the process |
+| Language course | +8 | |
+| Small / family business | +4 | Faster, more flexible decisions |
+| Video interview mentioned | +5 | Works for candidates abroad |
+| Trial day / prior internship | −10 | Impossible from abroad |
+| Work permit already required | −20 | Excludes candidates abroad |
+| Application via portal only | −8 | Cannot be done by e-mail |
+| Dual study programme | −30 | Out of scope |
+| Domain-specific rules (`domains:`) | varies | e.g. SHK/piping +8 for metal |
 
-Paramètres globaux dans `scoring.yaml` :
+Global settings in `scoring.yaml`:
 
-| Clé | Rôle |
+| Key | Purpose |
 |---|---|
-| `min_score_to_list` | Score minimum pour apparaître dans le rapport (55) |
-| `max_offers_per_candidate` | Nombre d'offres dans l'onglet principal (40) ; le reste va dans l'onglet « … - more » |
-| `published_within_days` | Fenêtre de recherche par défaut (30 jours) |
-| `fetch_descriptions` | `false` pour ne jamais télécharger les descriptions |
+| `min_score_to_list` | Minimum score to appear in the report (55) |
+| `max_offers_per_candidate` | Offers in the main sheet (40); the rest goes to the "… - more" sheet |
+| `published_within_days` | Default search window (30 days) |
+| `fetch_descriptions` | `false` to never download descriptions |
 
-Les mots-clés sont des **expressions régulières** insensibles à la casse : `"Unterkunft|Wohnheim": 12` signifie « +12 si *Unterkunft* ou *Wohnheim* apparaît ».
+Keywords are **case-insensitive regular expressions**: `"Unterkunft|Wohnheim": 12` means "+12 if *Unterkunft* or *Wohnheim* appears".
 
-> Après toute modification du barème, relancer avec `--all` pour re-noter les offres déjà vues.
+> After changing the scoring rules, run `search --all` to re-score offers already seen.
 
 ---
 
-## Le rapport Excel
+## Excel report
 
-Fichier : `output/AAAA-MM-JJ_offers.xlsx`
+File: `output/YYYY-MM-DD_offers.xlsx`
 
-| Colonne | Contenu |
+| Column | Content |
 |---|---|
-| Apply (x) | À remplir : mettre `x` pour les offres à retenir |
-| Score | Vert ≥ 70, jaune ≥ 55 |
-| Title / Employer / City / Region | Infos de l'offre |
-| Start / Published | Date de début / date de première publication |
-| Email | Adresse(s) trouvée(s) dans l'annonce |
-| Link | Lien vers l'offre sur arbeitsagentur.de |
-| Notes | Ex. « already used for: … » si un autre candidat a postulé chez cet employeur |
-| Reasons | Détail du calcul du score |
-| Refnr | Référence BA de l'offre |
+| Apply (x) | To fill in: `x` for offers to apply for |
+| Score | Green ≥ 70, yellow ≥ 55 |
+| Title / Employer / City / Region | Offer data |
+| Start / Published | Start date / first publication date |
+| Email | Address(es) found in the offer |
+| Link | Offer page on arbeitsagentur.de |
+| Notes | e.g. "already used for: …" if another candidate applied to this employer |
+| Reasons | Score breakdown |
+| Refnr | BA reference number |
 
 ---
 
-## L'API de la Bundesagentur für Arbeit
+## Bundesagentur für Arbeit API
 
-Il n'existe pas d'API officielle documentée ; le projet utilise l'API publique de la Jobbörse, documentée par la communauté sur [bundesAPI/jobsuche-api](https://github.com/bundesAPI/jobsuche-api).
+There is no officially documented API. The project uses the public job board API documented by the community at [bundesAPI/jobsuche-api](https://github.com/bundesAPI/jobsuche-api).
 
-| Usage | Endpoint qui fonctionne (10/2026) |
+| Purpose | Working endpoint (10/2026) |
 |---|---|
-| Recherche | `GET /pc/v6/jobs` |
-| Détails | `GET /pc/v4/jobdetails/{base64(referenznummer)}` |
+| Search | `GET /pc/v6/jobs` |
+| Details | `GET /pc/v4/jobdetails/{base64(referenznummer)}` |
 
-- Base : `https://rest.arbeitsagentur.de/jobboerse/jobsuche-service`
-- En-tête : `X-API-Key: jobboerse-jobsuche`
-- Paramètres utilisés : `was`, `wo`, `umkreis`, `angebotsart=4` (Ausbildung), `veroeffentlichtseit`, `zeitarbeit=false`, `pav=false`, `page`, `size`
-- Limite : 5 pages × 100 offres par recherche (500 max). Pour aller au-delà, découper par région (`location`).
+- Base URL: `https://rest.arbeitsagentur.de/jobboerse/jobsuche-service`
+- Header: `X-API-Key: jobboerse-jobsuche`
+- Parameters used: `was`, `wo`, `umkreis`, `angebotsart=4` (apprenticeship), `veroeffentlichtseit`, `zeitarbeit=false`, `pav=false`, `page`, `size`
+- Limit: 5 pages × 100 offers per query (500 max). To go beyond, split searches by region (`location`).
 
-**Si l'API change** (erreurs 403/404) :
-1. Lancer `python -m ausbildung_bot probe`.
-2. Regarder `output/probe_search.json` et `output/probe_detail.json`.
-3. Adapter `SEARCH_PATHS` / `DETAIL_PATHS` et `_job_from_search_item()` dans `api.py`.
-
----
-
-## Adapter le projet
-
-### Ajouter un candidat
-Copier `candidates/example.yaml`, remplir, lancer `search --candidate <id>`.
-
-### Ajouter un domaine (ex. cuisine)
-Dans `config/scoring.yaml` :
-```yaml
-domains:
-  gastronomy:
-    positive:
-      "Hotel|Restaurant|Kantine": 3
-    negative:
-      "Systemgastronomie": -5
-```
-Puis `domain: gastronomy` dans la fiche du candidat.
-
-### Ajouter ou modifier un critère
-- **Mot-clé** : ajouter une ligne sous `keywords.positive` / `keywords.negative` (tous domaines) ou sous `domains.<domaine>` (un seul domaine).
-- **Nouveau type de critère** (ex. salaire minimum) : ajouter la logique dans `score_job()` (`scoring.py`), le paramètre dans `scoring.yaml`, et un test dans `tests/test_scoring.py`.
-
-### Ajouter une colonne au rapport
-Ajouter l'entrée dans `COLUMNS` et la valeur correspondante dans `values` (`report.py`).
-
-### Ajouter une commande CLI
-Ajouter un sous-parseur dans `main()` (`__main__.py`) et la fonction associée.
+**If the API changes** (403/404 errors):
+1. Run `python -m ausbildung_bot probe`.
+2. Inspect `output/probe_search.json` and `output/probe_detail.json`.
+3. Adjust `SEARCH_PATHS` / `DETAIL_PATHS` and `_job_from_search_item()` in `api.py`.
 
 ---
 
-## Données personnelles
+## Extending the project
 
-Ne sont **jamais** envoyés sur Git (voir `.gitignore`) :
+### New domain (e.g. gastronomy)
+1. Add the domain to `config/occupations.yaml`:
+   ```yaml
+   gastronomy:
+     label: Gastronomy
+     occupations:
+       - search: Koch
+         match: "Koch/Köchin"
+       - search: Hotelfachmann
+         match: "Hotelfachmann/-frau"
+   ```
+   To find the exact official labels for `match`, run a search with `--all` and check the occupation labels in `output/probe_search.json` after `python -m ausbildung_bot probe`, or look at an offer on arbeitsagentur.de.
+2. Optionally add domain-specific scoring rules in `config/scoring.yaml`:
+   ```yaml
+   domains:
+     gastronomy:
+       positive:
+         "Hotel|Restaurant|Kantine": 3
+       negative:
+         "Systemgastronomie": -5
+   ```
+3. The domain is now available in `add-candidate`.
 
-- `candidates/*.yaml` (sauf `example.yaml`)
-- `documents/` (CV, diplômes)
-- `data/` (historique)
-- `output/` (rapports)
-- `.env` (mots de passe d'application des boîtes mail, prévu)
+### New or changed criterion
+- **Keyword**: add a line under `keywords.positive` / `keywords.negative` (all domains) or under `domains.<domain>` (one domain).
+- **New criterion type** (e.g. minimum pay): add the logic to `score_job()` in `scoring.py`, the setting to `scoring.yaml`, and a test in `tests/test_scoring.py`.
 
-Ne jamais écrire de mot de passe dans le code ni dans un fichier versionné.
+### New report column
+Add an entry to `COLUMNS` and the matching value to `values` in `report.py`.
+
+### New CLI command
+Add a sub-parser in `main()` and a `run_<command>()` function in `__main__.py`.
 
 ---
 
-## Dépannage
+## Personal data
 
-| Problème | Solution |
+Never committed to Git (see `.gitignore`):
+
+- `candidates/*.yaml` (except `example.yaml`)
+- `documents/` (CVs, certificates)
+- `data/` (history)
+- `output/` (reports)
+- `.env` (mailbox app passwords, planned)
+
+Never write passwords in code or in any versioned file.
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
 |---|---|
-| `403 … No match found for request` | L'endpoint a changé → voir [L'API](#lapi-de-la-bundesagentur-für-arbeit) et lancer `probe` |
-| `Permission denied: .venv\Scripts\python.exe` | Le venv existe déjà et est actif : ne pas relancer `python -m venv .venv` |
-| `No active candidate found` | Aucune fiche dans `candidates/`, ou `status` ≠ `active` |
-| Une offre n'apparaît plus | Elle est dans `data/history.json` → relancer avec `--all` |
-| Tout recommencer de zéro | Supprimer `data/history.json` |
-| Warnings `LF will be replaced by CRLF` | Sans gravité (fins de ligne Windows) |
+| `403 … No match found for request` | Endpoint changed → see [API](#bundesagentur-für-arbeit-api) and run `probe` |
+| `Permission denied: .venv\Scripts\python.exe` | The venv already exists and is active: do not run `python -m venv .venv` again |
+| `No active candidate found` | No profile in `candidates/`, or `status` is not `active` |
+| An offer no longer appears | It is in `data/history.json` → run with `--all` |
+| Start over from scratch | Delete `data/history.json` |
+| `LF will be replaced by CRLF` warnings | Harmless (Windows line endings) |
 
 ---
 
-## Conventions de code
+## Code conventions
 
-- Code, identifiants et chaînes de caractères **en anglais**.
-- **Pas de commentaires** dans le code : les noms de fonctions et de variables doivent suffire ; la documentation est dans ce README.
-- Toute nouvelle règle de score s'accompagne d'un test dans `tests/`.
-- Les réglages modifiables vont dans `config/scoring.yaml`, pas dans le code.
+- Code, identifiers, strings and documentation **in English**.
+- **No comments in code**: names must be self-explanatory; documentation lives in this README.
+- Every new scoring rule comes with a test in `tests/`.
+- Tunable values belong in `config/`, not in code.
 
 ---
 
-## Feuille de route
+## Roadmap
 
-- [x] Recherche multi-candidats / multi-domaines via l'API BA
-- [x] Score configurable et rapport Excel
-- [x] Historique et dédoublonnage
-- [ ] Export des offres marquées `x` pour la rédaction des lettres
-- [ ] Lettres de motivation adaptées par offre (rédigées avec Claude dans Cowork, stockées dans `letters/`)
-- [ ] Création de brouillons dans la boîte du candidat (IMAP, mot de passe d'application dans `.env`) avec pièces jointes depuis `documents/<id>/`
-- [ ] Suivi des statuts (`selected`, `applied`, `rejected`, `interview`) et relances automatiques
+- [x] Multi-candidate / multi-domain search via the BA API
+- [x] Configurable scoring and Excel report
+- [x] History and deduplication
+- [x] Interactive candidate creation with validated choices
+- [x] Automatic occupation filtering per domain
+- [ ] Export of offers marked `x` for cover letter writing
+- [ ] Cover letters tailored per offer (written with Claude in Cowork, stored in `letters/`)
+- [ ] Draft creation in the candidate's mailbox (IMAP, app password in `.env`) with attachments from `documents/<id>/`
+- [ ] Status tracking (`selected`, `applied`, `rejected`, `interview`) and automatic follow-ups

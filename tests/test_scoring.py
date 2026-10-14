@@ -90,9 +90,9 @@ def test_search_item_parsing():
     assert job.url.endswith("10000-123-S")
 
 
-def test_title_filter_excludes_unrelated_offers():
+def test_title_is_used_when_official_occupation_is_missing():
     job = make_job(title="Ausbildung Kaufmann im Einzelhandel", occupation="Kaufmann/-frau")
-    result = score_job(job, make_candidate(title_filter="Pflege"), RULES, TODAY)
+    result = score_job(job, make_candidate(occupation_patterns=["Pflegefachmann/-frau"]), RULES, TODAY)
     assert result.excluded
 
 
@@ -128,3 +128,21 @@ def test_appreciation_is_not_visa_keyword():
     plain = score_job(make_job(description="kontakt@firma.de"), make_candidate(), RULES, TODAY)
     praise = score_job(make_job(description="Anerkennung und Wertschätzung. kontakt@firma.de"), make_candidate(), RULES, TODAY)
     assert plain.score == praise.score
+
+
+def test_official_occupation_filter():
+    candidate = make_candidate(occupation_patterns=["Pflegefachmann/-frau"])
+    kept = score_job(make_job(occupations=["Pflegefachmann/-frau (Ausbildung)"]), candidate, RULES, TODAY)
+    dropped = score_job(make_job(occupations=["Altenpflegehelfer/in"]), candidate, RULES, TODAY)
+    assert not kept.excluded
+    assert dropped.excluded
+
+
+def test_domain_catalog_matches_all_metal_specialisations():
+    from ausbildung_bot.config import load_domains
+    metal = load_domains()["metal"]
+    candidate = make_candidate(domain="metal", occupation_patterns=metal.occupation_patterns)
+    kept = score_job(make_job(occupations=["Metallbauer/in - Nutzfahrzeugbau"]), candidate, RULES, TODAY)
+    dropped = score_job(make_job(occupations=["Eisenbahner/in - Betriebsdienst - Lokführer/in und Transport"]), candidate, RULES, TODAY)
+    assert not kept.excluded
+    assert dropped.excluded

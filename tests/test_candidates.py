@@ -1,0 +1,52 @@
+from datetime import date
+
+import yaml
+
+from ausbildung_bot.candidates import NewCandidate, create_candidate, make_candidate_id, validate
+from ausbildung_bot.config import Domain, _parse_candidate
+
+
+def make_new(**overrides) -> NewCandidate:
+    values = dict(
+        first_name="Tracy Rymainta",
+        last_name="Tsafack",
+        domain="nursing",
+        german_level="b2",
+        earliest_start=date(2027, 4, 1),
+        mailbox_provider="gmail",
+        mailbox_address="tracy@example.org",
+    )
+    values.update(overrides)
+    return NewCandidate(**values)
+
+
+def test_id_is_lastname_then_firstname_without_accents():
+    assert make_candidate_id("Zoé Marie", "Ngo Bâ") == "ngo-ba-zoe-marie"
+
+
+def test_validation_reports_problems():
+    errors = validate(make_new(domain="cooking", german_level="X", mailbox_address="bad"), ["nursing"])
+    assert len(errors) == 3
+
+
+def test_create_candidate_writes_loadable_profile(tmp_path):
+    profile, documents = create_candidate(make_new(), tmp_path / "candidates", tmp_path / "documents")
+    assert documents.is_dir()
+    assert profile.name == "tsafack-tracy-rymainta.yaml"
+    domains = {"nursing": Domain("nursing", "Nursing", ["Pflegefachfrau"], ["Pflegefachmann/-frau"])}
+    loaded = _parse_candidate(profile, domains)
+    assert [s.query for s in loaded.searches] == ["Pflegefachfrau"]
+    assert loaded.occupation_patterns == ["Pflegefachmann/-frau"]
+    assert loaded.id == "tsafack-tracy-rymainta"
+    assert loaded.german_level == "B2"
+    assert loaded.earliest_start == date(2027, 4, 1)
+    assert yaml.safe_load(profile.read_text(encoding="utf-8"))["mailbox"]["provider"] == "gmail"
+
+
+def test_create_candidate_refuses_overwrite(tmp_path):
+    create_candidate(make_new(), tmp_path / "c", tmp_path / "d")
+    try:
+        create_candidate(make_new(), tmp_path / "c", tmp_path / "d")
+    except FileExistsError:
+        return
+    raise AssertionError("expected FileExistsError")

@@ -65,8 +65,10 @@ def score_job(job: Job, candidate: Candidate, rules: dict, today: date | None = 
     reasons: list[str] = []
     score = rules.get("base_score", 50)
 
-    if candidate.title_filter and not _match(candidate.title_filter, f"{job.title} {job.occupation}"):
-        return ScoredJob(job, 0, ["title does not match target occupations"], excluded=True)
+    if candidate.occupation_patterns:
+        labels = job.occupations or [job.title]
+        if not any(_match(pattern, label) for pattern in candidate.occupation_patterns for label in labels):
+            return ScoredJob(job, 0, ["occupation outside the candidate's domain"], excluded=True)
     for keyword in candidate.excluded_keywords:
         if _match(keyword, text):
             return ScoredJob(job, 0, [f"excluded keyword '{keyword}'"], excluded=True)

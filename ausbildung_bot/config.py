@@ -9,6 +9,8 @@ CANDIDATES_DIR = ROOT / "candidates"
 SCORING_FILE = ROOT / "config" / "scoring.yaml"
 DATA_DIR = ROOT / "data"
 OUTPUT_DIR = ROOT / "output"
+DOCUMENTS_DIR = ROOT / "documents"
+OCCUPATIONS_FILE = ROOT / "config" / "occupations.yaml"
 
 
 @dataclass
@@ -16,6 +18,14 @@ class SearchQuery:
     query: str
     location: str | None = None
     radius_km: int | None = None
+
+
+@dataclass
+class Domain:
+    key: str
+    label: str
+    searches: list[str]
+    occupation_patterns: list[str]
 
 
 @dataclass
@@ -30,7 +40,7 @@ class Candidate:
     preferred_regions: list[str] = field(default_factory=list)
     excluded_regions: list[str] = field(default_factory=list)
     excluded_keywords: list[str] = field(default_factory=list)
-    title_filter: str | None = None
+    occupation_patterns: list[str] = field(default_factory=list)
     mailbox: dict = field(default_factory=dict)
 
     @property
@@ -38,11 +48,27 @@ class Candidate:
         return self.status == "active"
 
 
-def _parse_candidate(path: Path) -> Candidate:
+def load_domains(path: Path = OCCUPATIONS_FILE) -> dict[str, Domain]:
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    domains = {}
+    for key, value in (data.get("domains") or {}).items():
+        occupations = value.get("occupations") or []
+        domains[key] = Domain(
+            key=key,
+            label=value.get("label", key),
+            searches=[o["search"] for o in occupations],
+            occupation_patterns=[o["match"] for o in occupations],
+        )
+    return domains
+
+
+def _parse_candidate(path: Path, domains: dict[str, Domain]) -> Candidate:
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    domain = domains.get(data["domain"])
+    raw_searches = data.get("searches") or (domain.searches if domain else [])
     searches = [
         SearchQuery(query=s) if isinstance(s, str) else SearchQuery(**s)
-        for s in data.get("searches", [])
+        for s in raw_searches
     ]
     earliest = data.get("earliest_start")
     if isinstance(earliest, str):
@@ -58,14 +84,15 @@ def _parse_candidate(path: Path) -> Candidate:
         preferred_regions=data.get("preferred_regions", []),
         excluded_regions=data.get("excluded_regions", []),
         excluded_keywords=data.get("excluded_keywords", []),
-        title_filter=data.get("title_filter"),
+        occupation_patterns=domain.occupation_patterns if domain else [],
         mailbox=data.get("mailbox", {}),
     )
 
 
-def load_candidates(directory: Path = CANDIDATES_DIR) -> list[Candidate]:
+def load_candidates(directory: Path = CANDIDATES_DIR, domains: dict[str, Domain] | None = None) -> list[Candidate]:
+    domains = load_domains() if domains is None else domains
     return [
-        _parse_candidate(path)
+        _parse_candidate(path, domains)
         for path in sorted(directory.glob("*.yaml"))
         if not path.name.startswith("example")
     ]
