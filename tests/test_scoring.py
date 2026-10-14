@@ -146,3 +146,11 @@ def test_domain_catalog_matches_all_metal_specialisations():
     dropped = score_job(make_job(occupations=["Eisenbahner/in - Betriebsdienst - Lokführer/in und Transport"]), candidate, RULES, TODAY)
     assert not kept.excluded
     assert dropped.excluded
+
+
+def test_no_visa_support_outweighs_visa_keyword():
+    text = ("Voraussetzung für die Stelle ist eine bereits bestehende Berechtigung zur Aufnahme einer Beschäftigung in Deutschland. "
+            "Eine Unterstützung bei Visa- oder Einreiseverfahren können wir leider nicht anbieten. info@firma.de")
+    plain = score_job(make_job(description="info@firma.de"), make_candidate(), RULES, TODAY)
+    refused = score_job(make_job(description=text), make_candidate(), RULES, TODAY)
+    assert refused.score < plain.score - 20

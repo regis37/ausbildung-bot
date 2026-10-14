@@ -42,6 +42,7 @@ class Candidate:
     excluded_keywords: list[str] = field(default_factory=list)
     occupation_patterns: list[str] = field(default_factory=list)
     mailbox: dict = field(default_factory=dict)
+    profile: dict = field(default_factory=dict)
 
     @property
     def active(self) -> bool:
@@ -86,6 +87,7 @@ def _parse_candidate(path: Path, domains: dict[str, Domain]) -> Candidate:
         excluded_keywords=data.get("excluded_keywords", []),
         occupation_patterns=domain.occupation_patterns if domain else [],
         mailbox=data.get("mailbox", {}),
+        profile=data,
     )
 
 

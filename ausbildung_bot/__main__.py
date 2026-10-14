@@ -1,13 +1,17 @@
 import argparse
 import sys
+from pathlib import Path
 
 import requests
 
 from .api import Job, JobSearchClient
 from .candidates import FEDERAL_STATES, LANGUAGE_LEVELS, MAIL_PROVIDERS, NewCandidate, create_candidate, make_candidate_id, validate
-from .config import OUTPUT_DIR, Candidate, load_candidates, load_domains, load_scoring
+from .config import DOCUMENTS_DIR, OUTPUT_DIR, Candidate, load_candidates, load_domains, load_scoring
 from .prompts import ask, ask_date, ask_list, choose, choose_many
 from .history import History
+from .applications import create_draft, find_applications
+from .letters import latest_report, prepare_letters, read_selected_offers
+from .pdf import render_cv
 from .report import write_report
 from .scoring import ScoredJob, score_job
 
@@ -143,6 +147,58 @@ def run_add_candidate(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_prepare_letters(args: argparse.Namespace) -> int:
+    report = args.report or latest_report()
+    if report is None:
+        print("No report found in output/. Run 'search' first.")
+        return 1
+    offers = read_selected_offers(report, load_candidates())
+    if not offers:
+        print(f"No offer marked with 'x' in {report}.")
+        return 1
+    print(f"{len(offers)} selected offer(s) in {report}")
+    paths = prepare_letters(offers, JobSearchClient())
+    for offer, path in zip(offers, paths):
+        letter = path.parent / "letter.txt"
+        status = "letter ready" if letter.exists() else "letter missing"
+        print(f"  - {offer.candidate.id} | {offer.employer} | {status}")
+    print("\nOffer files are in letters/<candidate>/<reference>/offer.md.")
+    print("Ask Claude to write the letters, then each folder will contain letter.txt.")
+    return 0
+
+
+def run_drafts(args: argparse.Namespace) -> int:
+    candidates = [c for c in load_candidates() if c.active and (not args.candidate or c.id == args.candidate)]
+    applications = find_applications(candidates)
+    if not applications:
+        print("No letter found in letters/. Run 'prepare-letters' and ask Claude to write the letters.")
+        return 1
+    for application in applications:
+        state = application.status.get("state")
+        label = f"{application.candidate.id} | {application.offer.get('employer', application.folder.name)}"
+        if state in ("drafted", "eml", "sent") and not args.force:
+            print(f"  = {label}: already done ({state})")
+            continue
+        try:
+            print(f"  + {label}: {create_draft(application)}")
+        except Exception as error:
+            print(f"  ! {label}: {error}")
+    return 0
+
+
+def run_cv(args: argparse.Namespace) -> int:
+    candidates = [c for c in load_candidates() if not args.candidate or c.id == args.candidate]
+    for candidate in candidates:
+        if not candidate.profile.get("cv"):
+            print(f"  - {candidate.id}: no 'cv' section in the profile, skipped")
+            continue
+        folder = DOCUMENTS_DIR / candidate.id
+        photo = next((p for p in folder.glob("photo.*") if p.suffix.lower() in (".jpg", ".jpeg", ".png")), None)
+        path = render_cv(candidate.profile, folder / "01_Lebenslauf.pdf", photo)
+        print(f"  + {candidate.id}: {path}{'' if photo else ' (no photo.jpg found)'}")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="ausbildung_bot")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -154,11 +210,24 @@ def main() -> int:
     sub.add_parser("probe", help="check which API endpoints respond")
     add = sub.add_parser("add-candidate", help="interactively create a candidate profile and documents folder")
     add.add_argument("--force", action="store_true", help="overwrite an existing profile")
+    letters = sub.add_parser("prepare-letters", help="export offers marked with 'x' for letter writing")
+    letters.add_argument("--report", type=Path, help="report file (default: latest in output/)")
+    drafts = sub.add_parser("drafts", help="build the application PDF and create e-mail drafts for every written letter")
+    drafts.add_argument("--candidate", help="only this candidate id")
+    drafts.add_argument("--force", action="store_true", help="rebuild drafts already created")
+    cv = sub.add_parser("cv", help="generate documents/<id>/01_Lebenslauf.pdf from the profile's cv section")
+    cv.add_argument("--candidate", help="only this candidate id")
     args = parser.parse_args()
     if args.command == "search":
         return run_search(args)
     if args.command == "add-candidate":
         return run_add_candidate(args)
+    if args.command == "drafts":
+        return run_drafts(args)
+    if args.command == "cv":
+        return run_cv(args)
+    if args.command == "prepare-letters":
+        return run_prepare_letters(args)
     if args.command == "probe":
         for line in JobSearchClient().probe(OUTPUT_DIR):
             print(line)

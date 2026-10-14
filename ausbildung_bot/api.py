@@ -145,10 +145,10 @@ class JobSearchClient:
             return data
         raise last_error or requests.HTTPError("no search endpoint available")
 
-    def fetch_description(self, job: Job) -> str:
+    def fetch_details(self, refnr: str) -> dict:
         if self.detail_disabled:
-            return ""
-        code = base64.b64encode(job.refnr.encode()).decode()
+            return {}
+        code = base64.b64encode(refnr.encode()).decode()
         paths = [self.detail_path] if self.detail_path else DETAIL_PATHS
         for path in paths:
             try:
@@ -156,12 +156,18 @@ class JobSearchClient:
             except (requests.RequestException, ValueError):
                 continue
             self.detail_path = path
-            education = data.get("geforderterBildungsabschluss")
-            description = _extract_description(data)
-            return f"{description}\nGeforderter Bildungsabschluss: {education}" if education else description
+            return data
         if not self.detail_path:
             self.detail_disabled = True
-        return ""
+        return {}
+
+    def fetch_description(self, job: Job) -> str:
+        data = self.fetch_details(job.refnr)
+        if not data:
+            return ""
+        education = data.get("geforderterBildungsabschluss")
+        description = _extract_description(data)
+        return f"{description}\nGeforderter Bildungsabschluss: {education}" if education else description
 
     def probe(self, output_dir, query: str = "Metallbauer") -> list[str]:
         import json
@@ -197,6 +203,10 @@ def _extract_items(data: dict) -> list[dict]:
         if isinstance(value, list):
             return value
     return []
+
+
+def extract_description(data: dict) -> str:
+    return _extract_description(data)
 
 
 def _extract_description(data: dict) -> str:

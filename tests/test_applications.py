@@ -1,0 +1,82 @@
+from pathlib import Path
+
+from pypdf import PdfReader
+
+from ausbildung_bot import applications
+from ausbildung_bot.config import Candidate, SearchQuery
+from ausbildung_bot.pdf import render_cv
+
+OFFER = """# Ausbildung Anlagenmechaniker SHK (m/w/d)
+
+- Candidate: Test
+- Employer: Muster GmbH
+- Address: Hauptstr. 1, 12345 Musterstadt
+- Start: 01.09.2027
+- Email: info@muster.de
+- Reference: 10000-1-S
+"""
+
+LETTER = """Betreff: Bewerbung als Anlagenmechaniker
+
+Sehr geehrter Herr Muster,
+
+ich bewerbe mich.
+
+Mit freundlichen Grüßen
+
+Max Test
+"""
+
+
+def make_candidate() -> Candidate:
+    profile = {
+        "name": "Max Test",
+        "full_name": "Max Paul Test",
+        "mailbox": {"provider": "yahoo", "address": "max@example.org"},
+        "contact": {"city": "Douala"},
+        "cv": {"personal": {"Geburtsdatum": "01.01.2005"}, "education": [{"period": "2020", "title": "Abschluss"}]},
+    }
+    return Candidate("test-max", "Max Test", "metal", "active", "B2", None, [SearchQuery("x")], mailbox=profile["mailbox"], profile=profile)
+
+
+def setup(tmp_path: Path, monkeypatch) -> applications.Application:
+    candidate = make_candidate()
+    folder = tmp_path / "letters" / candidate.id / "10000-1-S"
+    folder.mkdir(parents=True)
+    (folder / "offer.md").write_text(OFFER, encoding="utf-8")
+    (folder / "letter.txt").write_text(LETTER, encoding="utf-8")
+    documents = tmp_path / "documents"
+    render_cv(candidate.profile, documents / candidate.id / "01_Lebenslauf.pdf")
+    (documents / candidate.id / "notes.pdf").write_bytes((documents / candidate.id / "01_Lebenslauf.pdf").read_bytes())
+    original = applications.candidate_documents
+    monkeypatch.setattr(applications, "candidate_documents", lambda c: original(c, documents))
+    return applications.find_applications([candidate], tmp_path / "letters")[0]
+
+
+def test_split_letter():
+    subject, body = applications.split_letter(LETTER)
+    assert subject == "Bewerbung als Anlagenmechaniker"
+    assert body.startswith("Sehr geehrter Herr Muster")
+
+
+def test_draft_without_password_writes_eml_and_merged_pdf(tmp_path, monkeypatch):
+    application = setup(tmp_path, monkeypatch)
+    result = applications.create_draft(application, env={})
+    assert "draft.eml" in result
+    status = application.status
+    assert status["state"] == "eml" and status["recipient"] == "info@muster.de"
+    merged = application.folder / status["attachment"]
+    assert len(PdfReader(str(merged)).pages) == 2
+    assert merged.name == "Bewerbung_Max_Paul_Test_Muster_GmbH.pdf"
+
+
+def test_recipient_override(tmp_path, monkeypatch):
+    application = setup(tmp_path, monkeypatch)
+    (application.folder / "recipient.txt").write_text("Max-Planck-Institut\nPersonalbüro\n", encoding="utf-8")
+    assert application.recipient == ["Max-Planck-Institut", "Personalbüro"]
+
+
+def test_offer_without_email_is_skipped(tmp_path, monkeypatch):
+    application = setup(tmp_path, monkeypatch)
+    (application.folder / "offer.md").write_text(OFFER.replace("info@muster.de", "(none in ad)"), encoding="utf-8")
+    assert applications.create_draft(application, env={}).startswith("skipped")

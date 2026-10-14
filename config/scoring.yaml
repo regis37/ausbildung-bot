@@ -46,8 +46,9 @@ keywords:
     "persönlich(es)? Vorstellungsgespräch vor Ort": -10
     "nur Bewerber aus der Region|wohnhaft in": -15
     "Arbeitserlaubnis (ist )?(erforderlich|vorausgesetzt|zwingend)|gültige Arbeitserlaubnis": -20
+    "bestehende (Arbeits)?(erlaubnis|Berechtigung)|Berechtigung zur Aufnahme einer Beschäftigung|Unterstützung bei (Visa|Visum|Einreise)[^.]{0,80}(nicht|leider|keine)|keine Unterstützung bei (Visa|Visum|Einreise)": -45
     "Führerschein (Klasse B )?(erforderlich|zwingend|Voraussetzung)": -10
-    "über unser (Online-|Karriere-?)?(Portal|Bewerbungsportal)|ausschließlich online|Online-Bewerbungsformular": -8
+    "über unser (Online-|Karriere-?)?(Portal|Bewerbungsportal)|ausschließlich online|Online-Bewerbungsformular|per Post oder persönlich|nur per Post": -8
     "Duales Studium": -30
 
 domains:

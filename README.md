@@ -81,6 +81,9 @@ On Linux/macOS use `source .venv/bin/activate` instead of `.venv\Scripts\activat
 | `python -m ausbildung_bot search --days 60` | Offers published within the last 60 days (default: `published_within_days`) |
 | `python -m ausbildung_bot search --all` | Re-scores **all** offers, including ones already seen (use after changing the scoring rules) |
 | `python -m ausbildung_bot search --no-details` | Skips description download (fast, but less accurate and no e-mail addresses) |
+| `python -m ausbildung_bot prepare-letters` | Exports every offer marked `x` in the latest report to `letters/<candidate>/<reference>/offer.md` (full description, address, contact) |
+| `python -m ausbildung_bot cv` | Generates `documents/<id>/01_Lebenslauf.pdf` from the `cv` section of each profile (photo: `documents/<id>/photo.jpg`) |
+| `python -m ausbildung_bot drafts` | For every `letters/.../letter.txt`: builds one application PDF (cover letter + numbered documents) and creates an e-mail draft in the candidate's mailbox, or a `draft.eml` file if no password is configured |
 | `python -m ausbildung_bot probe` | API diagnostics: tests endpoints and saves raw responses to `output/` |
 | `python -m pytest -q` | Runs the test suite |
 
@@ -181,6 +184,10 @@ ausbildung-bot/
 │   ├── config.py            Loads candidate profiles and scoring rules, project paths
 │   ├── scoring.py           Offer scoring and e-mail extraction
 │   ├── history.py           Already-seen offers (data/history.json)
+│   ├── letters.py           Reads offers marked "x" in the report and exports them for letter writing
+│   ├── applications.py      Builds the application PDF and the e-mail draft per letter
+│   ├── pdf.py               Renders cover letters and CVs, merges PDFs
+│   ├── mail.py              E-mail message, .env passwords, IMAP draft upload
 │   └── report.py            Excel report generation
 ├── candidates/              Candidate profiles (YAML) — NOT versioned except example.yaml
 │   └── example.yaml         Template
@@ -192,6 +199,7 @@ ausbildung-bot/
 │   ├── test_candidates.py   Candidate creation tests
 │   └── test_prompts.py      Choice parsing tests
 ├── documents/               CVs and certificates per candidate — NOT versioned
+├── letters/                 Per offer: offer.md (exported) and letter.txt (cover letter) — NOT versioned
 ├── data/                    Generated — history — NOT versioned
 ├── output/                  Generated — reports, probe output — NOT versioned
 ├── requirements.txt
@@ -398,6 +406,40 @@ Add a sub-parser in `main()` and a `run_<command>()` function in `__main__.py`.
 
 ---
 
+## Applications and e-mail drafts
+
+Weekly workflow:
+
+1. `search` → open the report, put `x` in **Apply (x)** for the offers to apply for.
+2. `prepare-letters` → creates `letters/<id>/<reference>/offer.md` for each selected offer.
+3. Claude writes `letter.txt` next to each `offer.md` (first line `Betreff: …`). An offer that should not be applied for gets a `skipped.txt` instead.
+4. `drafts` → for each letter:
+   - renders `Anschreiben.pdf` (sender, recipient, date, subject, body),
+   - merges it with every PDF in `documents/<id>/` whose name starts with a number (`01_…`, `02_…`), in that order, into `Bewerbung_<Name>_<Employer>.pdf`,
+   - creates the e-mail (short body, PDF attached) in the **Drafts** folder of the candidate's mailbox via IMAP,
+   - writes `status.json` so the draft is not created twice (`--force` to redo).
+5. Open the candidate's mailbox, check the draft, click **Send**.
+
+Optional per offer: `recipient.txt` overrides the recipient block of the cover letter (one line per row), e.g. when the employer name in the API is abbreviated.
+
+### Mailbox passwords
+
+Drafts are uploaded with an **app password** (requires 2-step verification on the account). Create a `.env` file at the project root (never committed), based on `.env.example`:
+
+```
+MAIL_PASSWORD_ZEBAZE_ELA_VANIQUE=abcdabcdabcdabcd
+```
+
+Key = `MAIL_PASSWORD_` + candidate id in upper case with `-` replaced by `_`. Without a password, `drafts` writes `draft.eml` in the offer folder instead: open it with Outlook or Thunderbird and send it from there.
+
+Supported providers (IMAP): gmail, yahoo, outlook, gmx, web.de.
+
+### Candidate CV
+
+The optional `cv` section of a profile (`profile`, `personal`, `experience`, `education`, `language_training`, `languages`, `skills`, `interests`) is rendered by `python -m ausbildung_bot cv`. Optional profile keys used in the documents: `full_name` (name as written on documents), `contact.address`, `contact.city`, `contact.phone`.
+
+---
+
 ## Personal data
 
 Never committed to Git (see `.gitignore`):
@@ -406,7 +448,8 @@ Never committed to Git (see `.gitignore`):
 - `documents/` (CVs, certificates)
 - `data/` (history)
 - `output/` (reports)
-- `.env` (mailbox app passwords, planned)
+- `letters/` (offers and cover letters)
+- `.env` (mailbox app passwords)
 
 Never write passwords in code or in any versioned file.
 
@@ -441,7 +484,8 @@ Never write passwords in code or in any versioned file.
 - [x] History and deduplication
 - [x] Interactive candidate creation with validated choices
 - [x] Automatic occupation filtering per domain
-- [ ] Export of offers marked `x` for cover letter writing
-- [ ] Cover letters tailored per offer (written with Claude in Cowork, stored in `letters/`)
-- [ ] Draft creation in the candidate's mailbox (IMAP, app password in `.env`) with attachments from `documents/<id>/`
+- [x] Export of offers marked `x` for cover letter writing
+- [x] Cover letters tailored per offer (written with Claude in Cowork, stored in `letters/`)
+- [x] Draft creation in the candidate's mailbox (IMAP, app password in `.env`) with attachments from `documents/<id>/`
+- [x] CV generation from the profile
 - [ ] Status tracking (`selected`, `applied`, `rejected`, `interview`) and automatic follow-ups
