@@ -182,7 +182,8 @@ def run_drafts(args: argparse.Namespace) -> int:
         try:
             print(f"  + {label}: {create_draft(application)}")
         except Exception as error:
-            print(f"  ! {label}: {error}")
+            application.save_status(state="error", error=f"{type(error).__name__}: {error}")
+            print(f"  ! {label}: {type(error).__name__}: {error}")
     return 0
 
 

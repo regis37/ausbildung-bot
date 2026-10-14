@@ -77,7 +77,9 @@ def find_applications(candidates: list[Candidate], letters_dir: Path = LETTERS_D
 
 
 def safe_name(value: str) -> str:
-    return re.sub(r"[^A-Za-z0-9]+", "_", value).strip("_")[:40]
+    for source, target in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("Ä", "Ae"), ("Ö", "Oe"), ("Ü", "Ue"), ("ß", "ss")):
+        value = value.replace(source, target)
+    return re.sub(r"[^A-Za-z0-9]+", "_", value).strip("_")[:40].rstrip("_")
 
 
 def build_pdf(application: Application) -> Path:

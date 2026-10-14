@@ -80,3 +80,7 @@ def test_offer_without_email_is_skipped(tmp_path, monkeypatch):
     application = setup(tmp_path, monkeypatch)
     (application.folder / "offer.md").write_text(OFFER.replace("info@muster.de", "(none in ad)"), encoding="utf-8")
     assert applications.create_draft(application, env={}).startswith("skipped")
+
+
+def test_safe_name_transliterates_umlauts():
+    assert applications.safe_name("Institut für Größe") == "Institut_fuer_Groesse"
