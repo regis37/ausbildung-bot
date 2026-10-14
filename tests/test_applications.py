@@ -84,3 +84,15 @@ def test_offer_without_email_is_skipped(tmp_path, monkeypatch):
 
 def test_safe_name_transliterates_umlauts():
     assert applications.safe_name("Institut für Größe") == "Institut_fuer_Groesse"
+
+
+def test_email_body_is_the_cover_letter(tmp_path, monkeypatch):
+    import email
+    application = setup(tmp_path, monkeypatch)
+    applications.create_draft(application, env={})
+    message = email.message_from_bytes((application.folder / "draft.eml").read_bytes())
+    text = message.get_payload()[0].get_payload(decode=True).decode()
+    assert text.startswith("Sehr geehrter Herr Muster,")
+    assert "ich bewerbe mich." in text
+    assert "Betreff" not in text
+    assert message["Subject"] == "Bewerbung als Anlagenmechaniker"

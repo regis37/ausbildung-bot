@@ -92,24 +92,8 @@ def build_pdf(application: Application) -> Path:
     return merge_pdfs([cover, *candidate_documents(candidate)], output)
 
 
-def salutation(letter_body: str) -> str:
-    for line in letter_body.splitlines():
-        if line.startswith("Sehr geehrte"):
-            return line.strip()
-    return "Sehr geehrte Damen und Herren,"
-
-
-def email_body(application: Application, letter_body: str) -> str:
-    title = re.sub(r"\s*\((m/w/d|w/m/d|m/w/x)\)", "", application.offer.get("title", "")).strip()
-    return (
-        f"{salutation(letter_body)}\n\n"
-        f"anbei sende ich Ihnen meine Bewerbungsunterlagen für den Ausbildungsplatz „{title}“ "
-        "als eine PDF-Datei (Anschreiben, Lebenslauf und Zeugnisse).\n\n"
-        "Ich lebe derzeit noch in Kamerun und stehe Ihnen sehr gerne für ein Vorstellungsgespräch "
-        "per Video zur Verfügung.\n\n"
-        "Mit freundlichen Grüßen\n\n"
-        f"{display_name(application.candidate.profile)}\n"
-    )
+def email_body(letter_body: str) -> str:
+    return letter_body.strip() + "\n"
 
 
 def first_email(value: str) -> str | None:
@@ -130,7 +114,7 @@ def create_draft(application: Application, env: dict[str, str] | None = None) ->
         return "skipped: no mailbox address in the candidate profile"
     attachment = build_pdf(application)
     subject, body = split_letter(application.letter_path.read_text(encoding="utf-8"))
-    message = build_message(display_name(candidate.profile), sender, recipient, subject, email_body(application, body), attachment)
+    message = build_message(display_name(candidate.profile), sender, recipient, subject, email_body(body), attachment)
     password = env.get(password_key(candidate.id))
     now = datetime.now().isoformat(timespec="seconds")
     if password:

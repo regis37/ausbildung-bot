@@ -22,10 +22,11 @@ It is built for candidates who still live abroad (e.g. Cameroon). The score favo
 10. [Excel report](#excel-report)
 11. [Bundesagentur für Arbeit API](#bundesagentur-für-arbeit-api)
 12. [Extending the project](#extending-the-project)
-13. [Personal data](#personal-data)
-14. [Troubleshooting](#troubleshooting)
-15. [Code conventions](#code-conventions)
-16. [Roadmap](#roadmap)
+13. [Applications and e-mail drafts](#applications-and-e-mail-drafts)
+14. [Personal data](#personal-data)
+15. [Troubleshooting](#troubleshooting)
+16. [Code conventions](#code-conventions)
+17. [Roadmap](#roadmap)
 
 ---
 
@@ -416,7 +417,7 @@ Weekly workflow:
 4. `drafts` → for each letter:
    - renders `Anschreiben.pdf` (sender, recipient, date, subject, body),
    - merges it with every PDF in `documents/<id>/` whose name starts with a number (`01_…`, `02_…`), in that order, into `Bewerbung_<Name>_<Employer>.pdf`,
-   - creates the e-mail (short body, PDF attached) in the **Drafts** folder of the candidate's mailbox via IMAP,
+   - creates the e-mail in the **Drafts** folder of the candidate's mailbox via IMAP: the subject is the `Betreff:` line of `letter.txt`, the body is the full cover letter (everything after the `Betreff:` line), and the application PDF is attached,
    - writes `status.json` so the draft is not created twice (`--force` to redo).
 5. Open the candidate's mailbox, check the draft, click **Send**.
 
@@ -465,6 +466,8 @@ Never write passwords in code or in any versioned file.
 | An offer no longer appears | It is in `data/history.json` → run with `--all` |
 | Start over from scratch | Delete `data/history.json` |
 | `LF will be replaced by CRLF` warnings | Harmless (Windows line endings) |
+| `AUTHENTICATIONFAILED … Invalid credentials` in `drafts` | `.env` contains the normal account password instead of the app password (16 lowercase letters, no spaces) |
+| A draft must be recreated (e.g. a document was added) | Delete the old draft in the mailbox, then run `drafts --candidate <id> --force` |
 
 ---
 
