@@ -10,7 +10,7 @@ from .mail import build_message, load_env, password_key, save_eml, upload_draft
 from .pdf import display_name, merge_pdfs, render_letter
 
 STATUS_FILE = "status.json"
-NUMBERED_DOCUMENT = re.compile(r"^\d+[_\- ]")
+NUMBERED_DOCUMENT = re.compile(r"^\d+[a-z]?[_\- ]", re.IGNORECASE)
 
 
 @dataclass
@@ -82,11 +82,20 @@ def safe_name(value: str) -> str:
     return re.sub(r"[^A-Za-z0-9]+", "_", value).strip("_")[:40].rstrip("_")
 
 
+def clear_old_pdfs(folder: Path) -> None:
+    for old in folder.glob("Bewerbung_*.pdf"):
+        try:
+            old.unlink()
+        except OSError:
+            pass
+
+
 def build_pdf(application: Application) -> Path:
     candidate = application.candidate
     offer = application.offer
     subject, body = split_letter(application.letter_path.read_text(encoding="utf-8"))
     recipient = application.recipient
+    clear_old_pdfs(application.folder)
     cover = render_letter(candidate.profile, recipient, subject, body, application.folder / "Anschreiben.pdf")
     output = application.folder / f"Bewerbung_{safe_name(display_name(candidate.profile))}_{safe_name(recipient[0])}.pdf"
     return merge_pdfs([cover, *candidate_documents(candidate)], output)
@@ -101,7 +110,7 @@ def first_email(value: str) -> str | None:
     return match.group(0) if match else None
 
 
-def create_draft(application: Application, env: dict[str, str] | None = None) -> str:
+def create_draft(application: Application, env: dict[str, str] | None = None, replace: bool = False) -> str:
     env = load_env() if env is None else env
     candidate = application.candidate
     recipient = first_email(application.offer.get("email", ""))
@@ -118,9 +127,10 @@ def create_draft(application: Application, env: dict[str, str] | None = None) ->
     password = env.get(password_key(candidate.id))
     now = datetime.now().isoformat(timespec="seconds")
     if password:
-        folder = upload_draft(message, provider, sender, password)
+        folder, removed = upload_draft(message, provider, sender, password, replace=replace)
         application.save_status(state="drafted", recipient=recipient, attachment=attachment.name, drafted_at=now, mailbox_folder=folder)
-        return f"draft created in {sender} ({folder}) for {recipient}"
+        replaced = f", replaced {removed} old draft(s)" if removed else ""
+        return f"draft created in {sender} ({folder}) for {recipient}{replaced}"
     eml = save_eml(message, application.folder / "draft.eml")
     application.save_status(state="eml", recipient=recipient, attachment=attachment.name, drafted_at=now)
     return f"no password in .env ({password_key(candidate.id)}): saved {eml.name} for {recipient}"

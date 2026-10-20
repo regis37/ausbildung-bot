@@ -176,11 +176,11 @@ def run_drafts(args: argparse.Namespace) -> int:
     for application in applications:
         state = application.status.get("state")
         label = f"{application.candidate.id} | {application.offer.get('employer', application.folder.name)}"
-        if state in ("drafted", "eml", "sent") and not args.force:
+        if state == "sent" or (state in ("drafted", "eml") and not args.force):
             print(f"  = {label}: already done ({state})")
             continue
         try:
-            print(f"  + {label}: {create_draft(application)}")
+            print(f"  + {label}: {create_draft(application, replace=args.force)}")
         except Exception as error:
             application.save_status(state="error", error=f"{type(error).__name__}: {error}")
             print(f"  ! {label}: {type(error).__name__}: {error}")

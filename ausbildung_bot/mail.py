@@ -1,4 +1,6 @@
+import email
 import imaplib
+from email.header import decode_header, make_header
 import re
 import time
 from email.message import EmailMessage
@@ -68,7 +70,30 @@ def _drafts_folder(connection: imaplib.IMAP4_SSL) -> str:
     return '"Drafts"'
 
 
-def upload_draft(message: EmailMessage, provider: str, address: str, password: str) -> str:
+def _decoded(value: str | None) -> str:
+    return str(make_header(decode_header(value or ""))).strip()
+
+
+def _remove_matching_drafts(connection: imaplib.IMAP4_SSL, folder: str, recipient: str, subject: str) -> int:
+    connection.select(folder)
+    status, data = connection.search(None, "TO", f'"{recipient}"')
+    if status != "OK" or not data or not data[0]:
+        return 0
+    removed = 0
+    for number in data[0].split():
+        status, parts = connection.fetch(number, "(BODY.PEEK[HEADER.FIELDS (SUBJECT)])")
+        if status != "OK" or not parts or not isinstance(parts[0], tuple):
+            continue
+        header = email.message_from_bytes(parts[0][1])
+        if _decoded(header["Subject"]) == subject:
+            connection.store(number, "+FLAGS", "\\Deleted")
+            removed += 1
+    if removed:
+        connection.expunge()
+    return removed
+
+
+def upload_draft(message: EmailMessage, provider: str, address: str, password: str, replace: bool = False) -> tuple[str, int]:
     host = IMAP_HOSTS.get(provider)
     if not host:
         raise ValueError(f"no IMAP host known for provider '{provider}'")
@@ -76,10 +101,11 @@ def upload_draft(message: EmailMessage, provider: str, address: str, password: s
     try:
         connection.login(address, password)
         folder = _drafts_folder(connection)
+        removed = _remove_matching_drafts(connection, folder, message["To"], _decoded(message["Subject"])) if replace else 0
         status, response = connection.append(folder, "(\\Draft)", imaplib.Time2Internaldate(time.time()), bytes(message))
         if status != "OK":
             raise RuntimeError(f"IMAP append failed: {response}")
-        return folder.strip('"')
+        return folder.strip('"'), removed
     finally:
         try:
             connection.logout()

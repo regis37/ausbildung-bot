@@ -198,7 +198,9 @@ ausbildung-bot/
 ├── tests/
 │   ├── test_scoring.py      Scoring and API parsing tests
 │   ├── test_candidates.py   Candidate creation tests
-│   └── test_prompts.py      Choice parsing tests
+│   ├── test_prompts.py      Choice parsing tests
+│   ├── test_applications.py Application PDF, e-mail body and draft tests
+│   └── test_mail.py         IMAP draft replacement tests
 ├── documents/               CVs and certificates per candidate — NOT versioned
 ├── letters/                 Per offer: offer.md (exported) and letter.txt (cover letter) — NOT versioned
 ├── data/                    Generated — history — NOT versioned
@@ -416,9 +418,9 @@ Weekly workflow:
 3. Claude writes `letter.txt` next to each `offer.md` (first line `Betreff: …`). An offer that should not be applied for gets a `skipped.txt` instead.
 4. `drafts` → for each letter:
    - renders `Anschreiben.pdf` (sender, recipient, date, subject, body),
-   - merges it with every PDF in `documents/<id>/` whose name starts with a number (`01_…`, `02_…`), in that order, into `Bewerbung_<Name>_<Employer>.pdf`,
+   - merges it with every PDF in `documents/<id>/` whose name starts with a number, optionally followed by one letter (`01_…`, `02a_…`, `02b_…`, `04_…`), in that order, into `Bewerbung_<Name>_<Employer>.pdf`,
    - creates the e-mail in the **Drafts** folder of the candidate's mailbox via IMAP: the subject is the `Betreff:` line of `letter.txt`, the body is the full cover letter (everything after the `Betreff:` line), and the application PDF is attached,
-   - writes `status.json` so the draft is not created twice (`--force` to redo).
+   - writes `status.json` so the draft is not created twice. `--force` rebuilds the PDF and **replaces** the previous draft in the mailbox (same recipient and subject).
 5. Open the candidate's mailbox, check the draft, click **Send**.
 
 Optional per offer: `recipient.txt` overrides the recipient block of the cover letter (one line per row), e.g. when the employer name in the API is abbreviated.
@@ -467,7 +469,9 @@ Never write passwords in code or in any versioned file.
 | Start over from scratch | Delete `data/history.json` |
 | `LF will be replaced by CRLF` warnings | Harmless (Windows line endings) |
 | `AUTHENTICATIONFAILED … Invalid credentials` in `drafts` | `.env` contains the normal account password instead of the app password (16 lowercase letters, no spaces) |
-| A draft must be recreated (e.g. a document was added) | Delete the old draft in the mailbox, then run `drafts --candidate <id> --force` |
+| A draft must be recreated (e.g. a document was added) | Run `drafts --candidate <id> --force`: the old draft is replaced automatically |
+| An application was already sent and must never be recreated | Set `"state": "sent"` in its `status.json`; `drafts` skips it even with `--force` |
+| A document is missing from the application PDF | Its file name must start with a number (`04_…` or `02a_…`); other files are ignored |
 
 ---
 

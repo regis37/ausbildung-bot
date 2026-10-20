@@ -96,3 +96,19 @@ def test_email_body_is_the_cover_letter(tmp_path, monkeypatch):
     assert "ich bewerbe mich." in text
     assert "Betreff" not in text
     assert message["Subject"] == "Bewerbung als Anlagenmechaniker"
+
+
+def test_lettered_document_numbers_are_included(tmp_path):
+    folder = tmp_path / "documents" / "test-max"
+    folder.mkdir(parents=True)
+    for name in ("01_Lebenslauf.pdf", "02a_Zeugnis.pdf", "02b_Uebersetzung.pdf", "04_B2.pdf", "notes.pdf"):
+        (folder / name).write_bytes(b"%PDF-1.4")
+    names = [p.name for p in applications.candidate_documents(make_candidate(), tmp_path / "documents")]
+    assert names == ["01_Lebenslauf.pdf", "02a_Zeugnis.pdf", "02b_Uebersetzung.pdf", "04_B2.pdf"]
+
+
+def test_rebuild_removes_previous_application_pdf(tmp_path, monkeypatch):
+    application = setup(tmp_path, monkeypatch)
+    (application.folder / "Bewerbung_old_name.pdf").write_bytes(b"old")
+    applications.create_draft(application, env={})
+    assert [p.name for p in application.folder.glob("Bewerbung_*.pdf")] == ["Bewerbung_Max_Paul_Test_Muster_GmbH.pdf"]
