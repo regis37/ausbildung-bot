@@ -3,5 +3,5 @@ min_score: 60
 max_offer_age_days: 45
 visa_lead_months: 5
 max_attempts_per_candidate: 8
-model: claude-opus-5-5
+model: claude-haiku-5-5
 effort: medium

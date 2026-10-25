@@ -147,3 +147,24 @@ def test_apply_rejects_bad_letter(tmp_path, monkeypatch):
     assert not ok and "failed checks" in message
     assert sent == [] and not (folder / "letter.txt").exists() and (folder / "letter_rejected.txt").exists()
     assert history.entries["test-maria:r1"]["status"] == "letter_failed"
+
+
+class FakeMessages:
+    def __init__(self):
+        self.calls = []
+
+    def create(self, **kwargs):
+        from types import SimpleNamespace
+        self.calls.append(kwargs)
+        return SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(type="text", text=LETTER)])
+
+
+def test_generate_letter_uses_fallbacks_only_where_supported():
+    from types import SimpleNamespace
+    from ausbildung_bot.writer import generate_letter
+    plain, beta = FakeMessages(), FakeMessages()
+    client = SimpleNamespace(messages=plain, beta=SimpleNamespace(messages=beta))
+    assert generate_letter(client, make_candidate(), "ad", [], [], model="claude-haiku-5-5") == LETTER.strip()
+    generate_letter(client, make_candidate(), "ad", [], [], model="claude-opus-5-5")
+    assert len(plain.calls) == 1 and "fallbacks" not in plain.calls[0]
+    assert beta.calls[0]["fallbacks"] == "default"

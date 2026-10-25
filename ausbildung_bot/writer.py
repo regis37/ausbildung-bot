@@ -6,7 +6,8 @@ import yaml
 
 from .config import Candidate
 
-DEFAULT_MODEL = "claude-opus-5-5"
+DEFAULT_MODEL = "claude-haiku-5-5"
+SERVER_FALLBACK_MODELS = ("claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5")
 SKIP_PREFIX = "SKIP:"
 PLACEHOLDER = re.compile(r"\[[^\]]*\]|\{[^}]*\}|<[^>]*>|XX|\.\.\.")
 SALUTATION = re.compile(r"^Sehr geehrte", re.MULTILINE)
@@ -61,15 +62,17 @@ def generate_letter(
     model: str = DEFAULT_MODEL,
     effort: str = "medium",
 ) -> str:
-    response = client.beta.messages.create(
-        model=model,
-        max_tokens=16000,
-        betas=["server-side-fallback-2026-07-01"],
-        fallbacks="default",
-        output_config={"effort": effort},
-        system=SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": build_prompt(candidate, offer_text, documents, examples)}],
-    )
+    request = {
+        "model": model,
+        "max_tokens": 16000,
+        "output_config": {"effort": effort},
+        "system": SYSTEM_PROMPT,
+        "messages": [{"role": "user", "content": build_prompt(candidate, offer_text, documents, examples)}],
+    }
+    if model in SERVER_FALLBACK_MODELS:
+        response = client.beta.messages.create(betas=["server-side-fallback-2026-07-01"], fallbacks="default", **request)
+    else:
+        response = client.messages.create(**request)
     if response.stop_reason == "refusal":
         return f"{SKIP_PREFIX} model declined the request"
     if response.stop_reason == "max_tokens":

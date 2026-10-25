@@ -484,7 +484,7 @@ Supported providers (SMTP): gmail, yahoo, outlook, gmx, web.de.
 | `max_offer_age_days` | 45 | Older offers are probably filled |
 | `visa_lead_months` | 5 | Minimum time between today and the start date |
 | `max_attempts_per_candidate` | 8 | Offers tried per run (some are skipped or rejected) |
-| `model` | `claude-opus-5-5` | Model writing the letters |
+| `model` | `claude-haiku-5-5` | Model writing the letters (`claude-sonnet-5-5` or `claude-opus-5-5` for better German, at a higher price) |
 | `effort` | `medium` | `low`, `medium` or `high` |
 
 ### Running it every day (Windows Task Scheduler)
