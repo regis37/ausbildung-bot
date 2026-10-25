@@ -4,7 +4,7 @@ Command-line tool that **finds, scores and ranks German apprenticeship (Ausbildu
 
 It is built for candidates who still live abroad (e.g. Cameroon). The score favours employers that are most likely to accept an international application: accommodation offered, visa support, foreign applicants welcome, e-mail contact, and a start date late enough to obtain a visa.
 
-> Status: **search, scoring and Excel report** are working. Cover letters and e-mail drafts are planned (see [Roadmap](#roadmap)).
+> Status: search, scoring, Excel report, CV, application PDF, e-mail drafts and **fully automatic applications** (`auto`) are working.
 
 ---
 
@@ -23,10 +23,11 @@ It is built for candidates who still live abroad (e.g. Cameroon). The score favo
 11. [Bundesagentur für Arbeit API](#bundesagentur-für-arbeit-api)
 12. [Extending the project](#extending-the-project)
 13. [Applications and e-mail drafts](#applications-and-e-mail-drafts)
-14. [Personal data](#personal-data)
-15. [Troubleshooting](#troubleshooting)
-16. [Code conventions](#code-conventions)
-17. [Roadmap](#roadmap)
+14. [Automatic applications](#automatic-applications)
+15. [Personal data](#personal-data)
+16. [Troubleshooting](#troubleshooting)
+17. [Code conventions](#code-conventions)
+18. [Roadmap](#roadmap)
 
 ---
 
@@ -83,6 +84,8 @@ On Linux/macOS use `source .venv/bin/activate` instead of `.venv\Scripts\activat
 | `python -m ausbildung_bot search --all` | Re-scores **all** offers, including ones already seen (use after changing the scoring rules) |
 | `python -m ausbildung_bot search --no-details` | Skips description download (fast, but less accurate and no e-mail addresses) |
 | `python -m ausbildung_bot prepare-letters` | Exports every offer marked `x` in the latest report to `letters/<candidate>/<reference>/offer.md` (full description, address, contact) |
+| `python -m ausbildung_bot auto` | Searches new offers, then writes and **sends** up to 3 applications per day for every candidate with `auto_apply: true` (see [Automatic applications](#automatic-applications)) |
+| `python -m ausbildung_bot auto --dry-run` | Same, but sends nothing: writes `letter.txt` and `draft.eml` to check the result |
 | `python -m ausbildung_bot cv` | Generates `documents/<id>/01_Lebenslauf.pdf` from the `cv` section of each profile (photo: `documents/<id>/photo.jpg`) |
 | `python -m ausbildung_bot drafts` | For every `letters/.../letter.txt`: builds one application PDF (cover letter + numbered documents) and creates an e-mail draft in the candidate's mailbox, or a `draft.eml` file if no password is configured |
 | `python -m ausbildung_bot probe` | API diagnostics: tests endpoints and saves raw responses to `output/` |
@@ -187,12 +190,15 @@ ausbildung-bot/
 │   ├── history.py           Already-seen offers (data/history.json)
 │   ├── letters.py           Reads offers marked "x" in the report and exports them for letter writing
 │   ├── applications.py      Builds the application PDF and the e-mail draft per letter
+│   ├── auto.py              Daily automatic applications: offer choice, quota, sending
+│   ├── writer.py            Cover letter generation with the Claude API and letter checks
 │   ├── pdf.py               Renders cover letters and CVs, merges PDFs
-│   ├── mail.py              E-mail message, .env passwords, IMAP draft upload
+│   ├── mail.py              E-mail message, .env passwords, IMAP draft upload, SMTP sending
 │   └── report.py            Excel report generation
 ├── candidates/              Candidate profiles (YAML) — NOT versioned except example.yaml
 │   └── example.yaml         Template
 ├── config/
+│   ├── automation.yaml      Settings of the automatic applications
 │   ├── occupations.yaml     Domains: search words and occupation filters
 │   └── scoring.yaml         Scoring rules: points, keywords, regions, thresholds
 ├── tests/
@@ -281,7 +287,8 @@ excluded_keywords: [Nachtdienst]
 | `domain` | yes | Key in `config/occupations.yaml`; defines what is searched and kept |
 | `german_level` | no (default `B1`) | CEFR level. Offers requiring more are penalised |
 | `earliest_start` | no | Earliest possible start. Offers starting earlier are penalised |
-| `mailbox` | no | Candidate's mailbox (used later for drafts) |
+| `mailbox` | no | Candidate's mailbox: drafts and automatic sending |
+| `auto_apply` | no (default `false`) | `true` = `auto` writes and sends applications for this candidate |
 | `preferred_regions` | no | Bonus for offers in these federal states |
 | `excluded_regions` | no | Offers in these federal states are dropped |
 | `excluded_keywords` | no | Regex; if found in title/description, the offer is dropped |
@@ -443,6 +450,53 @@ The optional `cv` section of a profile (`profile`, `personal`, `experience`, `ed
 
 ---
 
+## Automatic applications
+
+`python -m ausbildung_bot auto` runs the whole chain without human review, for every active candidate whose profile contains `auto_apply: true`:
+
+1. **Search** new offers (same as `search`; skip with `--no-search`).
+2. **Sync**: every folder in `letters/` with a draft, a sent application or a `skipped.txt` is marked in `data/history.json`, so it is never applied for again.
+3. **Choose** the best offers that are still `new` in the history and meet all of: score ≥ `min_score`, an e-mail address in the ad (no-reply and data-protection addresses are ignored), published within `max_offer_age_days`, start date at least `visa_lead_months` away and not before `earliest_start`, and an employer and address that **no candidate** has applied to yet.
+4. **Write** the cover letter with the Claude API (`writer.py`): the model gets the profile (without mailbox), the document names, up to two earlier letters of the candidate as style reference, and `offer.md`. It must use only facts from the profile. If the offer does not fit (not an apprenticeship in the field, work permit required, degree missing), it answers `SKIP:` and the offer gets a `skipped.txt`.
+5. **Check** the letter: `Betreff:` line, salutation, closing, full name on the last line, 180–550 words, no placeholders or Markdown. A letter that fails is saved as `letter_rejected.txt` and nothing is sent.
+6. **Send** the e-mail (cover letter as body, application PDF attached) from the candidate's mailbox via SMTP, save a copy as `sent.eml`, set `status.json` to `sent` and the history entry to `applied`.
+
+The run stops for a candidate once `daily_limit` applications were sent that day (counted from `status.json`), so running it twice the same day sends nothing more. A failed send is retried on a later run; an application whose state stays `sending` (crash during sending) is never sent again automatically: check the mailbox's **Sent** folder.
+
+All results are appended to `data/auto.log`.
+
+### Setup
+
+1. `pip install -r requirements.txt` (adds the `anthropic` package).
+2. `.env`: add `ANTHROPIC_API_KEY=…` (from console.anthropic.com) next to the `MAIL_PASSWORD_…` app passwords. Sending uses the same app password as the drafts.
+3. Profile: add `auto_apply: true`, check that `full_name`, `cv` and the numbered documents in `documents/<id>/` are complete — the letters are only as good as the profile.
+4. Once after updating: `python -m ausbildung_bot search --all` so that the history stores the e-mail address and start date of the offers already seen.
+5. `python -m ausbildung_bot auto --dry-run`, read the `letter.txt` files it wrote, then run without `--dry-run`.
+
+Supported providers (SMTP): gmail, yahoo, outlook, gmx, web.de.
+
+### Settings (`config/automation.yaml`)
+
+| Key | Default | Meaning |
+|---|---|---|
+| `daily_limit` | 3 | Applications sent per candidate and per day |
+| `min_score` | 60 | Minimum offer score |
+| `max_offer_age_days` | 45 | Older offers are probably filled |
+| `visa_lead_months` | 5 | Minimum time between today and the start date |
+| `max_attempts_per_candidate` | 8 | Offers tried per run (some are skipped or rejected) |
+| `model` | `claude-opus-5-5` | Model writing the letters |
+| `effort` | `medium` | `low`, `medium` or `high` |
+
+### Running it every day (Windows Task Scheduler)
+
+```powershell
+schtasks /Create /TN "ausbildung-bot auto" /SC DAILY /ST 08:30 /TR "\"D:\Github\ausbildung-bot\.venv\Scripts\python.exe\" -m ausbildung_bot auto" /F
+```
+
+The task must run in the project folder: open it in Task Scheduler → **Actions** → **Edit** and set **Start in** to `D:\Github\ausbildung-bot`. The computer must be on at that time.
+
+---
+
 ## Personal data
 
 Never committed to Git (see `.gitignore`):
@@ -452,7 +506,7 @@ Never committed to Git (see `.gitignore`):
 - `data/` (history)
 - `output/` (reports)
 - `letters/` (offers and cover letters)
-- `.env` (mailbox app passwords)
+- `.env` (mailbox app passwords, Anthropic API key)
 
 Never write passwords in code or in any versioned file.
 
@@ -492,6 +546,8 @@ Never write passwords in code or in any versioned file.
 - [x] Interactive candidate creation with validated choices
 - [x] Automatic occupation filtering per domain
 - [x] Export of offers marked `x` for cover letter writing
+- [x] CV, application PDF and e-mail drafts
+- [x] Automatic applications: offer choice, letters written by Claude, SMTP sending, daily quota
 - [x] Cover letters tailored per offer (written with Claude in Cowork, stored in `letters/`)
 - [x] Draft creation in the candidate's mailbox (IMAP, app password in `.env`) with attachments from `documents/<id>/`
 - [x] CV generation from the profile

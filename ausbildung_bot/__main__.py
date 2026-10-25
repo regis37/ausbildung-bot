@@ -10,10 +10,11 @@ from .config import DOCUMENTS_DIR, OUTPUT_DIR, Candidate, load_candidates, load_
 from .prompts import ask, ask_date, ask_list, choose, choose_many
 from .history import History
 from .applications import create_draft, find_applications
+from .auto import log, run_auto
 from .letters import latest_report, prepare_letters, read_selected_offers
 from .pdf import render_cv
 from .report import write_report
-from .scoring import ScoredJob, score_job
+from .scoring import ScoredJob, contact_email, score_job
 
 
 def collect_jobs(client: JobSearchClient, candidate: Candidate, days: int) -> list[Job]:
@@ -43,20 +44,36 @@ def deduplicate(rows: list[tuple[ScoredJob, str]]) -> list[tuple[ScoredJob, str]
     return unique
 
 
+def offer_details(scored: ScoredJob) -> dict:
+    job = scored.job
+    details = {
+        "title": job.title,
+        "city": job.city,
+        "region": job.region,
+        "start": job.start_date.isoformat() if job.start_date else None,
+        "published": job.published.isoformat() if job.published else None,
+    }
+    email = contact_email(scored.emails)
+    return details | {"email": email} if email else details
+
+
 def run_search(args: argparse.Namespace) -> int:
-    rules = load_scoring()
     candidates = [c for c in load_candidates() if c.active]
     if args.candidate:
         candidates = [c for c in candidates if c.id == args.candidate]
     if not candidates:
         print("No active candidate found in candidates/*.yaml")
         return 1
+    search_and_report(candidates, History(), args.days, args.all, args.no_details)
+    return 0
 
+
+def search_and_report(candidates: list[Candidate], history: History, days: int | None = None, include_seen: bool = False, no_details: bool = False) -> Path:
+    rules = load_scoring()
     client = JobSearchClient()
-    history = History()
-    days = args.days or rules.get("published_within_days", 30)
+    days = days or rules.get("published_within_days", 30)
     min_score = rules.get("min_score_to_list", 45)
-    fetch_details = rules.get("fetch_descriptions", True) and not args.no_details
+    fetch_details = rules.get("fetch_descriptions", True) and not no_details
     results: dict[str, list[tuple[ScoredJob, str]]] = {}
 
     interrupted = False
@@ -65,7 +82,7 @@ def run_search(args: argparse.Namespace) -> int:
         rows: list[tuple[ScoredJob, str]] = []
         try:
             jobs = collect_jobs(client, candidate, days)
-            fresh = [job for job in jobs if args.all or not history.seen(candidate.id, job.refnr)]
+            fresh = [job for job in jobs if include_seen or not history.seen(candidate.id, job.refnr)]
             print(f"  {len(fresh)} new offers to score")
             for index, job in enumerate(fresh, start=1):
                 prescore = score_job(job, candidate, rules)
@@ -76,7 +93,7 @@ def run_search(args: argparse.Namespace) -> int:
                     job.description = client.fetch_description(job)
                     print(f"\r  details {index}/{len(fresh)}", end="", flush=True)
                 scored = score_job(job, candidate, rules)
-                history.record(candidate.id, job.refnr, job.employer, scored.score)
+                history.record(candidate.id, job.refnr, job.employer, scored.score, **offer_details(scored))
                 if scored.excluded or scored.score < min_score:
                     continue
                 others = history.other_candidates_at_employer(candidate.id, job.employer)
@@ -99,7 +116,7 @@ def run_search(args: argparse.Namespace) -> int:
     history.save()
     path = write_report(results, OUTPUT_DIR)
     print(f"\nReport: {path}")
-    return 0
+    return path
 
 
 def run_add_candidate(args: argparse.Namespace) -> int:
@@ -187,6 +204,19 @@ def run_drafts(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_auto_command(args: argparse.Namespace) -> int:
+    candidates = [c for c in load_candidates() if not args.candidate or c.id == args.candidate]
+    history = History()
+    auto_candidates = [c for c in candidates if c.active and c.profile.get("auto_apply")]
+    if auto_candidates and not args.no_search:
+        log(f"auto: searching new offers for {', '.join(c.id for c in auto_candidates)}")
+        try:
+            search_and_report(auto_candidates, history)
+        except requests.RequestException as error:
+            log(f"auto: search failed ({error}), continuing with known offers")
+    return run_auto(candidates, history, dry_run=args.dry_run)
+
+
 def run_cv(args: argparse.Namespace) -> int:
     candidates = [c for c in load_candidates() if not args.candidate or c.id == args.candidate]
     for candidate in candidates:
@@ -216,6 +246,10 @@ def main() -> int:
     drafts = sub.add_parser("drafts", help="build the application PDF and create e-mail drafts for every written letter")
     drafts.add_argument("--candidate", help="only this candidate id")
     drafts.add_argument("--force", action="store_true", help="rebuild drafts already created")
+    auto = sub.add_parser("auto", help="search, write and send up to daily_limit applications per candidate with auto_apply: true")
+    auto.add_argument("--candidate", help="only this candidate id")
+    auto.add_argument("--dry-run", action="store_true", help="write letters and draft.eml files, send nothing")
+    auto.add_argument("--no-search", action="store_true", help="skip the search and use offers already in the history")
     cv = sub.add_parser("cv", help="generate documents/<id>/01_Lebenslauf.pdf from the profile's cv section")
     cv.add_argument("--candidate", help="only this candidate id")
     args = parser.parse_args()
@@ -225,6 +259,8 @@ def main() -> int:
         return run_add_candidate(args)
     if args.command == "drafts":
         return run_drafts(args)
+    if args.command == "auto":
+        return run_auto_command(args)
     if args.command == "cv":
         return run_cv(args)
     if args.command == "prepare-letters":

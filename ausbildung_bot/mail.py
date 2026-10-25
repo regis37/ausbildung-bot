@@ -2,6 +2,8 @@ import email
 import imaplib
 from email.header import decode_header, make_header
 import re
+import smtplib
+import ssl
 import time
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
@@ -16,6 +18,13 @@ IMAP_HOSTS = {
     "outlook": "outlook.office365.com",
     "gmx": "imap.gmx.net",
     "web.de": "imap.web.de",
+}
+SMTP_HOSTS = {
+    "gmail": ("smtp.gmail.com", 465, True),
+    "yahoo": ("smtp.mail.yahoo.com", 465, True),
+    "outlook": ("smtp.office365.com", 587, False),
+    "gmx": ("mail.gmx.net", 465, True),
+    "web.de": ("smtp.web.de", 587, False),
 }
 DRAFT_FOLDER_FALLBACKS = ("Drafts", "Draft", "[Gmail]/Drafts", "[Gmail]/Entw&APw-rfe", "Entw&APw-rfe")
 
@@ -37,14 +46,15 @@ def password_key(candidate_id: str) -> str:
     return "MAIL_PASSWORD_" + re.sub(r"[^A-Z0-9]", "_", candidate_id.upper())
 
 
-def build_message(sender_name: str, sender: str, recipient: str, subject: str, body: str, attachment: Path) -> EmailMessage:
+def build_message(sender_name: str, sender: str, recipient: str, subject: str, body: str, attachment: Path, draft: bool = True) -> EmailMessage:
     message = EmailMessage()
     message["From"] = formataddr((sender_name, sender))
     message["To"] = recipient
     message["Subject"] = subject
     message["Date"] = formatdate(localtime=True)
     message["Message-ID"] = make_msgid()
-    message["X-Unsent"] = "1"
+    if draft:
+        message["X-Unsent"] = "1"
     message.set_content(body)
     message.add_attachment(attachment.read_bytes(), maintype="application", subtype="pdf", filename=attachment.name)
     return message
@@ -111,3 +121,20 @@ def upload_draft(message: EmailMessage, provider: str, address: str, password: s
             connection.logout()
         except Exception:
             pass
+
+
+def send_message(message: EmailMessage, provider: str, address: str, password: str) -> None:
+    server = SMTP_HOSTS.get(provider)
+    if not server:
+        raise ValueError(f"no SMTP host known for provider '{provider}'")
+    host, port, implicit_tls = server
+    context = ssl.create_default_context()
+    if implicit_tls:
+        with smtplib.SMTP_SSL(host, port, context=context, timeout=60) as smtp:
+            smtp.login(address, password)
+            smtp.send_message(message)
+    else:
+        with smtplib.SMTP(host, port, timeout=60) as smtp:
+            smtp.starttls(context=context)
+            smtp.login(address, password)
+            smtp.send_message(message)

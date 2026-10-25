@@ -1,0 +1,149 @@
+import json
+from datetime import date
+from pathlib import Path
+
+from ausbildung_bot import auto
+from ausbildung_bot.config import Candidate, SearchQuery
+from ausbildung_bot.history import History
+from ausbildung_bot.writer import letter_problems
+
+TODAY = date(2026, 10, 25)
+SETTINGS = auto.DEFAULTS
+OFFER = """# Ausbildung Pflegefachfrau (m/w/d)
+
+- Employer: Klinik Muster
+- Address: Hauptstr. 1, 12345 Musterstadt
+- Email: ausbildung@klinik-muster.de
+- Reference: {refnr}
+
+## Description
+
+Wir bieten eine Personalwohnung.
+"""
+LETTER = "Betreff: Bewerbung um einen Ausbildungsplatz zur Pflegefachfrau ab 01.09.2027\n\nSehr geehrte Damen und Herren,\n\n" + (
+    "ich bewerbe mich mit großem Interesse um einen Ausbildungsplatz in Ihrem Haus. " * 25
+) + "\n\nMit freundlichen Grüßen\n\nMaria Anna Test"
+
+
+def make_candidate(**extra) -> Candidate:
+    profile = {"name": "Maria Test", "full_name": "Maria Anna Test", "auto_apply": True, "mailbox": {"provider": "gmail", "address": "maria@example.org"}} | extra
+    return Candidate("test-maria", "Maria Test", "nursing", "active", "B2", None, [SearchQuery("x")], mailbox=profile["mailbox"], profile=profile)
+
+
+def make_history(tmp_path: Path, *entries: dict) -> History:
+    history = History(tmp_path / "history.json")
+    for entry in entries:
+        values = {"employer": "Klinik Muster", "score": 70, "email": "ausbildung@klinik-muster.de", "start": "2027-09-01", "published": "2026-10-20"} | entry
+        history.record(values.pop("candidate", "test-maria"), values.pop("refnr"), values.pop("employer"), values.pop("score"), **values)
+    return history
+
+
+def test_pick_offers_filters_and_sorts(tmp_path):
+    history = make_history(
+        tmp_path,
+        {"refnr": "best", "score": 90, "employer": "A", "email": "a@a.de"},
+        {"refnr": "same-employer", "score": 85, "employer": "a ", "email": "b@a.de"},
+        {"refnr": "low", "score": 50, "employer": "B", "email": "b@b.de"},
+        {"refnr": "no-email", "employer": "C", "email": None},
+        {"refnr": "too-soon", "employer": "D", "email": "d@d.de", "start": "2026-12-01"},
+        {"refnr": "old", "employer": "E", "email": "e@e.de", "published": "2026-08-01"},
+        {"refnr": "taken", "employer": "F", "email": "f@f.de", "candidate": "other"},
+        {"refnr": "taken-employer", "employer": "F", "email": "g@f.de"},
+        {"refnr": "ok", "score": 65, "employer": "G", "email": "g@g.de"},
+    )
+    history.set_status("other", "taken", "applied")
+    picked = auto.pick_offers(history, make_candidate(), SETTINGS, TODAY)
+    assert [e["refnr"] for e in picked] == ["best", "ok"]
+
+
+def test_pick_offers_respects_earliest_start(tmp_path):
+    history = make_history(tmp_path, {"refnr": "r1", "start": "2027-04-01"})
+    candidate = make_candidate()
+    candidate.earliest_start = date(2027, 8, 1)
+    assert auto.pick_offers(history, candidate, SETTINGS, TODAY) == []
+
+
+def test_sync_history_and_sent_today(tmp_path):
+    letters = tmp_path / "letters"
+    for refnr, status in (("sent-1", {"state": "sent", "sent_at": "2026-10-25T08:00:00"}), ("draft-1", {"state": "drafted"})):
+        folder = letters / "test-maria" / refnr
+        folder.mkdir(parents=True)
+        (folder / "offer.md").write_text(OFFER.format(refnr=refnr), encoding="utf-8")
+        (folder / "status.json").write_text(json.dumps(status), encoding="utf-8")
+    history = History(tmp_path / "history.json")
+    candidate = make_candidate()
+    auto.sync_history(history, [candidate], letters)
+    assert history.entries["test-maria:sent-1"]["status"] == "applied"
+    assert history.entries["test-maria:draft-1"]["status"] == "selected"
+    assert history.taken_emails() == {"ausbildung@klinik-muster.de"}
+    assert auto.sent_today(candidate, TODAY, letters) == 1
+    assert auto.sent_today(candidate, date(2026, 10, 26), letters) == 0
+
+
+def test_letter_problems():
+    candidate = make_candidate()
+    assert letter_problems(LETTER, candidate) == []
+    problems = letter_problems("Sehr geehrte [Name],\n\nkurz.\n\nMax", candidate)
+    assert any("Betreff" in p for p in problems)
+    assert any("placeholder" in p for p in problems)
+    assert any("full name" in p for p in problems)
+
+
+def setup_apply(tmp_path, monkeypatch, letter: str):
+    letters = tmp_path / "letters"
+    monkeypatch.setattr(auto, "LETTERS_DIR", letters)
+    monkeypatch.setattr("ausbildung_bot.letters.LETTERS_DIR", letters)
+
+    def fake_prepare(offers, client):
+        for offer in offers:
+            offer.folder.mkdir(parents=True, exist_ok=True)
+            (offer.folder / "offer.md").write_text(OFFER.format(refnr=offer.refnr), encoding="utf-8")
+
+    def fake_pdf(application):
+        path = application.folder / "Bewerbung.pdf"
+        path.write_bytes(b"%PDF-1.4")
+        return path
+
+    sent = []
+    monkeypatch.setattr(auto, "prepare_letters", fake_prepare)
+    monkeypatch.setattr(auto, "build_pdf", fake_pdf)
+    monkeypatch.setattr(auto, "candidate_documents", lambda candidate: [])
+    monkeypatch.setattr(auto, "generate_letter", lambda *args, **kwargs: letter)
+    monkeypatch.setattr(auto, "send_message", lambda message, *args: sent.append(message))
+    history = make_history(tmp_path, {"refnr": "r1"})
+    return history, sent, letters / "test-maria" / "r1"
+
+
+def test_apply_sends_and_records(tmp_path, monkeypatch):
+    history, sent, folder = setup_apply(tmp_path, monkeypatch, LETTER)
+    env = {"MAIL_PASSWORD_TEST_MARIA": "secret"}
+    ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, None, None, SETTINGS, env)
+    assert ok and message == "sent to ausbildung@klinik-muster.de"
+    assert len(sent) == 1 and sent[0]["X-Unsent"] is None
+    assert json.loads((folder / "status.json").read_text(encoding="utf-8"))["state"] == "sent"
+    assert (folder / "sent.eml").exists()
+    assert history.entries["test-maria:r1"]["status"] == "applied"
+
+
+def test_apply_dry_run_sends_nothing(tmp_path, monkeypatch):
+    history, sent, folder = setup_apply(tmp_path, monkeypatch, LETTER)
+    ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, None, None, SETTINGS, {}, dry_run=True)
+    assert not ok and message.startswith("dry run")
+    assert sent == [] and (folder / "draft.eml").exists()
+    assert history.entries["test-maria:r1"]["status"] == "new"
+
+
+def test_apply_skips_when_model_declines(tmp_path, monkeypatch):
+    history, sent, folder = setup_apply(tmp_path, monkeypatch, "SKIP: work permit required")
+    ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, None, None, SETTINGS, {})
+    assert not ok and message == "skipped: work permit required"
+    assert sent == [] and (folder / "skipped.txt").exists()
+    assert history.entries["test-maria:r1"]["status"] == "skipped"
+
+
+def test_apply_rejects_bad_letter(tmp_path, monkeypatch):
+    history, sent, folder = setup_apply(tmp_path, monkeypatch, "Hallo, ich will [Beruf] werden.")
+    ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, None, None, SETTINGS, {})
+    assert not ok and "failed checks" in message
+    assert sent == [] and not (folder / "letter.txt").exists() and (folder / "letter_rejected.txt").exists()
+    assert history.entries["test-maria:r1"]["status"] == "letter_failed"

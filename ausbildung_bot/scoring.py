@@ -6,7 +6,8 @@ from .api import Job
 from .config import Candidate
 
 IGNORED_EMAIL_DOMAINS = ("arbeitsagentur.de", "jobcenter-ge.de", "example.com")
-EMAIL_PATTERN = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+IGNORED_EMAIL_LOCAL_PARTS = r"(no-?reply|do-?not-?reply|datenschutz|privacy|dsb|webmaster|newsletter)"
+EMAIL_PATTERN =re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 LANGUAGE_LEVELS = {"A1": 1, "A2": 2, "B1": 3, "B2": 4, "C1": 5, "C2": 6}
 
 
@@ -28,6 +29,10 @@ def extract_emails(text: str) -> list[str]:
         if email not in found:
             found.append(email)
     return found
+
+
+def contact_email(emails: list[str]) -> str | None:
+    return next((e for e in emails if not re.match(IGNORED_EMAIL_LOCAL_PARTS, e.split("@")[0])), None)
 
 
 def normalize_region(value: str) -> str:
