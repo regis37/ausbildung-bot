@@ -191,7 +191,8 @@ ausbildung-bot/
 │   ├── letters.py           Reads offers marked "x" in the report and exports them for letter writing
 │   ├── applications.py      Builds the application PDF and the e-mail draft per letter
 │   ├── auto.py              Daily automatic applications: offer choice, quota, sending
-│   ├── writer.py            Cover letter generation with the Claude API and letter checks
+│   ├── templates.py         Cover letters from a per-candidate template, salutation detection
+│   ├── writer.py            Letter checks, and optional letter generation with the Claude API
 │   ├── pdf.py               Renders cover letters and CVs, merges PDFs
 │   ├── mail.py              E-mail message, .env passwords, IMAP draft upload, SMTP sending
 │   └── report.py            Excel report generation
@@ -457,7 +458,7 @@ The optional `cv` section of a profile (`profile`, `personal`, `experience`, `ed
 1. **Search** new offers (same as `search`; skip with `--no-search`).
 2. **Sync**: every folder in `letters/` with a draft, a sent application or a `skipped.txt` is marked in `data/history.json`, so it is never applied for again.
 3. **Choose** the best offers that are still `new` in the history and meet all of: score ≥ `min_score`, an e-mail address in the ad (no-reply and data-protection addresses are ignored), published within `max_offer_age_days`, start date at least `visa_lead_months` away and not before `earliest_start`, and an employer and address that **no candidate** has applied to yet.
-4. **Write** the cover letter with the Claude API (`writer.py`): the model gets the profile (without mailbox), the document names, up to two earlier letters of the candidate as style reference, and `offer.md`. It must use only facts from the profile. If the offer does not fit (not an apprenticeship in the field, work permit required, degree missing), it answers `SKIP:` and the offer gets a `skipped.txt`.
+4. **Write** the cover letter from the candidate's template `templates/<id>.yaml` (free, offline, see [Letter templates](#letter-templates)). The occupation is taken from the ad title; an offer whose occupation is not in the template gets a `skipped.txt`. With `writer: api` in `config/automation.yaml`, the Claude API writes the letter instead (paid, needs `ANTHROPIC_API_KEY`).
 5. **Check** the letter: `Betreff:` line, salutation, closing, full name on the last line, 180–550 words, no placeholders or Markdown. A letter that fails is saved as `letter_rejected.txt` and nothing is sent.
 6. **Send** the e-mail (cover letter as body, application PDF attached) from the candidate's mailbox via SMTP, save a copy as `sent.eml`, set `status.json` to `sent` and the history entry to `applied`.
 
@@ -467,13 +468,26 @@ All results are appended to `data/auto.log`.
 
 ### Setup
 
-1. `pip install -r requirements.txt` (adds the `anthropic` package).
-2. `.env`: add `ANTHROPIC_API_KEY=…` (from console.anthropic.com) next to the `MAIL_PASSWORD_…` app passwords. Sending uses the same app password as the drafts.
-3. Profile: add `auto_apply: true`, check that `full_name`, `cv` and the numbered documents in `documents/<id>/` are complete — the letters are only as good as the profile.
-4. Once after updating: `python -m ausbildung_bot search --all` so that the history stores the e-mail address and start date of the offers already seen.
-5. `python -m ausbildung_bot auto --dry-run`, read the `letter.txt` files it wrote, then run without `--dry-run`.
+1. `pip install -r requirements.txt`.
+2. `.env`: the `MAIL_PASSWORD_…` app password of each candidate (the same as for the drafts) is used for sending.
+3. Template: create `templates/<id>.yaml` from `templates/example.yaml` (only true facts from the CV).
+4. Profile: add `auto_apply: true`.
+5. Once after updating: `python -m ausbildung_bot search --all`, so that the history stores the e-mail address and start date of the offers already seen.
+6. `python -m ausbildung_bot auto --dry-run`, read the `letter.txt` files it wrote, then run without `--dry-run`.
 
 Supported providers (SMTP): gmail, yahoo, outlook, gmx, web.de.
+
+### Letter templates
+
+`templates/<id>.yaml` (not versioned, except `example.yaml`):
+
+| Key | Meaning |
+|---|---|
+| `subject` | Subject line, after `Betreff:` |
+| `occupations` | List of `{match, text}`: the first `match` (regex) found in the ad title (else in the description) gives `{occupation}`, e.g. `zur Pflegefachfrau` |
+| `paragraphs` | The letter body. A paragraph is a text, or a list of parts joined with spaces. A part is a text, `{first: [{match, text}], default}` (text of the first rule whose regex is found in the ad, else `default`), or `{all: [{match, text}], max}` (texts of every matching rule, at most `max`) |
+
+Placeholders: `{occupation}`, `{start}` (start date of the ad, else `earliest_start`), `{city}`. The salutation is built automatically: `Sehr geehrte Frau …` / `Sehr geehrter Herr …` when the ad names a contact person unambiguously (after `Ansprechpartner`, `zu Händen`, or alone on a line), otherwise `Sehr geehrte Damen und Herren`. The closing and full name are added at the end.
 
 ### Settings (`config/automation.yaml`)
 
@@ -484,16 +498,17 @@ Supported providers (SMTP): gmail, yahoo, outlook, gmx, web.de.
 | `max_offer_age_days` | 45 | Older offers are probably filled |
 | `visa_lead_months` | 5 | Minimum time between today and the start date |
 | `max_attempts_per_candidate` | 8 | Offers tried per run (some are skipped or rejected) |
-| `model` | `claude-haiku-5-5` | Model writing the letters (`claude-sonnet-5-5` or `claude-opus-5-5` for better German, at a higher price) |
-| `effort` | `medium` | `low`, `medium` or `high` |
+| `writer` | `template` | `template` (free) or `api` (Claude API, paid) |
+| `model` | `claude-haiku-5-5` | Model used with `writer: api` |
+| `effort` | `medium` | Used with `writer: api`: `low`, `medium` or `high` |
 
 ### Running it every day (Windows Task Scheduler)
 
 ```powershell
-schtasks /Create /TN "ausbildung-bot auto" /SC DAILY /ST 08:30 /TR "\"D:\Github\ausbildung-bot\.venv\Scripts\python.exe\" -m ausbildung_bot auto" /F
+powershell -ExecutionPolicy Bypass -File scripts\install-task.ps1
 ```
 
-The task must run in the project folder: open it in Task Scheduler → **Actions** → **Edit** and set **Start in** to `D:\Github\ausbildung-bot`. The computer must be on at that time.
+Creates the task **ausbildung-bot auto**, every day at 08:30 (other time: `-At 07:45`). If the computer is off or asleep at that time, the task starts as soon as it is on again; if it is asleep, Windows wakes it (requires wake timers to be allowed in the power options). It also runs on battery. A run takes about 10 minutes. Remove it with `Unregister-ScheduledTask -TaskName "ausbildung-bot auto"`.
 
 ---
 
@@ -506,7 +521,8 @@ Never committed to Git (see `.gitignore`):
 - `data/` (history)
 - `output/` (reports)
 - `letters/` (offers and cover letters)
-- `.env` (mailbox app passwords, Anthropic API key)
+- `templates/*.yaml` (letter templates, except `example.yaml`)
+- `.env` (mailbox app passwords, optional Anthropic API key)
 
 Never write passwords in code or in any versioned file.
 
@@ -547,7 +563,7 @@ Never write passwords in code or in any versioned file.
 - [x] Automatic occupation filtering per domain
 - [x] Export of offers marked `x` for cover letter writing
 - [x] CV, application PDF and e-mail drafts
-- [x] Automatic applications: offer choice, letters written by Claude, SMTP sending, daily quota
+- [x] Automatic applications: offer choice, letters from templates (or the Claude API), SMTP sending, daily quota, scheduled task
 - [x] Cover letters tailored per offer (written with Claude in Cowork, stored in `letters/`)
 - [x] Draft creation in the candidate's mailbox (IMAP, app password in `.env`) with attachments from `documents/<id>/`
 - [x] CV generation from the profile

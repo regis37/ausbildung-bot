@@ -8,3 +8,5 @@ candidates/*
 !candidates/example.yaml
 documents/
 letters/
+templates/*
+!templates/example.yaml

@@ -1,0 +1,29 @@
+subject: "Bewerbung um einen Ausbildungsplatz {occupation} ab {start}"
+
+occupations:
+  - match: "Pflegefach"
+    text: "zur Pflegefachfrau"
+
+paragraphs:
+  - "mit großem Interesse habe ich Ihre Stellenanzeige gelesen und bewerbe mich hiermit um einen Ausbildungsplatz {occupation} in Ihrem Haus zum {start}."
+
+  - "School degree, internship and what you learned there (only true facts from the CV)."
+
+  - - first:
+        - match: "Pflegeheim|Senioren|Altenpflege"
+          text: "Ihre Einrichtung spricht mich besonders an, weil mir die Arbeit mit älteren Menschen am Herzen liegt."
+        - match: "Klinik|Krankenhaus"
+          text: "Ihr Haus spricht mich besonders an, weil ich bei Ihnen vielseitige Einblicke in die Pflege erhalte."
+      default: "Ihre Ausbildung spricht mich besonders an, weil sie mich umfassend auf den Beruf vorbereitet."
+    - all:
+        - match: "Unterkunft|Wohnheim|Personalwohn|Apartment"
+          text: "Ihre Wohnmöglichkeiten für Auszubildende würden mir den Start in Deutschland zudem sehr erleichtern."
+      max: 2
+
+  - "German level and personal qualities."
+
+  - "Derzeit lebe ich noch in Kamerun. Ein Vorstellungsgespräch kann daher nur online stattfinden – gerne stelle ich mich Ihnen in einem Videogespräch persönlich vor. Nach Erhalt des Ausbildungsvertrags kann ich das Visumverfahren umgehend einleiten, sodass einem Ausbildungsbeginn zum {start} nichts im Wege steht."
+
+  - "List of the attached documents."
+
+  - "Über eine Einladung zu einem Online-Gespräch würde ich mich sehr freuen."

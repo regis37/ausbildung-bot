@@ -12,7 +12,8 @@ from .history import History, employer_key
 from .letters import LETTERS_DIR, SelectedOffer, prepare_letters
 from .mail import build_message, load_env, password_key, save_eml, send_message
 from .pdf import display_name
-from .writer import DEFAULT_MODEL, SKIP_PREFIX, generate_letter, letter_problems
+from .templates import build_letter, load_template, template_path
+from .writer import DEFAULT_API_MODEL, SKIP_PREFIX, ApiWriter, generate_letter, letter_problems
 
 AUTOMATION_FILE = ROOT / "config" / "automation.yaml"
 LOG_FILE = DATA_DIR / "auto.log"
@@ -22,7 +23,8 @@ DEFAULTS = {
     "max_offer_age_days": 45,
     "visa_lead_months": 5,
     "max_attempts_per_candidate": 8,
-    "model": DEFAULT_MODEL,
+    "writer": "template",
+    "model": DEFAULT_API_MODEL,
     "effort": "medium",
 }
 STATE_TO_HISTORY = {"sent": "applied", "sending": "selected", "drafted": "selected", "eml": "selected"}
@@ -118,7 +120,7 @@ def apply_to(
     entry: dict,
     candidate: Candidate,
     history: History,
-    writer: anthropic.Anthropic,
+    writer,
     jobs: JobSearchClient,
     settings: dict,
     env: dict[str, str],
@@ -133,7 +135,11 @@ def apply_to(
         return False, _skip(application, history, "unavailable", "offer no longer online")
 
     if not application.letter_path.exists():
-        letter = generate_letter(writer, candidate, offer_text, candidate_documents(candidate), _examples(candidate), settings["model"], settings["effort"])
+        if writer is None:
+            details = parse_offer(offer.folder / "offer.md") | ({"start": start} if start else {})
+            letter = build_letter(load_template(candidate), candidate, details, offer_text)
+        else:
+            letter = generate_letter(writer, candidate, offer_text, candidate_documents(candidate), _examples(candidate))
         if letter.startswith(SKIP_PREFIX):
             return False, _skip(application, history, "skipped", letter[len(SKIP_PREFIX):].strip())
         problems = letter_problems(letter, candidate)
@@ -170,6 +176,13 @@ def apply_to(
     return True, f"sent to {recipient}"
 
 
+def make_writer(settings: dict, env: dict[str, str]):
+    if settings["writer"] == "api":
+        client = anthropic.Anthropic(api_key=env["ANTHROPIC_API_KEY"]) if env.get("ANTHROPIC_API_KEY") else anthropic.Anthropic()
+        return ApiWriter(client, settings["model"], settings["effort"])
+    return None
+
+
 def run_auto(candidates: list[Candidate], history: History, dry_run: bool = False, today: date | None = None) -> int:
     today = today or date.today()
     settings = load_settings()
@@ -180,13 +193,17 @@ def run_auto(candidates: list[Candidate], history: History, dry_run: bool = Fals
         return 1
     sync_history(history, candidates)
     history.save()
-    writer = anthropic.Anthropic(api_key=env["ANTHROPIC_API_KEY"]) if env.get("ANTHROPIC_API_KEY") else anthropic.Anthropic()
+    writer = make_writer(settings, env)
     jobs = JobSearchClient()
     failures = 0
     for candidate in candidates:
         sender = (candidate.mailbox or {}).get("address")
         if not sender or (not dry_run and not env.get(password_key(candidate.id))):
             log(f"auto: {candidate.id}: missing mailbox address or {password_key(candidate.id)} in .env, skipped")
+            failures += 1
+            continue
+        if writer is None and not template_path(candidate).exists():
+            log(f"auto: {candidate.id}: no letter template {template_path(candidate)}, skipped")
             failures += 1
             continue
         remaining = settings["daily_limit"] - sent_today(candidate, today)
