@@ -487,8 +487,10 @@ Supported providers (SMTP): gmail, yahoo, outlook, gmx, web.de.
 | Key | Meaning |
 |---|---|
 | `subject` | Subject line, after `Betreff:` |
-| `occupations` | List of `{match, text}`: the first `match` (regex) found in the ad title (else in the description) gives `{occupation}`, e.g. `zur Pflegefachfrau` |
-| `paragraphs` | The letter body. A paragraph is a text, or a list of parts joined with spaces. A part is a text, `{first: [{match, text}], default}` (text of the first rule whose regex is found in the ad, else `default`), or `{all: [{match, text}], max}` (texts of every matching rule, at most `max`) |
+| `occupations` | List of `{match, text}`: the first `match` (regex) found in the ad title or employer name (else in the description) gives `{occupation}`, e.g. `zur Pflegefachfrau` |
+| `paragraphs` | The letter body. A paragraph is a text, or a list of parts joined with spaces. A part is a text, `{first: [{match, text, scope}], default}` (first rule found in the ad title or employer name, else the first rule found in the description, else `default`; a rule with `scope: title` is only searched in the title and employer name), or `{all: [{match, text}], max}` (texts of every rule found in the ad, at most `max`) |
+
+Ads for apprenticeships often list every placement (hospital, nursing home, home care…): rules about the type of employer work best with `scope: title`.
 
 Placeholders: `{occupation}`, `{start}` (start date of the ad, else `earliest_start`), `{city}`. The salutation is built automatically: `Sehr geehrte Frau …` / `Sehr geehrter Herr …` when the ad names a contact person unambiguously (after `Ansprechpartner`, `zu Händen`, or alone on a line), otherwise `Sehr geehrte Damen und Herren`. The closing and full name are added at the end.
 

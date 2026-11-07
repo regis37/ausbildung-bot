@@ -53,25 +53,29 @@ def salutation(ad_text: str) -> str:
     return "Sehr geehrte Damen und Herren,"
 
 
-def _part(part, ad_text: str) -> str:
+def _part(part, ad_text: str, focus: str) -> str:
     if isinstance(part, str):
         return part
     if "first" in part:
-        return next((rule["text"] for rule in part["first"] if _matches(rule["match"], ad_text)), part.get("default", ""))
+        rules = part["first"]
+        found = next((rule["text"] for rule in rules if _matches(rule["match"], focus)), None)
+        found = found or next((rule["text"] for rule in rules if rule.get("scope") != "title" and _matches(rule["match"], ad_text)), None)
+        return found or part.get("default", "")
     if "all" in part:
         texts = [rule["text"] for rule in part["all"] if _matches(rule["match"], ad_text)]
         return " ".join(texts[: part.get("max", len(texts))])
     raise ValueError(f"unknown template part {part}")
 
 
-def _paragraph(paragraph, ad_text: str) -> str:
+def _paragraph(paragraph, ad_text: str, focus: str) -> str:
     parts = paragraph if isinstance(paragraph, list) else [paragraph]
-    return " ".join(text for text in (_part(p, ad_text).strip() for p in parts) if text)
+    return " ".join(text for text in (_part(p, ad_text, focus).strip() for p in parts) if text)
 
 
 def build_letter(template: dict, candidate: Candidate, offer: dict[str, str], ad_text: str) -> str:
     title = offer.get("title", "")
-    occupation = next((o["text"] for o in template.get("occupations", []) if _matches(o["match"], title)), None)
+    focus = f"{title} {offer.get('employer', '')}"
+    occupation = next((o["text"] for o in template.get("occupations", []) if _matches(o["match"], focus)), None)
     occupation = occupation or next((o["text"] for o in template.get("occupations", []) if _matches(o["match"], ad_text)), None)
     if not occupation:
         return f"{SKIP_PREFIX} no occupation of the template matches '{title}'"
@@ -82,7 +86,7 @@ def build_letter(template: dict, candidate: Candidate, offer: dict[str, str], ad
         return f"{SKIP_PREFIX} no start date in the offer or the profile"
     values = {"occupation": occupation, "start": start, "city": offer.get("city", "")}
     text = _clean(ad_text)
-    body = [_paragraph(p, text).format_map(values) for p in template["paragraphs"]]
+    body = [_paragraph(p, text, focus).format_map(values) for p in template["paragraphs"]]
     full_name = candidate.profile.get("full_name") or candidate.name
     lines = [
         "Betreff: " + template["subject"].format_map(values),
