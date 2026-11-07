@@ -12,6 +12,7 @@ from .prompts import ask, ask_date, ask_list, choose, choose_many
 from .history import History
 from .applications import create_draft, find_applications
 from .auto import PAUSE_FILE, check_replies, is_paused, load_settings, log, mark_searched, run_auto, searched_today, update_sent_lists
+from .runtime import keep_awake, single_run, wait_for_network
 from .sent import sent_applications, write_sent_list
 from .mail import check_login, load_env, password_key
 from .letters import latest_report, prepare_letters, read_selected_offers
@@ -208,6 +209,18 @@ def run_drafts(args: argparse.Namespace) -> int:
 
 
 def run_auto_command(args: argparse.Namespace) -> int:
+    with single_run() as acquired:
+        if not acquired:
+            log("auto: another run is still in progress, skipped")
+            return 0
+        with keep_awake():
+            if not wait_for_network():
+                log("auto: no internet connection, retried next run")
+                return 0
+            return auto_once(args)
+
+
+def auto_once(args: argparse.Namespace) -> int:
     candidates = [c for c in load_candidates() if not args.candidate or c.id == args.candidate]
     auto_candidates = [c for c in candidates if c.active and (args.dry_run or c.profile.get("auto_apply"))]
     today = date.today()
@@ -228,6 +241,13 @@ def run_auto_command(args: argparse.Namespace) -> int:
         check_replies(auto_candidates, load_settings(), load_env(), today)
         update_sent_lists(auto_candidates)
     return result
+
+
+def run_wake_check(args: argparse.Namespace) -> int:
+    with keep_awake():
+        online = wait_for_network()
+    log(f"wake-check: computer awake, internet {'OK' if online else 'NOT available after 2 minutes'}")
+    return 0 if online else 1
 
 
 def run_sent(args: argparse.Namespace) -> int:
@@ -320,6 +340,7 @@ def main() -> int:
     sent.add_argument("--candidate", help="only this candidate id")
     replies = sub.add_parser("check-replies", help="look for employer replies in the candidate mailboxes and notify ALERT_TO")
     replies.add_argument("--candidate", help="only this candidate id")
+    sub.add_parser("wake-check", help="log that the computer is awake and online (used by scripts/wake-test.ps1)")
     sub.add_parser("pause", help="stop all automatic sending until 'resume'")
     sub.add_parser("resume", help="restart automatic sending after 'pause'")
     check = sub.add_parser("check-mail", help="test the SMTP login of every candidate mailbox, sends nothing")
@@ -333,6 +354,8 @@ def main() -> int:
         return run_add_candidate(args)
     if args.command == "drafts":
         return run_drafts(args)
+    if args.command == "wake-check":
+        return run_wake_check(args)
     if args.command == "sent":
         return run_sent(args)
     if args.command == "check-replies":

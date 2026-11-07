@@ -21,10 +21,11 @@ All commands are run in the project folder with the virtual environment active (
 | Stop or start **one** candidate | In `candidates/<id>.yaml`: `auto_apply: false` / `auto_apply: true` |
 | See what was sent | `python -m ausbildung_bot sent` (also in `output/sent/<id>.xlsx`, oldest first, with replies in green) |
 | See what happened | `data/auto.log` |
-| Remove the scheduled task | `Unregister-ScheduledTask -TaskName "ausbildung-bot auto"` (PowerShell) |
+| Remove the scheduled tasks | `Unregister-ScheduledTask -TaskName "ausbildung-bot auto"` and `Unregister-ScheduledTask -TaskName "ausbildung-bot wake"` (PowerShell) |
+| Test that the computer wakes up | `powershell -ExecutionPolicy Bypass -File scripts\wake-test.ps1`, close the lid, open it 10 minutes later and read the last line of `data/auto.log` |
 | Install it again | `powershell -ExecutionPolicy Bypass -File scripts\install-task.ps1` |
 
-How it runs: the task starts at **08:30 and then every hour until 23:59**. Each run sends what is still missing for the day (at most 3 applications per candidate), so a run that fails (computer off, no internet) is simply done by the next one. If the computer is off at the planned time, the run starts as soon as it is switched on. If nothing could be sent before midnight, the next day starts again with 3 per candidate (missed days are not caught up). New offers are searched once a day, at the first run.
+How it runs: the task starts at **08:30 and then every hour until 23:59** while the computer is on, and a second task **wakes the computer from sleep at 08:30, 12:30 and 17:30**, even with the lid closed and on battery, then lets it go back to sleep. A computer that is shut down (Start > Shut down) cannot be woken: close the lid or use Start > Sleep instead. Each run sends what is still missing for the day (at most 3 applications per candidate), so a run that fails (computer off, no internet) is simply done by the next one. If the computer is off at the planned time, the run starts as soon as it is switched on. If nothing could be sent before midnight, the next day starts again with 3 per candidate (missed days are not caught up). New offers are searched once a day, at the first run.
 
 E-mails to `ALERT_TO` (in `.env`):
 
@@ -232,6 +233,7 @@ ausbildung-bot/
 │   ├── letters.py           Reads offers marked "x" in the report and exports them for letter writing
 │   ├── applications.py      Builds the application PDF and the e-mail draft per letter
 │   ├── auto.py              Daily automatic applications: offer choice, quota, sending
+│   ├── runtime.py           One run at a time, keep the computer awake, wait for the internet
 │   ├── replies.py           Reply detection in the candidate inboxes, drafts found in the Sent folder
 │   ├── sent.py              Per-candidate list of sent applications (output/sent/<id>.xlsx)
 │   ├── templates.py         Cover letters from a per-candidate template, salutation detection
@@ -571,7 +573,14 @@ After every run (and with `python -m ausbildung_bot check-replies`), each candid
 powershell -ExecutionPolicy Bypass -File scripts\install-task.ps1
 ```
 
-Creates the task **ausbildung-bot auto**: every day at 08:30 and then **every hour until 23:59** (other times: `-At 07:30 -Until 22:00`). New offers are searched only at the first run of the day that succeeds; later runs only send what is still missing for the day (up to `daily_limit`) and check for replies, which takes a few seconds. If the computer is off at the planned time, the run starts as soon as it is on again. It also runs on battery, and does not wake the computer from sleep. Remove it with `Unregister-ScheduledTask -TaskName "ausbildung-bot auto"`.
+Creates two tasks running `python -m ausbildung_bot auto`:
+
+- **ausbildung-bot auto**: every day at 08:30 and then **every hour until 23:59** while the computer is on (other times: `-At 07:30 -Until 22:00`). If the computer is off at the planned time, the run starts as soon as it is on again.
+- **ausbildung-bot wake**: **wakes the computer from sleep** at 08:30, 12:30 and 17:30 (other times: `-WakeAt 07:00,13:00`; no wake task: `-NoWake`). The script also allows wake timers on charger and on battery in the current power plan (undo: `powercfg /setdcvalueindex SCHEME_CURRENT SUB_SLEEP RTCWAKE 0` then `powercfg /setactive SCHEME_CURRENT`).
+
+Only one run can work at a time (`data/auto.lock`); a run starting while another is busy stops at once. During a run the computer is kept awake, and after a wake-up the run waits up to 2 minutes for the internet connection. Windows puts the computer back to sleep a few minutes after the run. New offers are searched only at the first successful run of the day; later runs only send what is still missing for the day (up to `daily_limit`) and check for replies, which takes a few seconds.
+
+Waking works from sleep, which the lid or Start > Sleep triggers, not from a shut-down computer. After some hours of sleep (`powercfg /q SCHEME_CURRENT SUB_SLEEP HIBERNATEIDLE`), Windows switches to hibernation; most computers can also be woken from it, but not all: test it once with `scripts\wake-test.ps1 -Minutes 240`. Do not leave a computer that wakes itself up in a closed bag.
 
 ---
 
