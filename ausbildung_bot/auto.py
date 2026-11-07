@@ -12,6 +12,9 @@ from .history import History, employer_key
 from .letters import LETTERS_DIR, SelectedOffer, prepare_letters
 from .mail import build_message, build_text_message, load_env, password_key, save_eml, send_message
 from .pdf import display_name
+from .replies import fetch_replies, load_seen, notification, record_reply, save_seen, sync_sent_drafts
+from .replies import applications as reply_applications
+from .sent import sent_applications, write_sent_list
 from .templates import build_letter, load_template, template_path
 from .writer import DEFAULT_API_MODEL, SKIP_PREFIX, ApiWriter, generate_letter, letter_problems
 
@@ -19,6 +22,7 @@ AUTOMATION_FILE = ROOT / "config" / "automation.yaml"
 LOG_FILE = DATA_DIR / "auto.log"
 PAUSE_FILE = DATA_DIR / "PAUSED"
 ALERTS_FILE = DATA_DIR / "alerts.json"
+SEARCH_MARKER = DATA_DIR / "last_search.txt"
 DEFAULTS = {
     "daily_limit": 3,
     "min_score": 60,
@@ -29,6 +33,7 @@ DEFAULTS = {
     "model": DEFAULT_API_MODEL,
     "effort": "medium",
     "alert_after_days_without_send": 3,
+    "alert_errors_from_hour": 18,
     "alert_to": None,
 }
 STATE_TO_HISTORY = {"sent": "applied", "sending": "selected", "drafted": "selected", "eml": "selected"}
@@ -39,8 +44,9 @@ def load_settings(path: Path = AUTOMATION_FILE) -> dict:
     return DEFAULTS | (data or {})
 
 
-def log(message: str, path: Path = LOG_FILE) -> None:
+def log(message: str, path: Path | None = None) -> None:
     print(message)
+    path = path or LOG_FILE
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as file:
         file.write(f"{datetime.now():%Y-%m-%d %H:%M:%S} {message}\n")
@@ -200,8 +206,22 @@ def last_sent(candidate: Candidate, letters_dir: Path = LETTERS_DIR) -> date | N
     return max(dates, default=None)
 
 
-def alert_reasons(problems: list[str], sent: int, last: date | None, settings: dict, today: date) -> list[str]:
-    reasons = list(problems)
+def searched_today(today: date) -> bool:
+    return SEARCH_MARKER.exists() and SEARCH_MARKER.read_text(encoding="utf-8").strip() == today.isoformat()
+
+
+def mark_searched(today: date) -> None:
+    SEARCH_MARKER.parent.mkdir(parents=True, exist_ok=True)
+    SEARCH_MARKER.write_text(today.isoformat(), encoding="utf-8")
+
+
+def alert_recipient(settings: dict, env: dict[str, str], sender: str) -> str:
+    return env.get("ALERT_TO") or settings.get("alert_to") or sender
+
+
+def alert_reasons(problems: list[str], sent: int, last: date | None, settings: dict, today: date, hour: int = 23) -> list[str]:
+    day_incomplete = sent < settings["daily_limit"] and hour >= settings["alert_errors_from_hour"]
+    reasons = list(problems) if day_incomplete else []
     limit = settings["alert_after_days_without_send"]
     if sent == 0 and (last is None or (today - last).days >= limit):
         since = f"since {last:%d.%m.%Y}" if last else "yet"
@@ -218,7 +238,7 @@ def send_alert(candidate: Candidate, reasons: list[str], settings: dict, env: di
     if not sender or not password:
         log(f"auto: {candidate.id}: cannot send alert (no mailbox address or password)")
         return
-    recipient = settings.get("alert_to") or sender
+    recipient = alert_recipient(settings, env, sender)
     body = "\n".join([
         f"ausbildung-bot needs attention for {candidate.name} ({today:%d.%m.%Y}):",
         "",
@@ -258,7 +278,7 @@ def run_auto(candidates: list[Candidate], history: History, dry_run: bool = Fals
         problems = process_candidate(candidate, history, writer, jobs, settings, env, dry_run, today)
         failures += len(problems)
         if not dry_run:
-            reasons = alert_reasons(problems, sent_today(candidate, today), last_sent(candidate), settings, today)
+            reasons = alert_reasons(problems, sent_today(candidate, today), last_sent(candidate), settings, today, datetime.now().hour)
             if reasons:
                 send_alert(candidate, reasons, settings, env, today)
     return 1 if failures else 0
@@ -299,3 +319,45 @@ def process_candidate(candidate: Candidate, history: History, writer, jobs: JobS
     if remaining > 0:
         log(f"auto: {candidate.id}: only {settings['daily_limit'] - remaining} of {settings['daily_limit']} done today, not enough eligible offers")
     return problems
+
+
+def check_replies(candidates: list[Candidate], settings: dict, env: dict[str, str], today: date) -> None:
+    seen = load_seen()
+    for candidate in candidates:
+        mailbox = candidate.mailbox or {}
+        password = env.get(password_key(candidate.id))
+        if not mailbox.get("address") or not password:
+            continue
+        try:
+            for folder in sync_sent_drafts(candidate, password):
+                log(f"replies: {candidate.id}: draft {folder.name} found in the Sent folder, marked as sent")
+        except Exception as error:
+            log(f"replies: {candidate.id}: Sent folder not checked ({type(error).__name__}: {error})")
+        known_ids = set(seen.get(candidate.id, []))
+        try:
+            replies = fetch_replies(candidate, password, reply_applications(candidate), known_ids, today)
+        except Exception as error:
+            log(f"replies: {candidate.id}: {type(error).__name__}: {error}")
+            continue
+        recipient = env.get("ALERT_TO") or settings.get("alert_to")
+        for reply in replies:
+            record_reply(reply)
+            log(f"replies: {candidate.id}: reply from {reply.sender} ({reply.subject})")
+            if recipient:
+                subject, body = notification(candidate, reply)
+                try:
+                    send_message(build_text_message(mailbox["address"], recipient, subject, body), mailbox.get("provider") or "", mailbox["address"], password)
+                except Exception as error:
+                    log(f"replies: {candidate.id}: notification not sent ({type(error).__name__}: {error}), retried next run")
+                    continue
+            known_ids.add(reply.message_id)
+        seen[candidate.id] = sorted(known_ids)
+    save_seen(seen)
+
+
+def update_sent_lists(candidates: list[Candidate]) -> None:
+    for candidate in candidates:
+        try:
+            write_sent_list(candidate, sent_applications(candidate))
+        except PermissionError:
+            log(f"sent list: {candidate.id}: file is open in another program, updated on the next run")

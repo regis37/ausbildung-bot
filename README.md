@@ -8,6 +8,42 @@ It is built for candidates who still live abroad (e.g. Cameroon). The score favo
 
 ---
 
+## Quick guide
+
+All commands are run in the project folder with the virtual environment active (`.venv\Scripts\activate`).
+
+### Automatic sending: on and off
+
+| I want to… | Do this |
+|---|---|
+| **Stop** all sending (all candidates) | `python -m ausbildung_bot pause` |
+| **Restart** sending | `python -m ausbildung_bot resume` |
+| Stop or start **one** candidate | In `candidates/<id>.yaml`: `auto_apply: false` / `auto_apply: true` |
+| See what was sent | `python -m ausbildung_bot sent` (also in `output/sent/<id>.xlsx`, oldest first, with replies in green) |
+| See what happened | `data/auto.log` |
+| Remove the scheduled task | `Unregister-ScheduledTask -TaskName "ausbildung-bot auto"` (PowerShell) |
+| Install it again | `powershell -ExecutionPolicy Bypass -File scripts\install-task.ps1` |
+
+How it runs: the task starts at **08:30 and then every hour until 23:59**. Each run sends what is still missing for the day (at most 3 applications per candidate), so a run that fails (computer off, no internet) is simply done by the next one. If the computer is off at the planned time, the run starts as soon as it is switched on. If nothing could be sent before midnight, the next day starts again with 3 per candidate (missed days are not caught up). New offers are searched once a day, at the first run.
+
+E-mails to `ALERT_TO` (in `.env`):
+
+- **Reply**: as soon as a candidate receives an e-mail from an employer they applied to (same address or company domain), or with a subject like *Bewerbung*, *Einladung zum Vorstellungsgespräch*, *Absage*. The candidate's mailbox is only read: nothing is marked as read.
+- **Problem**: in the evening (from 18:00) when the day's applications could not all be sent because of an error, or when nothing has been sent for 3 days. At most one per candidate per day.
+
+### Adding a candidate
+
+1. Create the profile: `python -m ausbildung_bot add-candidate` (name, domain, German level, mailbox provider and address). It creates `candidates/<id>.yaml` and `documents/<id>/`.
+2. Mailbox password: in the candidate's Gmail / Yahoo / … account, turn on 2-step verification and create an **app password**. Add it to `.env`: `MAIL_PASSWORD_<ID>=…` (id in upper case, `-` replaced by `_`, e.g. `MAIL_PASSWORD_TSAFACK_TRACY`). Check it with `python -m ausbildung_bot check-mail --candidate <id>`.
+3. Documents: put the PDFs in `documents/<id>/`. Only files whose name starts with a number are attached, in that order: `01_Lebenslauf.pdf`, `02a_Abiturzeugnis.pdf`, `02b_Abiturzeugnis_Uebersetzung.pdf`, `03_…`. The CV can be generated from the `cv` section of the profile: `python -m ausbildung_bot cv --candidate <id>`.
+4. Letter template: copy `templates/example.yaml` to `templates/<id>.yaml` and write the candidate's paragraphs (only true facts). See [Letter templates](#letter-templates).
+5. Test without sending: `python -m ausbildung_bot search --candidate <id>`, then `python -m ausbildung_bot auto --dry-run --candidate <id>` and read the `letters/<id>/*/letter.txt` files.
+6. Turn it on: add `auto_apply: true` to `candidates/<id>.yaml`. The scheduled task picks the candidate up at its next run.
+
+A candidate can be in the same domain as others or in a new one. A new domain (e.g. electrician) must first be added to `config/occupations.yaml` (search words and official occupation labels, see [Domains and occupations](#domains-and-occupations)); domain-specific scoring keywords in `config/scoring.yaml` are optional. Candidates never apply to the same employer: the first one to apply keeps it.
+
+---
+
 ## Table of contents
 
 1. [How it works](#how-it-works)
@@ -89,6 +125,8 @@ On Linux/macOS use `source .venv/bin/activate` instead of `.venv\Scripts\activat
 | `python -m ausbildung_bot pause` | Stops all automatic sending; the daily task still starts but does nothing |
 | `python -m ausbildung_bot resume` | Restarts automatic sending after `pause` |
 | `python -m ausbildung_bot check-mail` | Tests the SMTP login of every candidate mailbox; sends nothing |
+| `python -m ausbildung_bot sent` | Lists the applications sent per candidate, oldest first, and writes `output/sent/<id>.xlsx` |
+| `python -m ausbildung_bot check-replies` | Looks for employer replies in the candidate mailboxes and notifies `ALERT_TO` |
 | `python -m ausbildung_bot cv` | Generates `documents/<id>/01_Lebenslauf.pdf` from the `cv` section of each profile (photo: `documents/<id>/photo.jpg`) |
 | `python -m ausbildung_bot drafts` | For every `letters/.../letter.txt`: builds one application PDF (cover letter + numbered documents) and creates an e-mail draft in the candidate's mailbox, or a `draft.eml` file if no password is configured |
 | `python -m ausbildung_bot probe` | API diagnostics: tests endpoints and saves raw responses to `output/` |
@@ -194,6 +232,8 @@ ausbildung-bot/
 │   ├── letters.py           Reads offers marked "x" in the report and exports them for letter writing
 │   ├── applications.py      Builds the application PDF and the e-mail draft per letter
 │   ├── auto.py              Daily automatic applications: offer choice, quota, sending
+│   ├── replies.py           Reply detection in the candidate inboxes, drafts found in the Sent folder
+│   ├── sent.py              Per-candidate list of sent applications (output/sent/<id>.xlsx)
 │   ├── templates.py         Cover letters from a per-candidate template, salutation detection
 │   ├── writer.py            Letter checks, and optional letter generation with the Claude API
 │   ├── pdf.py               Renders cover letters and CVs, merges PDFs
@@ -507,13 +547,23 @@ Placeholders: `{occupation}`, `{start}` (start date of the ad, else `earliest_st
 | `model` | `claude-haiku-5-5` | Model used with `writer: api` |
 | `effort` | `medium` | Used with `writer: api`: `low`, `medium` or `high` |
 | `alert_after_days_without_send` | 3 | Alert when a run sends nothing and the last application is this many days old |
-| `alert_to` | (candidate mailbox) | Address receiving the alerts |
+| `alert_errors_from_hour` | 18 | Errors are only reported from this hour on, and only if the day's applications are not all sent (an error at 08:30 fixed by the next run is not reported) |
+| `alert_to` | (candidate mailbox) | Address receiving alerts and reply notifications; `ALERT_TO` in `.env` takes precedence |
 
 ### Stopping and alerts
 
-`python -m ausbildung_bot pause` creates `data/PAUSED`: every following run (task or manual) stops at once and sends nothing, until `python -m ausbildung_bot resume`.
+`python -m ausbildung_bot pause` creates `data/PAUSED`: every following run (task or manual) sends nothing, until `python -m ausbildung_bot resume`. Replies are still watched while paused.
 
-After each run, a candidate gets **at most one alert per day**, sent from and to their own mailbox (or to `alert_to`), when the run had an error (failed sending, missing password or template…) or when nothing was sent for `alert_after_days_without_send` days. If the mailbox password itself is wrong, the alert cannot be sent either: the reason is only in `data/auto.log`.
+Alerts are sent from the candidate's mailbox to `ALERT_TO` (`.env`), `alert_to`, or else the candidate's own address, **at most once per candidate per day**: from `alert_errors_from_hour` on when an error kept the day's applications from being sent (failed sending, missing password or template…), or at any run when nothing was sent for `alert_after_days_without_send` days. If the mailbox password itself is wrong, the alert cannot be sent either: the reason is only in `data/auto.log`.
+
+### Replies and sent lists
+
+After every run (and with `python -m ausbildung_bot check-replies`), each candidate's mailbox is read over IMAP in read-only mode:
+
+- **Sent folder**: drafts created by `drafts` and sent by hand are found there and marked `sent` with their real sending date.
+- **Inbox**: messages since the first application (at most 60 days back) whose sender is an address the candidate applied to, or from the same company domain (not for free-mail domains such as gmail.com or t-online.de), or whose subject looks like an answer (*Bewerbung*, *Vorstellungsgespräch*, *Einladung zum*, *Absage*, *Zusage*, *Eingangsbestätigung*). Each one is notified once to `ALERT_TO` with sender, subject and the beginning of the text, and the first reply is recorded in the application's `status.json`. Notified messages are stored in `data/replies.json`.
+
+`output/sent/<id>.xlsx` (rewritten after every run, or with `python -m ausbildung_bot sent`) lists the candidate's sent applications from oldest to newest: number, date and time sent, employer, position, address, reply date, sender and subject (rows with a reply in green), reference and link to the ad. If the file is open in Excel during a run, it is updated at the next run.
 
 ### Running it every day (Windows Task Scheduler)
 
@@ -521,7 +571,7 @@ After each run, a candidate gets **at most one alert per day**, sent from and to
 powershell -ExecutionPolicy Bypass -File scripts\install-task.ps1
 ```
 
-Creates the task **ausbildung-bot auto**, every day at 08:30 (other time: `-At 07:45`). If the computer is off or asleep at that time, the task starts as soon as it is on again; if it is asleep, Windows wakes it (requires wake timers to be allowed in the power options). It also runs on battery. A run takes about 10 minutes. Remove it with `Unregister-ScheduledTask -TaskName "ausbildung-bot auto"`.
+Creates the task **ausbildung-bot auto**: every day at 08:30 and then **every hour until 23:59** (other times: `-At 07:30 -Until 22:00`). New offers are searched only at the first run of the day that succeeds; later runs only send what is still missing for the day (up to `daily_limit`) and check for replies, which takes a few seconds. If the computer is off at the planned time, the run starts as soon as it is on again. It also runs on battery, and does not wake the computer from sleep. Remove it with `Unregister-ScheduledTask -TaskName "ausbildung-bot auto"`.
 
 ---
 

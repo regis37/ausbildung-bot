@@ -1,6 +1,6 @@
 import argparse
 import sys
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 import requests
@@ -11,7 +11,8 @@ from .config import DOCUMENTS_DIR, OUTPUT_DIR, Candidate, load_candidates, load_
 from .prompts import ask, ask_date, ask_list, choose, choose_many
 from .history import History
 from .applications import create_draft, find_applications
-from .auto import PAUSE_FILE, is_paused, log, run_auto
+from .auto import PAUSE_FILE, check_replies, is_paused, load_settings, log, mark_searched, run_auto, searched_today, update_sent_lists
+from .sent import sent_applications, write_sent_list
 from .mail import check_login, load_env, password_key
 from .letters import latest_report, prepare_letters, read_selected_offers
 from .pdf import render_cv
@@ -208,18 +209,44 @@ def run_drafts(args: argparse.Namespace) -> int:
 
 def run_auto_command(args: argparse.Namespace) -> int:
     candidates = [c for c in load_candidates() if not args.candidate or c.id == args.candidate]
-    if is_paused():
-        log("auto: paused (python -m ausbildung_bot resume to restart), nothing done")
-        return 0
-    history = History()
     auto_candidates = [c for c in candidates if c.active and (args.dry_run or c.profile.get("auto_apply"))]
-    if auto_candidates and not args.no_search:
-        log(f"auto: searching new offers for {', '.join(c.id for c in auto_candidates)}")
-        try:
-            search_and_report(auto_candidates, history)
-        except requests.RequestException as error:
-            log(f"auto: search failed ({error}), continuing with known offers")
-    return run_auto(candidates, history, dry_run=args.dry_run)
+    today = date.today()
+    if is_paused():
+        log("auto: paused (python -m ausbildung_bot resume to restart), no application sent")
+        result = 0
+    else:
+        history = History()
+        if auto_candidates and not args.no_search and not searched_today(today):
+            log(f"auto: searching new offers for {', '.join(c.id for c in auto_candidates)}")
+            try:
+                search_and_report(auto_candidates, history)
+                mark_searched(today)
+            except requests.RequestException as error:
+                log(f"auto: search failed ({error}), continuing with known offers, retried next run")
+        result = run_auto(candidates, history, dry_run=args.dry_run)
+    if not args.dry_run:
+        check_replies(auto_candidates, load_settings(), load_env(), today)
+        update_sent_lists(auto_candidates)
+    return result
+
+
+def run_sent(args: argparse.Namespace) -> int:
+    candidates = [c for c in load_candidates() if not args.candidate or c.id == args.candidate]
+    for candidate in candidates:
+        rows = sent_applications(candidate)
+        path = write_sent_list(candidate, rows)
+        print(f"\n{candidate.name}: {len(rows)} application(s) sent -> {path}")
+        for number, row in enumerate(rows, start=1):
+            reply = f"  REPLY {row['reply'][:10]}" if row["reply"] else ""
+            print(f"  {number:3}. {row['sent'][:10]}  {row['employer'][:45]}{reply}")
+    return 0
+
+
+def run_check_replies(args: argparse.Namespace) -> int:
+    candidates = [c for c in load_candidates() if c.active and (not args.candidate or c.id == args.candidate)]
+    check_replies(candidates, load_settings(), load_env(), date.today())
+    update_sent_lists(candidates)
+    return 0
 
 
 def run_pause(args: argparse.Namespace) -> int:
@@ -289,6 +316,10 @@ def main() -> int:
     auto.add_argument("--candidate", help="only this candidate id")
     auto.add_argument("--dry-run", action="store_true", help="write letters and draft.eml files, send nothing")
     auto.add_argument("--no-search", action="store_true", help="skip the search and use offers already in the history")
+    sent = sub.add_parser("sent", help="list the applications sent per candidate, in order, and write output/sent/<id>.xlsx")
+    sent.add_argument("--candidate", help="only this candidate id")
+    replies = sub.add_parser("check-replies", help="look for employer replies in the candidate mailboxes and notify ALERT_TO")
+    replies.add_argument("--candidate", help="only this candidate id")
     sub.add_parser("pause", help="stop all automatic sending until 'resume'")
     sub.add_parser("resume", help="restart automatic sending after 'pause'")
     check = sub.add_parser("check-mail", help="test the SMTP login of every candidate mailbox, sends nothing")
@@ -302,6 +333,10 @@ def main() -> int:
         return run_add_candidate(args)
     if args.command == "drafts":
         return run_drafts(args)
+    if args.command == "sent":
+        return run_sent(args)
+    if args.command == "check-replies":
+        return run_check_replies(args)
     if args.command == "pause":
         return run_pause(args)
     if args.command == "resume":
