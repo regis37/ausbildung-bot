@@ -31,21 +31,22 @@ regions:
     Mecklenburg-Vorpommern: 6
     Brandenburg: 5
   big_cities: [Berlin, Hamburg, München, Köln, Frankfurt am Main, Stuttgart, Düsseldorf]
-  big_city_penalty: -5
+  big_city_penalty: 0
 
 keywords:
   positive:
     "internationale (Bewerb|Auszubild|Azubi|Fachkr)|ausländische (Bewerb|Auszubild|Azubi)|aus dem Ausland|alle Nationalitäten|aus allen (Ländern|Nationen)|Herkunft (spielt )?keine Rolle|weltoffen": 20
     "Unterkunft|Wohnheim|Wohnung (wird|kann|stellen)|Wohnmöglichkeit|Personalwohn|Mitarbeiterwohn|Azubi-?(WG|Wohn)|Zimmer (wird|kann|zur Verfügung)": 12
-    "Visum|Visa\\b|Einreise|Anerkennungsverfahren|Aufenthaltstitel|Integrationskurs|Integration (ausländischer|internationaler)": 12
+    "Visum|Visa\\b|Einreise|Anerkennungsverfahren|Aufenthaltstitel|Integrationskurs|Integration (ausländischer|internationaler)": 20
     "Sprachkurs|Deutschkurs|Sprachförderung|Sprachunterricht": 8
     "Familienbetrieb|Handwerksbetrieb|kleines Team|familiär": 4
-    "Video(call|gespräch|interview)|Online-(Vorstellungs)?gespräch|virtuell": 5
+    "Video(call|gespräch|interview)|Online-(Vorstellungs)?gespräch|virtuell": 9
   negative:
     "Praktikum vorab|Probearbeiten|Schnuppertag|Probetag|Schnupperpraktikum": -10
     "persönlich(es)? Vorstellungsgespräch vor Ort": -10
     "nur Bewerber aus der Region|wohnhaft in": -15
     "Arbeitserlaubnis (ist )?(erforderlich|vorausgesetzt|zwingend)|gültige Arbeitserlaubnis": -20
+    "(gültige[nr]?|vorhandene[nr]?|bestehende[nr]?) (Aufenthaltstitel|Aufenthaltserlaubnis|Aufenthaltsgenehmigung)|(Aufenthaltstitel|Aufenthaltserlaubnis)[^.]{0,40}(erforderlich|vorausgesetzt|notwendig|Voraussetzung)": -45
     "bestehende (Arbeits)?(erlaubnis|Berechtigung)|Berechtigung zur Aufnahme einer Beschäftigung|Unterstützung bei (Visa|Visum|Einreise)[^.]{0,80}(nicht|leider|keine)|keine Unterstützung bei (Visa|Visum|Einreise)": -45
     "Führerschein (Klasse B )?(erforderlich|zwingend|Voraussetzung)": -10
     "über unser (Online-|Karriere-?)?(Portal|Bewerbungsportal)|ausschließlich online|Online-Bewerbungsformular|per Post oder persönlich|nur per Post": -8

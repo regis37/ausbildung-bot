@@ -121,8 +121,8 @@ def score_job(job: Job, candidate: Candidate, rules: dict, today: date | None = 
     if region_bonus:
         score += region_bonus
         reasons.append(f"+{region_bonus} region {job.region}")
-    if job.city and any(job.city.lower().startswith(c.lower()) for c in region_rules.get("big_cities", [])):
-        penalty = region_rules.get("big_city_penalty", -5)
+    penalty = region_rules.get("big_city_penalty", -5)
+    if penalty and job.city and any(job.city.lower().startswith(c.lower()) for c in region_rules.get("big_cities", [])):
         score += penalty
         reasons.append(f"{penalty} big city {job.city}")
 

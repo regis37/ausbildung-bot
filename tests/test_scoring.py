@@ -154,3 +154,16 @@ def test_no_visa_support_outweighs_visa_keyword():
     plain = score_job(make_job(description="info@firma.de"), make_candidate(), RULES, TODAY)
     refused = score_job(make_job(description=text), make_candidate(), RULES, TODAY)
     assert refused.score < plain.score - 20
+
+
+def test_required_residence_permit_is_penalised_despite_visa_bonus():
+    base = score_job(make_job(description="Wir freuen uns auf Ihre Bewerbung."), make_candidate(), RULES, TODAY).score
+    required = score_job(make_job(description="Ein gültiger Aufenthaltstitel ist erforderlich."), make_candidate(), RULES, TODAY).score
+    support = score_job(make_job(description="Wir unterstützen beim Visum und der Einreise."), make_candidate(), RULES, TODAY).score
+    assert required < base < support
+
+
+def test_zero_big_city_penalty_adds_no_reason():
+    rules = RULES | {"regions": RULES["regions"] | {"big_city_penalty": 0}}
+    scored = score_job(make_job(city="Berlin", region="Berlin"), make_candidate(), rules, TODAY)
+    assert not any("big city" in reason for reason in scored.reasons)
