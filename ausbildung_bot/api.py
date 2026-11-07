@@ -10,6 +10,7 @@ API_KEY = "jobboerse-jobsuche"
 JOB_PAGE_URL = "https://www.arbeitsagentur.de/jobsuche/jobdetail/{refnr}"
 OFFER_TYPE_APPRENTICESHIP = 4
 SEARCH_PATHS = ["/pc/v6/jobs", "/pc/v4/app/jobs", "/pc/v4/jobs"]
+MAX_DETAIL_FAILURES = 5
 DETAIL_PATHS = ["/pc/v4/jobdetails/{code}", "/pc/v3/jobdetails/{code}"]
 
 
@@ -86,6 +87,8 @@ class JobSearchClient:
         self.search_path: str | None = None
         self.detail_path: str | None = None
         self.detail_disabled = False
+        self.detail_failures = 0
+        self.last_detail_status = ""
 
     def _get(self, path: str, params: dict | None = None) -> dict:
         for attempt in range(3):
@@ -147,17 +150,29 @@ class JobSearchClient:
 
     def fetch_details(self, refnr: str) -> dict:
         if self.detail_disabled:
+            self.last_detail_status = "error"
             return {}
         code = base64.b64encode(refnr.encode()).decode()
         paths = [self.detail_path] if self.detail_path else DETAIL_PATHS
+        not_found = 0
         for path in paths:
             try:
                 data = self._get(path.format(code=code))
+            except requests.HTTPError as error:
+                not_found += error.response is not None and error.response.status_code == 404
+                continue
             except (requests.RequestException, ValueError):
                 continue
             self.detail_path = path
+            self.detail_failures = 0
+            self.last_detail_status = "ok"
             return data
-        if not self.detail_path:
+        if not_found == len(paths):
+            self.last_detail_status = "not_found"
+            return {}
+        self.last_detail_status = "error"
+        self.detail_failures += 1
+        if self.detail_failures >= MAX_DETAIL_FAILURES:
             self.detail_disabled = True
         return {}
 

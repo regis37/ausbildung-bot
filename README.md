@@ -1,6 +1,6 @@
 # ausbildung-bot
 
-Command-line tool that **finds, scores and ranks German apprenticeship (Ausbildung) offers** for several candidates across several fields (nursing, metalworking, …).
+Command-line tool that **finds, scores and ranks German apprenticeship (Ausbildung) offers** for several candidates across several fields (nursing, metalworking, …), and **sends the applications automatically** every day from each candidate's mailbox.
 
 It is built for candidates who still live abroad (e.g. Cameroon). The score favours employers that are most likely to accept an international application: accommodation offered, visa support, foreign applicants welcome, e-mail contact, and a start date late enough to obtain a visa.
 
@@ -25,7 +25,7 @@ All commands are run in the project folder with the virtual environment active (
 | Test that the computer wakes up | `powershell -ExecutionPolicy Bypass -File scripts\wake-test.ps1`, close the lid, open it 10 minutes later and read the last line of `data/auto.log` |
 | Install it again | `powershell -ExecutionPolicy Bypass -File scripts\install-task.ps1` |
 
-How it runs: the task starts at **08:30 and then every hour until 23:59** while the computer is on, and a second task **wakes the computer from sleep at 08:30, 12:30 and 17:30**, even with the lid closed and on battery, then lets it go back to sleep. A computer that is shut down (Start > Shut down) cannot be woken: close the lid or use Start > Sleep instead. Each run sends what is still missing for the day (at most 3 applications per candidate), so a run that fails (computer off, no internet) is simply done by the next one. If the computer is off at the planned time, the run starts as soon as it is switched on. If nothing could be sent before midnight, the next day starts again with 3 per candidate (missed days are not caught up). New offers are searched once a day, at the first run.
+How it runs: the task starts at **08:30 and then every hour until 23:59** while the computer is on, and a second task **wakes the computer from sleep at 08:30, 12:30 and 17:30**, even with the lid closed and on battery, then lets it go back to sleep. A computer that is shut down (Start > Shut down) cannot be woken: close the lid or use Start > Sleep instead, and **leave it plugged in at night** (a computer in sleep slowly uses its battery, and an empty battery cannot wake up). Each run sends what is still missing for the day (at most 3 applications per candidate), so a run that fails (computer off, no internet) is simply done by the next one. If the computer is off at the planned time, the run starts as soon as it is switched on. If nothing could be sent before midnight, the next day starts again with 3 per candidate (missed days are not caught up). New offers are searched once a day, at the first run.
 
 E-mails to `ALERT_TO` (in `.env`):
 
@@ -133,7 +133,7 @@ On Linux/macOS use `source .venv/bin/activate` instead of `.venv\Scripts\activat
 | `python -m ausbildung_bot probe` | API diagnostics: tests endpoints and saves raw responses to `output/` |
 | `python -m pytest -q` | Runs the test suite |
 
-Recommended routine: **once a week**, run `search`, open the report, mark the offers to apply for.
+With automatic sending on (see [Quick guide](#quick-guide)), there is nothing to run by hand. The manual workflow (`search`, mark offers with `x` in the report, `prepare-letters`, `drafts`) is still available, see [Applications and e-mail drafts](#applications-and-e-mail-drafts).
 
 The first run can take 10–15 minutes (hundreds of descriptions to download). Later runs only process new offers.
 
@@ -223,7 +223,7 @@ The `id` is the key that links everything: profile, documents, history and `--ca
 ```
 ausbildung-bot/
 ├── ausbildung_bot/          Source package
-│   ├── __main__.py          CLI entry point: search / add-candidate / probe
+│   ├── __main__.py          CLI entry point: every command of the Usage table
 │   ├── api.py               Job board API client (search, details, diagnostics)
 │   ├── candidates.py        Candidate creation: id generation, validation, file creation
 │   ├── prompts.py           Interactive prompts: numbered single/multiple choice, dates, lists
@@ -243,6 +243,10 @@ ausbildung-bot/
 │   └── report.py            Excel report generation
 ├── candidates/              Candidate profiles (YAML) — NOT versioned except example.yaml
 │   └── example.yaml         Template
+├── templates/               Cover letter template per candidate (YAML) — NOT versioned except example.yaml
+├── scripts/
+│   ├── install-task.ps1     Installs the scheduled tasks (hourly runs, wake-ups)
+│   └── wake-test.ps1        Checks that the computer wakes up from sleep
 ├── config/
 │   ├── automation.yaml      Settings of the automatic applications
 │   ├── occupations.yaml     Domains: search words and occupation filters
@@ -251,12 +255,17 @@ ausbildung-bot/
 │   ├── test_scoring.py      Scoring and API parsing tests
 │   ├── test_candidates.py   Candidate creation tests
 │   ├── test_prompts.py      Choice parsing tests
+│   ├── test_letters.py      Report reading and offer export tests
 │   ├── test_applications.py Application PDF, e-mail body and draft tests
-│   └── test_mail.py         IMAP draft replacement tests
+│   ├── test_mail.py         IMAP draft replacement tests
+│   ├── test_auto.py         Offer choice, quota, templates and sending tests
+│   ├── test_downloads.py    Offer details download errors and refused addresses
+│   ├── test_monitoring.py   Pause, alerts, replies and sent list tests
+│   └── test_runtime.py      One run at a time
 ├── documents/               CVs and certificates per candidate — NOT versioned
 ├── letters/                 Per offer: offer.md (exported) and letter.txt (cover letter) — NOT versioned
-├── data/                    Generated — history — NOT versioned
-├── output/                  Generated — reports, probe output — NOT versioned
+├── data/                    Generated — history, auto.log, replies, pause file — NOT versioned
+├── output/                  Generated — reports, sent lists (output/sent/), probe output — NOT versioned
 ├── requirements.txt
 └── .gitignore
 ```
@@ -313,7 +322,9 @@ ausbildung-bot/
 ```yaml
 id: tsafack-tracy
 name: Tracy Tsafack
+full_name: Tracy Rymainta Tsafack
 status: active
+auto_apply: true
 domain: nursing
 german_level: B2
 earliest_start: 2027-04-01
@@ -329,6 +340,7 @@ excluded_keywords: [Nachtdienst]
 |---|---|---|
 | `id` | no (default: file name) | Short identifier used by `--candidate`, the history and `documents/` |
 | `name` | yes | Display name (Excel sheet name) |
+| `full_name` | no (default: `name`) | Name as written on the letter, the CV and the e-mail sender |
 | `status` | no (default `active`) | `active` = processed; any other value (`paused`, `placed`) = skipped |
 | `domain` | yes | Key in `config/occupations.yaml`; defines what is searched and kept |
 | `german_level` | no (default `B1`) | CEFR level. Offers requiring more are penalised |
@@ -507,7 +519,7 @@ The optional `cv` section of a profile (`profile`, `personal`, `experience`, `ed
 5. **Check** the letter: `Betreff:` line, salutation, closing, full name on the last line, 180–550 words, no placeholders or Markdown. A letter that fails is saved as `letter_rejected.txt` and nothing is sent.
 6. **Send** the e-mail (cover letter as body, application PDF attached) from the candidate's mailbox via SMTP, save a copy as `sent.eml`, set `status.json` to `sent` and the history entry to `applied`.
 
-The run stops for a candidate once `daily_limit` applications were sent that day (counted from `status.json`), so running it twice the same day sends nothing more. A failed send is retried on a later run; an application whose state stays `sending` (crash during sending) is never sent again automatically: check the mailbox's **Sent** folder.
+The run stops for a candidate once `daily_limit` applications were sent that day (counted from `status.json`), so running it twice the same day sends nothing more. A failed send, or an offer whose details could not be downloaded, is retried on a later run; an offer that is no longer online, or whose address the mail server refuses, gets a `skipped.txt`. An application whose state stays `sending` (crash during sending) is never sent again automatically: check the mailbox's **Sent** folder.
 
 All results are appended to `data/auto.log`.
 
@@ -580,7 +592,7 @@ Creates two tasks running `python -m ausbildung_bot auto`:
 
 Only one run can work at a time (`data/auto.lock`); a run starting while another is busy stops at once. During a run the computer is kept awake, and after a wake-up the run waits up to 2 minutes for the internet connection. Windows puts the computer back to sleep a few minutes after the run. New offers are searched only at the first successful run of the day; later runs only send what is still missing for the day (up to `daily_limit`) and check for replies, which takes a few seconds.
 
-Waking works from sleep, which the lid or Start > Sleep triggers, not from a shut-down computer. After some hours of sleep (`powercfg /q SCHEME_CURRENT SUB_SLEEP HIBERNATEIDLE`), Windows switches to hibernation; most computers can also be woken from it, but not all: test it once with `scripts\wake-test.ps1 -Minutes 240`. Do not leave a computer that wakes itself up in a closed bag.
+Waking works from sleep, which the lid or Start > Sleep triggers, not from a shut-down computer. By default Windows switches from sleep to hibernation after some hours; some computers crash at that moment (event `Kernel-Power 41` with bug check `0x9F` in the Windows event log) and restart with every app closed. On such a computer, turn hibernation off in an administrator terminal: `powercfg /hibernate off` (undo: `powercfg /hibernate on`). It stays in sleep, which the wake task can wake up from. Do not leave a computer that wakes itself up in a closed bag.
 
 ---
 
@@ -614,6 +626,12 @@ Never write passwords in code or in any versioned file.
 | A draft must be recreated (e.g. a document was added) | Run `drafts --candidate <id> --force`: the old draft is replaced automatically |
 | An application was already sent and must never be recreated | Set `"state": "sent"` in its `status.json`; `drafts` skips it even with `--force` |
 | A document is missing from the application PDF | Its file name must start with a number (`04_…` or `02a_…`); other files are ignored |
+| Nothing was sent this morning | Read the end of `data/auto.log`. `paused` → `python -m ausbildung_bot resume`. No line at all → the computer was shut down or the task is missing: `Get-ScheduledTask -TaskName "ausbildung-bot*"` (PowerShell), reinstall with `scripts\install-task.ps1` |
+| `not enough eligible offers` in `data/auto.log` | All offers matching `config/automation.yaml` were used: wait for new offers, or lower `min_score` / raise `max_offer_age_days` |
+| `SMTPAuthenticationError` in `data/auto.log` | The app password in `.env` was revoked or changed: create a new one and test with `check-mail` |
+| The computer restarts instead of waking up, every app closed | Crash when switching to hibernation: `powercfg /hibernate off`, see [Running it every day](#running-it-every-day-windows-task-scheduler) |
+| Alerts or reply notifications land in spam | Mark them as "not spam" and add the candidates' addresses to your contacts |
+| A letter says something wrong for an employer | Correct the rule in `templates/<id>.yaml`; letters already written are in `letters/<id>/<reference>/letter.txt` and can be edited until they are sent |
 
 ---
 
@@ -639,4 +657,6 @@ Never write passwords in code or in any versioned file.
 - [x] Cover letters tailored per offer (written with Claude in Cowork, stored in `letters/`)
 - [x] Draft creation in the candidate's mailbox (IMAP, app password in `.env`) with attachments from `documents/<id>/`
 - [x] CV generation from the profile
-- [ ] Status tracking (`selected`, `applied`, `rejected`, `interview`) and automatic follow-ups
+- [x] Reply detection with notifications, list of sent applications per candidate
+- [x] Hourly retries and wake-up from sleep (Windows Task Scheduler)
+- [ ] Status tracking (`rejected`, `interview`) and automatic follow-ups

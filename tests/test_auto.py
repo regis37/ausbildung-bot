@@ -10,6 +10,11 @@ from ausbildung_bot.writer import letter_problems
 TODAY = date(2026, 10, 25)
 SETTINGS = auto.DEFAULTS
 WRITER = object()
+
+
+def JOBS():
+    from types import SimpleNamespace
+    return SimpleNamespace(last_detail_status="ok")
 OFFER = """# Ausbildung Pflegefachfrau (m/w/d)
 
 - Employer: Klinik Muster
@@ -118,7 +123,7 @@ def setup_apply(tmp_path, monkeypatch, letter: str):
 def test_apply_sends_and_records(tmp_path, monkeypatch):
     history, sent, folder = setup_apply(tmp_path, monkeypatch, LETTER)
     env = {"MAIL_PASSWORD_TEST_MARIA": "secret"}
-    ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, None, SETTINGS, env)
+    ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, env)
     assert ok and message == "sent to ausbildung@klinik-muster.de"
     assert len(sent) == 1 and sent[0]["X-Unsent"] is None
     assert json.loads((folder / "status.json").read_text(encoding="utf-8"))["state"] == "sent"
@@ -128,7 +133,7 @@ def test_apply_sends_and_records(tmp_path, monkeypatch):
 
 def test_apply_dry_run_sends_nothing(tmp_path, monkeypatch):
     history, sent, folder = setup_apply(tmp_path, monkeypatch, LETTER)
-    ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, None, SETTINGS, {}, dry_run=True)
+    ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {}, dry_run=True)
     assert not ok and message.startswith("dry run")
     assert sent == [] and (folder / "draft.eml").exists()
     assert history.entries["test-maria:r1"]["status"] == "new"
@@ -136,7 +141,7 @@ def test_apply_dry_run_sends_nothing(tmp_path, monkeypatch):
 
 def test_apply_skips_when_model_declines(tmp_path, monkeypatch):
     history, sent, folder = setup_apply(tmp_path, monkeypatch, "SKIP: work permit required")
-    ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, None, SETTINGS, {})
+    ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {})
     assert not ok and message == "skipped: work permit required"
     assert sent == [] and (folder / "skipped.txt").exists()
     assert history.entries["test-maria:r1"]["status"] == "skipped"
@@ -144,7 +149,7 @@ def test_apply_skips_when_model_declines(tmp_path, monkeypatch):
 
 def test_apply_rejects_bad_letter(tmp_path, monkeypatch):
     history, sent, folder = setup_apply(tmp_path, monkeypatch, "Hallo, ich will [Beruf] werden.")
-    ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, None, SETTINGS, {})
+    ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {})
     assert not ok and "failed checks" in message
     assert sent == [] and not (folder / "letter.txt").exists() and (folder / "letter_rejected.txt").exists()
     assert history.entries["test-maria:r1"]["status"] == "letter_failed"
@@ -214,6 +219,6 @@ def test_apply_with_template(tmp_path, monkeypatch):
     history, sent, folder = setup_apply(tmp_path, monkeypatch, "unused")
     monkeypatch.setattr(auto, "load_template", lambda candidate: TEMPLATE)
     entry = history.entries["test-maria:r1"] | {"title": "Ausbildung Pflegefachfrau"}
-    ok, message = auto.apply_to(entry, make_candidate(), history, None, None, SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "x"})
+    ok, message = auto.apply_to(entry, make_candidate(), history, None, JOBS(), SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "x"})
     assert ok, message
     assert (folder / "letter.txt").read_text(encoding="utf-8").startswith("Betreff: Bewerbung um einen Ausbildungsplatz zur Pflegefachfrau ab 01.09.2027")

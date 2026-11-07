@@ -21,13 +21,15 @@ from .report import write_report
 from .scoring import ScoredJob, contact_email, score_job
 
 
-def collect_jobs(client: JobSearchClient, candidate: Candidate, days: int) -> list[Job]:
+def collect_jobs(client: JobSearchClient, candidate: Candidate, days: int, failures: list[str] | None = None) -> list[Job]:
     unique: dict[str, Job] = {}
     for search in candidate.searches:
         try:
             jobs = client.search(search.query, search.location, search.radius_km, published_within_days=days)
         except requests.RequestException as error:
             print(f"  ! search '{search.query}' failed: {error}")
+            if failures is not None:
+                failures.append(f"{candidate.id}: '{search.query}': {error}")
             continue
         print(f"  - '{search.query}': {len(jobs)} offers")
         for job in jobs:
@@ -68,24 +70,25 @@ def run_search(args: argparse.Namespace) -> int:
     if not candidates:
         print("No active candidate found in candidates/*.yaml")
         return 1
-    search_and_report(candidates, History(), args.days, args.all, args.no_details)
-    return 0
+    _, failures = search_and_report(candidates, History(), args.days, args.all, args.no_details)
+    return 1 if failures else 0
 
 
-def search_and_report(candidates: list[Candidate], history: History, days: int | None = None, include_seen: bool = False, no_details: bool = False) -> Path:
+def search_and_report(candidates: list[Candidate], history: History, days: int | None = None, include_seen: bool = False, no_details: bool = False) -> tuple[Path | None, list[str]]:
     rules = load_scoring()
     client = JobSearchClient()
     days = days or rules.get("published_within_days", 30)
     min_score = rules.get("min_score_to_list", 45)
     fetch_details = rules.get("fetch_descriptions", True) and not no_details
     results: dict[str, list[tuple[ScoredJob, str]]] = {}
+    failures: list[str] = []
 
     interrupted = False
     for candidate in candidates:
         print(f"\n{candidate.name} ({candidate.domain})")
         rows: list[tuple[ScoredJob, str]] = []
         try:
-            jobs = collect_jobs(client, candidate, days)
+            jobs = collect_jobs(client, candidate, days, failures)
             fresh = [job for job in jobs if include_seen or not history.seen(candidate.id, job.refnr)]
             print(f"  {len(fresh)} new offers to score")
             for index, job in enumerate(fresh, start=1):
@@ -96,6 +99,9 @@ def search_and_report(candidates: list[Candidate], history: History, days: int |
                 if fetch_details:
                     job.description = client.fetch_description(job)
                     print(f"\r  details {index}/{len(fresh)}", end="", flush=True)
+                    if client.last_detail_status == "error":
+                        failures.append(f"{candidate.id}: details of {job.refnr} not downloaded")
+                        continue
                 scored = score_job(job, candidate, rules)
                 history.record(candidate.id, job.refnr, job.employer, scored.score, **offer_details(scored))
                 if scored.excluded or scored.score < min_score:
@@ -118,9 +124,18 @@ def search_and_report(candidates: list[Candidate], history: History, days: int |
             break
 
     history.save()
-    path = write_report(results, OUTPUT_DIR)
-    print(f"\nReport: {path}")
-    return path
+    path = None
+    if not any(results.values()):
+        print("\nNo new offer above the minimum score: no report written")
+    else:
+        try:
+            path = write_report(results, OUTPUT_DIR)
+            print(f"\nReport: {path}")
+        except PermissionError:
+            print("\nReport not written: today's report is open in another program")
+    if failures:
+        print(f"{len(failures)} download(s) failed; those offers are tried again at the next search")
+    return path, failures
 
 
 def run_add_candidate(args: argparse.Namespace) -> int:
@@ -232,10 +247,13 @@ def auto_once(args: argparse.Namespace) -> int:
         if auto_candidates and not args.no_search and not searched_today(today):
             log(f"auto: searching new offers for {', '.join(c.id for c in auto_candidates)}")
             try:
-                search_and_report(auto_candidates, history)
-                mark_searched(today)
+                _, failures = search_and_report(auto_candidates, history)
             except requests.RequestException as error:
-                log(f"auto: search failed ({error}), continuing with known offers, retried next run")
+                failures = [str(error)]
+            if failures:
+                log(f"auto: search incomplete ({len(failures)} failed download(s), e.g. {failures[0]}), retried next run")
+            else:
+                mark_searched(today)
         result = run_auto(candidates, history, dry_run=args.dry_run)
     if not args.dry_run:
         check_replies(auto_candidates, load_settings(), load_env(), today)

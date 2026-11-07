@@ -1,4 +1,5 @@
 import json
+import smtplib
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -138,11 +139,15 @@ def apply_to(
 ) -> tuple[bool, str]:
     start = date.fromisoformat(entry["start"]).strftime("%d.%m.%Y") if entry.get("start") else ""
     offer = SelectedOffer(candidate, entry["refnr"], entry.get("title", ""), entry.get("employer", ""), entry.get("city", ""), start, entry["email"])
+    jobs.last_detail_status = ""
     prepare_letters([offer], jobs)
     application = Application(candidate, offer.folder)
     offer_text = (offer.folder / "offer.md").read_text(encoding="utf-8")
     if "(description not available)" in offer_text:
-        return False, _skip(application, history, "unavailable", "offer no longer online")
+        (offer.folder / "offer.md").unlink()
+        if jobs.last_detail_status == "not_found":
+            return False, _skip(application, history, "unavailable", "offer no longer online")
+        raise RuntimeError("offer details could not be downloaded, tried again at the next run")
 
     if not application.letter_path.exists():
         if writer is None:
@@ -175,6 +180,9 @@ def apply_to(
     history.save()
     try:
         send_message(message, provider, sender, env[password_key(candidate.id)])
+    except smtplib.SMTPRecipientsRefused as error:
+        application.save_status(state="error", error=f"{type(error).__name__}: {error}", sent_at=None)
+        return False, _skip(application, history, "skipped", f"address {recipient} refused by the mail server")
     except Exception as error:
         application.save_status(state="error", error=f"{type(error).__name__}: {error}", sent_at=None)
         history.set_status(candidate.id, entry["refnr"], "new")
