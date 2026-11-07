@@ -2,6 +2,7 @@ base_score: 40
 min_score_to_list: 55
 max_offers_per_candidate: 40
 published_within_days: 30
+max_pages_per_search: 50
 fetch_descriptions: true
 
 start_date:

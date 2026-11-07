@@ -1,4 +1,5 @@
 import argparse
+import os
 import sys
 from datetime import date, datetime
 from pathlib import Path
@@ -21,11 +22,11 @@ from .report import write_report
 from .scoring import ScoredJob, contact_email, score_job
 
 
-def collect_jobs(client: JobSearchClient, candidate: Candidate, days: int, failures: list[str] | None = None) -> list[Job]:
+def collect_jobs(client: JobSearchClient, candidate: Candidate, days: int, failures: list[str] | None = None, max_pages: int = 50) -> list[Job]:
     unique: dict[str, Job] = {}
     for search in candidate.searches:
         try:
-            jobs = client.search(search.query, search.location, search.radius_km, published_within_days=days)
+            jobs = client.search(search.query, search.location, search.radius_km, published_within_days=days, max_pages=max_pages)
         except requests.RequestException as error:
             print(f"  ! search '{search.query}' failed: {error}")
             if failures is not None:
@@ -88,7 +89,7 @@ def search_and_report(candidates: list[Candidate], history: History, days: int |
         print(f"\n{candidate.name} ({candidate.domain})")
         rows: list[tuple[ScoredJob, str]] = []
         try:
-            jobs = collect_jobs(client, candidate, days, failures)
+            jobs = collect_jobs(client, candidate, days, failures, rules.get("max_pages_per_search", 50))
             fresh = [job for job in jobs if include_seen or not history.seen(candidate.id, job.refnr)]
             print(f"  {len(fresh)} new offers to score")
             for index, job in enumerate(fresh, start=1):
@@ -398,11 +399,16 @@ def main() -> int:
 
 
 def entry() -> int:
+    if sys.stdout is None or sys.stderr is None:
+        sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")
     try:
         return main()
     except KeyboardInterrupt:
         print("\nAborted by user.")
         return 130
+    except Exception as error:
+        log(f"crash: {type(error).__name__}: {error}")
+        raise
 
 
 if __name__ == "__main__":

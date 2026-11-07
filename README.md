@@ -21,16 +21,16 @@ All commands are run in the project folder with the virtual environment active (
 | Stop or start **one** candidate | In `candidates/<id>.yaml`: `auto_apply: false` / `auto_apply: true` |
 | See what was sent | `python -m ausbildung_bot sent` (also in `output/sent/<id>.xlsx`, oldest first, with replies in green) |
 | See what happened | `data/auto.log` |
-| Remove the scheduled tasks | `Unregister-ScheduledTask -TaskName "ausbildung-bot auto"` and `Unregister-ScheduledTask -TaskName "ausbildung-bot wake"` (PowerShell) |
+| Remove the scheduled task | `Unregister-ScheduledTask -TaskName "ausbildung-bot auto"` (PowerShell) |
 | Test that the computer wakes up | `powershell -ExecutionPolicy Bypass -File scripts\wake-test.ps1`, close the lid, open it 10 minutes later and read the last line of `data/auto.log` |
 | Install it again | `powershell -ExecutionPolicy Bypass -File scripts\install-task.ps1` |
 
-How it runs: the task starts at **08:30 and then every hour until 23:59** while the computer is on, and a second task **wakes the computer from sleep at 08:30, 12:30 and 17:30**, even with the lid closed and on battery, then lets it go back to sleep. A computer that is shut down (Start > Shut down) cannot be woken: close the lid or use Start > Sleep instead, and **leave it plugged in at night** (a computer in sleep slowly uses its battery, and an empty battery cannot wake up). Each run sends what is still missing for the day (at most 3 applications per candidate), so a run that fails (computer off, no internet) is simply done by the next one. If the computer is off at the planned time, the run starts as soon as it is switched on. If nothing could be sent before midnight, the next day starts again with 3 per candidate (missed days are not caught up). New offers are searched once a day, at the first run.
+How it runs: the task runs **4 times a day, at 08:30, 11:30, 15:30 and 20:00**, without any window. It **wakes the computer from sleep** for each run, even with the lid closed and on battery, then lets it go back to sleep. 08:30 sends the applications at the start of the German working day; the other runs catch up anything that failed and check for replies. A computer that is shut down (Start > Shut down) cannot be woken: close the lid or use Start > Sleep instead, and **leave it plugged in at night** (a computer in sleep slowly uses its battery, and an empty battery cannot wake up). Each run sends what is still missing for the day (at most 3 applications per candidate), so a run that fails (computer off, no internet) is simply done by the next one. If the computer is off at a planned time, that run starts as soon as it is switched on. If nothing could be sent that day, the next day starts again with 3 per candidate (missed days are not caught up). New offers are searched once a day, at the first run.
 
 E-mails to `ALERT_TO` (in `.env`):
 
-- **Reply**: as soon as a candidate receives an e-mail from an employer they applied to (same address or company domain), or with a subject like *Bewerbung*, *Einladung zum Vorstellungsgespräch*, *Absage*. The candidate's mailbox is only read: nothing is marked as read.
-- **Problem**: in the evening (from 18:00) when the day's applications could not all be sent because of an error, or when nothing has been sent for 3 days. At most one per candidate per day.
+- **Reply**: at the next run (at most a few hours later) after a candidate receives an e-mail from an employer they applied to (same address or company domain), or with a subject like *Bewerbung*, *Einladung zum Vorstellungsgespräch*, *Absage*. The candidate's mailbox is only read: nothing is marked as read.
+- **Problem**: at the 20:00 run (from 18:00) when the day's applications could not all be sent because of an error, or when nothing has been sent for 3 days. At most one per candidate per day.
 
 ### Adding a candidate
 
@@ -245,7 +245,7 @@ ausbildung-bot/
 │   └── example.yaml         Template
 ├── templates/               Cover letter template per candidate (YAML) — NOT versioned except example.yaml
 ├── scripts/
-│   ├── install-task.ps1     Installs the scheduled tasks (hourly runs, wake-ups)
+│   ├── install-task.ps1     Installs the scheduled task (4 runs a day, wakes the computer)
 │   └── wake-test.ps1        Checks that the computer wakes up from sleep
 ├── config/
 │   ├── automation.yaml      Settings of the automatic applications
@@ -274,7 +274,7 @@ ausbildung-bot/
 
 **`api.py`**
 - `Job` – normalised offer (reference, title, employer, city, region, dates, description).
-- `JobSearchClient.search()` – paginated search (100 offers per page, max 5 pages per query).
+- `JobSearchClient.search()` – paginated search (100 offers per page, up to `max_pages_per_search` pages per query).
 - `JobSearchClient.fetch_description()` – full description plus required school degree.
 - `JobSearchClient.probe()` – diagnostics when the API changes.
 - `_job_from_search_item()` – converts an API item into a `Job`; supports both the old (v4) and current (v6) formats.
@@ -391,6 +391,7 @@ Global settings in `scoring.yaml`:
 | `max_offers_per_candidate` | Offers in the main sheet (40); the rest goes to the "… - more" sheet |
 | `published_within_days` | Default search window (30 days) |
 | `fetch_descriptions` | `false` to never download descriptions |
+| `max_pages_per_search` | Pages of 100 offers read per search word (50) |
 
 Keywords are **case-insensitive regular expressions**: `"Unterkunft|Wohnheim": 12` means "+12 if *Unterkunft* or *Wohnheim* appears".
 
@@ -428,7 +429,7 @@ There is no officially documented API. The project uses the public job board API
 - Base URL: `https://rest.arbeitsagentur.de/jobboerse/jobsuche-service`
 - Header: `X-API-Key: jobboerse-jobsuche`
 - Parameters used: `was`, `wo`, `umkreis`, `angebotsart=4` (apprenticeship), `veroeffentlichtseit`, `zeitarbeit=false`, `pav=false`, `page`, `size`
-- Limit: 5 pages × 100 offers per query (500 max). To go beyond, split searches by region (`location`).
+- Pages of 100 offers; every page is read, up to `max_pages_per_search` (50, i.e. 5,000 offers per search word) in `config/scoring.yaml`. A search word like `Pflegefachfrau` returns about 3,800 offers. `veroeffentlichtseit` seems to be ignored by the API (11/2026): totals are the same for 30 and 100 days.
 
 **If the API changes** (403/404 errors):
 1. Run `python -m ausbildung_bot probe`.
@@ -553,8 +554,8 @@ Placeholders: `{occupation}`, `{start}` (start date of the ad, else `earliest_st
 | Key | Default | Meaning |
 |---|---|---|
 | `daily_limit` | 3 | Applications sent per candidate and per day |
-| `min_score` | 60 | Minimum offer score |
-| `max_offer_age_days` | 45 | Older offers are probably filled |
+| `min_score` | 50 | Minimum offer score |
+| `max_offer_age_days` | 90 | Maximum age of an offer; an offer that is no longer online is skipped before the letter is written |
 | `visa_lead_months` | 5 | Minimum time between today and the start date |
 | `max_attempts_per_candidate` | 8 | Offers tried per run (some are skipped or rejected) |
 | `writer` | `template` | `template` (free) or `api` (Claude API, paid) |
@@ -585,14 +586,11 @@ After every run (and with `python -m ausbildung_bot check-replies`), each candid
 powershell -ExecutionPolicy Bypass -File scripts\install-task.ps1
 ```
 
-Creates two tasks running `python -m ausbildung_bot auto`:
+Creates the task **ausbildung-bot auto**, which runs `pythonw -m ausbildung_bot auto` (no console window) every day at **08:30, 11:30, 15:30 and 20:00** (other times: `-At 07:30,12:00,18:00`). It **wakes the computer from sleep** for each run (without waking: `-NoWake`), and if the computer is off at a planned time, the run starts as soon as it is on again. The script also allows wake timers on charger and on battery in the current power plan (undo: `powercfg /setdcvalueindex SCHEME_CURRENT SUB_SLEEP RTCWAKE 0` then `powercfg /setactive SCHEME_CURRENT`). Running it again replaces the previous task.
 
-- **ausbildung-bot auto**: every day at 08:30 and then **every hour until 23:59** while the computer is on (other times: `-At 07:30 -Until 22:00`). If the computer is off at the planned time, the run starts as soon as it is on again.
-- **ausbildung-bot wake**: **wakes the computer from sleep** at 08:30, 12:30 and 17:30 (other times: `-WakeAt 07:00,13:00`; no wake task: `-NoWake`). The script also allows wake timers on charger and on battery in the current power plan (undo: `powercfg /setdcvalueindex SCHEME_CURRENT SUB_SLEEP RTCWAKE 0` then `powercfg /setactive SCHEME_CURRENT`).
+Only one run can work at a time (`data/auto.lock`); a run starting while another is busy stops at once. During a run the computer is kept awake, and after a wake-up the run waits up to 2 minutes for the internet connection. Windows puts the computer back to sleep a few minutes after the run. New offers are searched only at the first successful run of the day; later runs only send what is still missing for the day (up to `daily_limit`) and check for replies, which takes about 30 seconds. Without a window, messages of a run are only in `data/auto.log`, including an unexpected crash (`crash: …`).
 
-Only one run can work at a time (`data/auto.lock`); a run starting while another is busy stops at once. During a run the computer is kept awake, and after a wake-up the run waits up to 2 minutes for the internet connection. Windows puts the computer back to sleep a few minutes after the run. New offers are searched only at the first successful run of the day; later runs only send what is still missing for the day (up to `daily_limit`) and check for replies, which takes a few seconds.
-
-Waking works from sleep, which the lid or Start > Sleep triggers, not from a shut-down computer. By default Windows switches from sleep to hibernation after some hours; some computers crash at that moment (event `Kernel-Power 41` with bug check `0x9F` in the Windows event log) and restart with every app closed. On such a computer, turn hibernation off in an administrator terminal: `powercfg /hibernate off` (undo: `powercfg /hibernate on`). It stays in sleep, which the wake task can wake up from. Do not leave a computer that wakes itself up in a closed bag.
+Waking works from sleep, which the lid or Start > Sleep triggers, not from a shut-down computer. By default Windows switches from sleep to hibernation after some hours; some computers crash at that moment (event `Kernel-Power 41` with bug check `0x9F` in the Windows event log) and restart with every app closed. On such a computer, turn hibernation off in an administrator terminal: `powercfg /hibernate off` (undo: `powercfg /hibernate on`). It stays in sleep, which the task can wake it up from. Do not leave a computer that wakes itself up in a closed bag.
 
 ---
 
@@ -658,5 +656,5 @@ Never write passwords in code or in any versioned file.
 - [x] Draft creation in the candidate's mailbox (IMAP, app password in `.env`) with attachments from `documents/<id>/`
 - [x] CV generation from the profile
 - [x] Reply detection with notifications, list of sent applications per candidate
-- [x] Hourly retries and wake-up from sleep (Windows Task Scheduler)
+- [x] Runs 4 times a day without a window, wake-up from sleep (Windows Task Scheduler)
 - [ ] Status tracking (`rejected`, `interview`) and automatic follow-ups

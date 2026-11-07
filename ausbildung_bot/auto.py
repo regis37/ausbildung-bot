@@ -26,8 +26,8 @@ ALERTS_FILE = DATA_DIR / "alerts.json"
 SEARCH_MARKER = DATA_DIR / "last_search.txt"
 DEFAULTS = {
     "daily_limit": 3,
-    "min_score": 60,
-    "max_offer_age_days": 45,
+    "min_score": 50,
+    "max_offer_age_days": 90,
     "visa_lead_months": 5,
     "max_attempts_per_candidate": 8,
     "writer": "template",

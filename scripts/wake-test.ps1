@@ -1,7 +1,7 @@
 param([int]$Minutes = 5)
 
 $root = Split-Path -Parent $PSScriptRoot
-$python = Join-Path $root ".venv\Scripts\python.exe"
+$python = Join-Path $root ".venv\Scripts\pythonw.exe"
 $when = (Get-Date).AddMinutes($Minutes)
 
 $action = New-ScheduledTaskAction -Execute $python -Argument "-m ausbildung_bot wake-check" -WorkingDirectory $root
