@@ -6,3 +6,5 @@ max_attempts_per_candidate: 8
 writer: template
 model: claude-haiku-5-5
 effort: medium
+alert_after_days_without_send: 3
+# alert_to: you@example.org

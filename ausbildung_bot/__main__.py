@@ -1,5 +1,6 @@
 import argparse
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import requests
@@ -10,7 +11,8 @@ from .config import DOCUMENTS_DIR, OUTPUT_DIR, Candidate, load_candidates, load_
 from .prompts import ask, ask_date, ask_list, choose, choose_many
 from .history import History
 from .applications import create_draft, find_applications
-from .auto import log, run_auto
+from .auto import PAUSE_FILE, is_paused, log, run_auto
+from .mail import check_login, load_env, password_key
 from .letters import latest_report, prepare_letters, read_selected_offers
 from .pdf import render_cv
 from .report import write_report
@@ -206,8 +208,11 @@ def run_drafts(args: argparse.Namespace) -> int:
 
 def run_auto_command(args: argparse.Namespace) -> int:
     candidates = [c for c in load_candidates() if not args.candidate or c.id == args.candidate]
+    if is_paused():
+        log("auto: paused (python -m ausbildung_bot resume to restart), nothing done")
+        return 0
     history = History()
-    auto_candidates = [c for c in candidates if c.active and c.profile.get("auto_apply")]
+    auto_candidates = [c for c in candidates if c.active and (args.dry_run or c.profile.get("auto_apply"))]
     if auto_candidates and not args.no_search:
         log(f"auto: searching new offers for {', '.join(c.id for c in auto_candidates)}")
         try:
@@ -215,6 +220,40 @@ def run_auto_command(args: argparse.Namespace) -> int:
         except requests.RequestException as error:
             log(f"auto: search failed ({error}), continuing with known offers")
     return run_auto(candidates, history, dry_run=args.dry_run)
+
+
+def run_pause(args: argparse.Namespace) -> int:
+    PAUSE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    PAUSE_FILE.write_text(f"paused {datetime.now():%Y-%m-%d %H:%M}\n", encoding="utf-8")
+    log("auto: paused by user, no application is sent until 'resume'")
+    return 0
+
+
+def run_resume(args: argparse.Namespace) -> int:
+    PAUSE_FILE.unlink(missing_ok=True)
+    log("auto: resumed by user")
+    return 0
+
+
+def run_check_mail(args: argparse.Namespace) -> int:
+    env = load_env()
+    failures = 0
+    for candidate in load_candidates():
+        if not candidate.active or (args.candidate and candidate.id != args.candidate):
+            continue
+        mailbox = candidate.mailbox or {}
+        password = env.get(password_key(candidate.id))
+        if not mailbox.get("address") or not password:
+            print(f"  ! {candidate.id}: missing mailbox address or {password_key(candidate.id)} in .env")
+            failures += 1
+            continue
+        try:
+            check_login(mailbox.get("provider") or "", mailbox["address"], password)
+            print(f"  + {candidate.id}: SMTP login OK ({mailbox.get('provider')})")
+        except Exception as error:
+            print(f"  ! {candidate.id}: {type(error).__name__}: {error}")
+            failures += 1
+    return 1 if failures else 0
 
 
 def run_cv(args: argparse.Namespace) -> int:
@@ -250,6 +289,10 @@ def main() -> int:
     auto.add_argument("--candidate", help="only this candidate id")
     auto.add_argument("--dry-run", action="store_true", help="write letters and draft.eml files, send nothing")
     auto.add_argument("--no-search", action="store_true", help="skip the search and use offers already in the history")
+    sub.add_parser("pause", help="stop all automatic sending until 'resume'")
+    sub.add_parser("resume", help="restart automatic sending after 'pause'")
+    check = sub.add_parser("check-mail", help="test the SMTP login of every candidate mailbox, sends nothing")
+    check.add_argument("--candidate", help="only this candidate id")
     cv = sub.add_parser("cv", help="generate documents/<id>/01_Lebenslauf.pdf from the profile's cv section")
     cv.add_argument("--candidate", help="only this candidate id")
     args = parser.parse_args()
@@ -259,6 +302,12 @@ def main() -> int:
         return run_add_candidate(args)
     if args.command == "drafts":
         return run_drafts(args)
+    if args.command == "pause":
+        return run_pause(args)
+    if args.command == "resume":
+        return run_resume(args)
+    if args.command == "check-mail":
+        return run_check_mail(args)
     if args.command == "auto":
         return run_auto_command(args)
     if args.command == "cv":

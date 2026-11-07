@@ -85,7 +85,10 @@ On Linux/macOS use `source .venv/bin/activate` instead of `.venv\Scripts\activat
 | `python -m ausbildung_bot search --no-details` | Skips description download (fast, but less accurate and no e-mail addresses) |
 | `python -m ausbildung_bot prepare-letters` | Exports every offer marked `x` in the latest report to `letters/<candidate>/<reference>/offer.md` (full description, address, contact) |
 | `python -m ausbildung_bot auto` | Searches new offers, then writes and **sends** up to 3 applications per day for every candidate with `auto_apply: true` (see [Automatic applications](#automatic-applications)) |
-| `python -m ausbildung_bot auto --dry-run` | Same, but sends nothing: writes `letter.txt` and `draft.eml` to check the result |
+| `python -m ausbildung_bot auto --dry-run` | Same, but sends nothing: writes `letter.txt` and `draft.eml` to check the result (also for candidates without `auto_apply`) |
+| `python -m ausbildung_bot pause` | Stops all automatic sending; the daily task still starts but does nothing |
+| `python -m ausbildung_bot resume` | Restarts automatic sending after `pause` |
+| `python -m ausbildung_bot check-mail` | Tests the SMTP login of every candidate mailbox; sends nothing |
 | `python -m ausbildung_bot cv` | Generates `documents/<id>/01_Lebenslauf.pdf` from the `cv` section of each profile (photo: `documents/<id>/photo.jpg`) |
 | `python -m ausbildung_bot drafts` | For every `letters/.../letter.txt`: builds one application PDF (cover letter + numbered documents) and creates an e-mail draft in the candidate's mailbox, or a `draft.eml` file if no password is configured |
 | `python -m ausbildung_bot probe` | API diagnostics: tests endpoints and saves raw responses to `output/` |
@@ -501,6 +504,14 @@ Placeholders: `{occupation}`, `{start}` (start date of the ad, else `earliest_st
 | `writer` | `template` | `template` (free) or `api` (Claude API, paid) |
 | `model` | `claude-haiku-5-5` | Model used with `writer: api` |
 | `effort` | `medium` | Used with `writer: api`: `low`, `medium` or `high` |
+| `alert_after_days_without_send` | 3 | Alert when a run sends nothing and the last application is this many days old |
+| `alert_to` | (candidate mailbox) | Address receiving the alerts |
+
+### Stopping and alerts
+
+`python -m ausbildung_bot pause` creates `data/PAUSED`: every following run (task or manual) stops at once and sends nothing, until `python -m ausbildung_bot resume`.
+
+After each run, a candidate gets **at most one alert per day**, sent from and to their own mailbox (or to `alert_to`), when the run had an error (failed sending, missing password or template…) or when nothing was sent for `alert_after_days_without_send` days. If the mailbox password itself is wrong, the alert cannot be sent either: the reason is only in `data/auto.log`.
 
 ### Running it every day (Windows Task Scheduler)
 

@@ -60,6 +60,32 @@ def build_message(sender_name: str, sender: str, recipient: str, subject: str, b
     return message
 
 
+def build_text_message(sender: str, recipient: str, subject: str, body: str) -> EmailMessage:
+    message = EmailMessage()
+    message["From"] = sender
+    message["To"] = recipient
+    message["Subject"] = subject
+    message["Date"] = formatdate(localtime=True)
+    message["Message-ID"] = make_msgid()
+    message.set_content(body)
+    return message
+
+
+def check_login(provider: str, address: str, password: str) -> None:
+    server = SMTP_HOSTS.get(provider)
+    if not server:
+        raise ValueError(f"no SMTP host known for provider '{provider}'")
+    host, port, implicit_tls = server
+    context = ssl.create_default_context()
+    if implicit_tls:
+        with smtplib.SMTP_SSL(host, port, context=context, timeout=60) as smtp:
+            smtp.login(address, password)
+    else:
+        with smtplib.SMTP(host, port, timeout=60) as smtp:
+            smtp.starttls(context=context)
+            smtp.login(address, password)
+
+
 def save_eml(message: EmailMessage, path: Path) -> Path:
     path.write_bytes(bytes(message))
     return path

@@ -10,13 +10,15 @@ from .applications import STATUS_FILE, Application, build_pdf, candidate_documen
 from .config import DATA_DIR, ROOT, Candidate
 from .history import History, employer_key
 from .letters import LETTERS_DIR, SelectedOffer, prepare_letters
-from .mail import build_message, load_env, password_key, save_eml, send_message
+from .mail import build_message, build_text_message, load_env, password_key, save_eml, send_message
 from .pdf import display_name
 from .templates import build_letter, load_template, template_path
 from .writer import DEFAULT_API_MODEL, SKIP_PREFIX, ApiWriter, generate_letter, letter_problems
 
 AUTOMATION_FILE = ROOT / "config" / "automation.yaml"
 LOG_FILE = DATA_DIR / "auto.log"
+PAUSE_FILE = DATA_DIR / "PAUSED"
+ALERTS_FILE = DATA_DIR / "alerts.json"
 DEFAULTS = {
     "daily_limit": 3,
     "min_score": 60,
@@ -26,6 +28,8 @@ DEFAULTS = {
     "writer": "template",
     "model": DEFAULT_API_MODEL,
     "effort": "medium",
+    "alert_after_days_without_send": 3,
+    "alert_to": None,
 }
 STATE_TO_HISTORY = {"sent": "applied", "sending": "selected", "drafted": "selected", "eml": "selected"}
 
@@ -183,11 +187,65 @@ def make_writer(settings: dict, env: dict[str, str]):
     return None
 
 
+def is_paused() -> bool:
+    return PAUSE_FILE.exists()
+
+
+def last_sent(candidate: Candidate, letters_dir: Path = LETTERS_DIR) -> date | None:
+    dates = [
+        date.fromisoformat(str(status["sent_at"])[:10])
+        for status in (_status(f) for f in (letters_dir / candidate.id).glob("*"))
+        if status.get("state") == "sent" and status.get("sent_at")
+    ]
+    return max(dates, default=None)
+
+
+def alert_reasons(problems: list[str], sent: int, last: date | None, settings: dict, today: date) -> list[str]:
+    reasons = list(problems)
+    limit = settings["alert_after_days_without_send"]
+    if sent == 0 and (last is None or (today - last).days >= limit):
+        since = f"since {last:%d.%m.%Y}" if last else "yet"
+        reasons.append(f"no application sent {since} (alert after {limit} days)")
+    return reasons
+
+
+def send_alert(candidate: Candidate, reasons: list[str], settings: dict, env: dict[str, str], today: date, path: Path = ALERTS_FILE) -> None:
+    alerts = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    if alerts.get(candidate.id) == today.isoformat():
+        return
+    sender = (candidate.mailbox or {}).get("address")
+    password = env.get(password_key(candidate.id))
+    if not sender or not password:
+        log(f"auto: {candidate.id}: cannot send alert (no mailbox address or password)")
+        return
+    recipient = settings.get("alert_to") or sender
+    body = "\n".join([
+        f"ausbildung-bot needs attention for {candidate.name} ({today:%d.%m.%Y}):",
+        "",
+        *(f"- {reason}" for reason in reasons),
+        "",
+        "Details: data/auto.log in the project folder.",
+        "Stop all sending: python -m ausbildung_bot pause",
+    ])
+    try:
+        send_message(build_text_message(sender, recipient, f"ausbildung-bot: problem for {candidate.name}", body), (candidate.mailbox or {}).get("provider") or "", sender, password)
+    except Exception as error:
+        log(f"auto: {candidate.id}: alert could not be sent: {type(error).__name__}: {error}")
+        return
+    alerts[candidate.id] = today.isoformat()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(alerts, indent=2), encoding="utf-8")
+    log(f"auto: {candidate.id}: alert sent to {recipient}")
+
+
 def run_auto(candidates: list[Candidate], history: History, dry_run: bool = False, today: date | None = None) -> int:
     today = today or date.today()
+    if is_paused():
+        log("auto: paused (python -m ausbildung_bot resume to restart), nothing done")
+        return 0
     settings = load_settings()
     env = load_env()
-    candidates = [c for c in candidates if c.active and c.profile.get("auto_apply")]
+    candidates = [c for c in candidates if c.active and (dry_run or c.profile.get("auto_apply"))]
     if not candidates:
         log("auto: no active candidate with 'auto_apply: true'")
         return 1
@@ -197,36 +255,47 @@ def run_auto(candidates: list[Candidate], history: History, dry_run: bool = Fals
     jobs = JobSearchClient()
     failures = 0
     for candidate in candidates:
-        sender = (candidate.mailbox or {}).get("address")
-        if not sender or (not dry_run and not env.get(password_key(candidate.id))):
-            log(f"auto: {candidate.id}: missing mailbox address or {password_key(candidate.id)} in .env, skipped")
-            failures += 1
-            continue
-        if writer is None and not template_path(candidate).exists():
-            log(f"auto: {candidate.id}: no letter template {template_path(candidate)}, skipped")
-            failures += 1
-            continue
-        remaining = settings["daily_limit"] - sent_today(candidate, today)
-        if remaining <= 0:
-            log(f"auto: {candidate.id}: daily limit reached")
-            continue
-        offers = pick_offers(history, candidate, settings, today)[: settings["max_attempts_per_candidate"]]
-        log(f"auto: {candidate.id}: {remaining} to send, {len(offers)} offer(s) eligible")
-        for entry in offers:
-            if remaining <= 0:
-                break
-            label = f"auto: {candidate.id} | {entry.get('employer', '')} | {entry['refnr']}"
-            try:
-                sent, message = apply_to(entry, candidate, history, writer, jobs, settings, env, dry_run)
-            except Exception as error:
-                failures += 1
-                log(f"{label}: ERROR {type(error).__name__}: {error}")
-                continue
-            finally:
-                history.save()
-            log(f"{label}: {message}")
-            if sent or dry_run and message.startswith("dry run"):
-                remaining -= 1
-        if remaining > 0:
-            log(f"auto: {candidate.id}: only {settings['daily_limit'] - remaining} of {settings['daily_limit']} done today, not enough eligible offers")
+        problems = process_candidate(candidate, history, writer, jobs, settings, env, dry_run, today)
+        failures += len(problems)
+        if not dry_run:
+            reasons = alert_reasons(problems, sent_today(candidate, today), last_sent(candidate), settings, today)
+            if reasons:
+                send_alert(candidate, reasons, settings, env, today)
     return 1 if failures else 0
+
+
+def process_candidate(candidate: Candidate, history: History, writer, jobs: JobSearchClient, settings: dict, env: dict[str, str], dry_run: bool, today: date) -> list[str]:
+    sender = (candidate.mailbox or {}).get("address")
+    if not sender or (not dry_run and not env.get(password_key(candidate.id))):
+        problem = f"missing mailbox address or {password_key(candidate.id)} in .env"
+        log(f"auto: {candidate.id}: {problem}, skipped")
+        return [problem]
+    if writer is None and not template_path(candidate).exists():
+        problem = f"no letter template {template_path(candidate)}"
+        log(f"auto: {candidate.id}: {problem}, skipped")
+        return [problem]
+    remaining = settings["daily_limit"] - sent_today(candidate, today)
+    if remaining <= 0:
+        log(f"auto: {candidate.id}: daily limit reached")
+        return []
+    problems = []
+    offers = pick_offers(history, candidate, settings, today)[: settings["max_attempts_per_candidate"]]
+    log(f"auto: {candidate.id}: {remaining} to send, {len(offers)} offer(s) eligible")
+    for entry in offers:
+        if remaining <= 0:
+            break
+        label = f"auto: {candidate.id} | {entry.get('employer', '')} | {entry['refnr']}"
+        try:
+            sent, message = apply_to(entry, candidate, history, writer, jobs, settings, env, dry_run)
+        except Exception as error:
+            problems.append(f"{entry.get('employer', '')}: {type(error).__name__}: {error}")
+            log(f"{label}: ERROR {type(error).__name__}: {error}")
+            continue
+        finally:
+            history.save()
+        log(f"{label}: {message}")
+        if sent or dry_run and message.startswith("dry run"):
+            remaining -= 1
+    if remaining > 0:
+        log(f"auto: {candidate.id}: only {settings['daily_limit'] - remaining} of {settings['daily_limit']} done today, not enough eligible offers")
+    return problems
