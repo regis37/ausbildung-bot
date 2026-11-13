@@ -1,4 +1,6 @@
-daily_limit: 3
+daily_limit: 10
+max_per_run: 4
+pause_between_sends_seconds: [60, 180]
 min_score: 50
 max_offer_age_days: 90
 visa_lead_months: 5

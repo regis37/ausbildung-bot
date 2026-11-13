@@ -20,7 +20,7 @@ def test_paused_run_does_nothing(tmp_path, monkeypatch):
 
 def test_errors_alert_only_in_the_evening_when_day_incomplete():
     assert auto.alert_reasons(["timeout"], 0, TODAY, SETTINGS, TODAY, hour=9) == []
-    assert auto.alert_reasons(["timeout"], 3, TODAY, SETTINGS, TODAY, hour=20) == []
+    assert auto.alert_reasons(["timeout"], SETTINGS["daily_limit"], TODAY, SETTINGS, TODAY, hour=20) == []
     assert auto.alert_reasons(["timeout"], 1, TODAY, SETTINGS, TODAY, hour=20) == ["timeout"]
 
 

@@ -1,5 +1,7 @@
 import json
+import random
 import smtplib
+import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -25,7 +27,9 @@ PAUSE_FILE = DATA_DIR / "PAUSED"
 ALERTS_FILE = DATA_DIR / "alerts.json"
 SEARCH_MARKER = DATA_DIR / "last_search.txt"
 DEFAULTS = {
-    "daily_limit": 3,
+    "daily_limit": 10,
+    "max_per_run": 4,
+    "pause_between_sends_seconds": [60, 180],
     "min_score": 50,
     "max_offer_age_days": 90,
     "visa_lead_months": 5,
@@ -302,15 +306,17 @@ def process_candidate(candidate: Candidate, history: History, writer, jobs: JobS
         problem = f"no letter template {template_path(candidate)}"
         log(f"auto: {candidate.id}: {problem}, skipped")
         return [problem]
-    remaining = settings["daily_limit"] - sent_today(candidate, today)
-    if remaining <= 0:
+    left_today = settings["daily_limit"] - sent_today(candidate, today)
+    if left_today <= 0:
         log(f"auto: {candidate.id}: daily limit reached")
         return []
+    to_send = min(left_today, settings["max_per_run"])
     problems = []
-    offers = pick_offers(history, candidate, settings, today)[: settings["max_attempts_per_candidate"]]
-    log(f"auto: {candidate.id}: {remaining} to send, {len(offers)} offer(s) eligible")
+    offers = pick_offers(history, candidate, settings, today)[: to_send + settings["max_attempts_per_candidate"]]
+    log(f"auto: {candidate.id}: {to_send} to send in this run ({left_today} left today), {len(offers)} offer(s) eligible")
+    done = 0
     for entry in offers:
-        if remaining <= 0:
+        if done >= to_send:
             break
         label = f"auto: {candidate.id} | {entry.get('employer', '')} | {entry['refnr']}"
         try:
@@ -323,9 +329,11 @@ def process_candidate(candidate: Candidate, history: History, writer, jobs: JobS
             history.save()
         log(f"{label}: {message}")
         if sent or dry_run and message.startswith("dry run"):
-            remaining -= 1
-    if remaining > 0:
-        log(f"auto: {candidate.id}: only {settings['daily_limit'] - remaining} of {settings['daily_limit']} done today, not enough eligible offers")
+            done += 1
+            if sent and done < to_send:
+                time.sleep(random.uniform(*settings["pause_between_sends_seconds"]))
+    if done < to_send:
+        log(f"auto: {candidate.id}: only {done} of {to_send} done in this run, not enough eligible offers")
     return problems
 
 

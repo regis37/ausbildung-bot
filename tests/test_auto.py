@@ -222,3 +222,16 @@ def test_apply_with_template(tmp_path, monkeypatch):
     ok, message = auto.apply_to(entry, make_candidate(), history, None, JOBS(), SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "x"})
     assert ok, message
     assert (folder / "letter.txt").read_text(encoding="utf-8").startswith("Betreff: Bewerbung um einen Ausbildungsplatz zur Pflegefachfrau ab 01.09.2027")
+
+
+def test_one_run_sends_at_most_max_per_run_with_pauses(tmp_path, monkeypatch):
+    history = make_history(tmp_path, *({"refnr": f"r{n}", "employer": f"E{n}", "email": f"e{n}@x.de"} for n in range(8)))
+    sent, pauses = [], []
+    monkeypatch.setattr(auto, "LETTERS_DIR", tmp_path / "letters")
+    monkeypatch.setattr(auto, "LOG_FILE", tmp_path / "auto.log")
+    monkeypatch.setattr(auto, "apply_to", lambda entry, *args: (sent.append(entry["refnr"]) or True, "sent"))
+    monkeypatch.setattr(auto.time, "sleep", lambda seconds: pauses.append(seconds))
+    settings = SETTINGS | {"daily_limit": 10, "max_per_run": 4, "pause_between_sends_seconds": [60, 180]}
+    problems = auto.process_candidate(make_candidate(), history, WRITER, JOBS(), settings, {"MAIL_PASSWORD_TEST_MARIA": "x"}, False, TODAY)
+    assert problems == [] and len(sent) == 4
+    assert len(pauses) == 3 and all(60 <= p <= 180 for p in pauses)

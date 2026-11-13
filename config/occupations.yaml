@@ -4,6 +4,12 @@ domains:
     occupations:
       - search: Pflegefachfrau
         match: "Pflegefachmann/-frau"
+      - search: Operationstechnische Assistentin
+        match: "Operationstechnische/r Assistent/in"
+      - search: Anästhesietechnische Assistentin
+        match: "Anästhesietechnische/r Assistent/in"
+      - search: Heilerziehungspflegerin
+        match: "Heilerziehungspfleger/in"
   metal:
     label: Metalworking
     occupations:
@@ -15,3 +21,9 @@ domains:
         match: "Anlagenmechaniker/in"
       - search: Industriemechaniker
         match: "Industriemechaniker/in"
+      - search: Behälter- und Apparatebauer
+        match: "Behälter- und Apparatebauer/in"
+      - search: Fachkraft für Metalltechnik
+        match: "Fachkraft - Metalltechnik"
+      - search: Mechatroniker Kältetechnik
+        match: "Mechatroniker/in - Kältetechnik"

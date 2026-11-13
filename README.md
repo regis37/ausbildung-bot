@@ -25,7 +25,7 @@ All commands are run in the project folder with the virtual environment active (
 | Test that the computer wakes up | `powershell -ExecutionPolicy Bypass -File scripts\wake-test.ps1`, close the lid, open it 10 minutes later and read the last line of `data/auto.log` |
 | Install it again | `powershell -ExecutionPolicy Bypass -File scripts\install-task.ps1` (accept the administrator prompt) |
 
-How it runs: the task runs **4 times a day, at 08:30, 11:30, 15:30 and 20:00**, without any window. It **wakes the computer from sleep** for each run, even with the lid closed and on battery, then lets it go back to sleep. 08:30 sends the applications at the start of the German working day; the other runs catch up anything that failed and check for replies. A computer that is shut down (Start > Shut down) cannot be woken: close the lid or use Start > Sleep instead, and **leave it plugged in at night** (a computer in sleep slowly uses its battery, and an empty battery cannot wake up). Each run sends what is still missing for the day (at most 3 applications per candidate), so a run that fails (computer off, no internet) is simply done by the next one. If the computer is off at a planned time, that run starts as soon as it is switched on. If nothing could be sent that day, the next day starts again with 3 per candidate (missed days are not caught up). New offers are searched once a day, at the first run.
+How it runs: the task runs **4 times a day, at 08:30, 11:30, 15:30 and 20:00**, without any window. It **wakes the computer from sleep** for each run, even with the lid closed and on battery, then lets it go back to sleep. Applications are spread over the day: at most 4 per candidate and run, with a random pause of 1 to 3 minutes between two e-mails of the same mailbox, up to 10 per candidate and day. Each run also checks for replies. A computer that is shut down (Start > Shut down) cannot be woken: close the lid or use Start > Sleep instead, and **leave it plugged in at night** (a computer in sleep slowly uses its battery, and an empty battery cannot wake up). Each run sends what is still missing for the day, so a run that fails (computer off, no internet) is simply done by the next one. If the computer is off at a planned time, that run starts as soon as it is switched on. If nothing could be sent that day, the next day starts again with 10 per candidate (missed days are not caught up). New offers are searched once a day, at the first run.
 
 E-mails to `ALERT_TO` (in `.env`):
 
@@ -40,6 +40,8 @@ E-mails to `ALERT_TO` (in `.env`):
 4. Letter template: copy `templates/example.yaml` to `templates/<id>.yaml` and write the candidate's paragraphs (only true facts). See [Letter templates](#letter-templates).
 5. Test without sending: `python -m ausbildung_bot search --candidate <id>`, then `python -m ausbildung_bot auto --dry-run --candidate <id>` and read the `letters/<id>/*/letter.txt` files.
 6. Turn it on: add `auto_apply: true` to `candidates/<id>.yaml`. The scheduled task picks the candidate up at its next run.
+
+Occupations searched today: **nursing** – Pflegefachfrau, Operationstechnische/Anästhesietechnische Assistentin (OTA/ATA), Heilerziehungspflegerin; **metal** – Metallbauer, Konstruktionsmechaniker, Anlagenmechaniker (SHK or industrial), Industriemechaniker, Behälter- und Apparatebauer, Fachkraft für Metalltechnik, Mechatroniker für Kältetechnik. Offers come from the whole of Germany, not only large cities. A new occupation needs a line in `config/occupations.yaml` and in the `occupations` of each candidate's template (else its offers are skipped).
 
 A candidate can be in the same domain as others or in a new one. A new domain (e.g. electrician) must first be added to `config/occupations.yaml` (search words and official occupation labels, see [Domains and occupations](#domains-and-occupations)); domain-specific scoring keywords in `config/scoring.yaml` are optional. Candidates never apply to the same employer: the first one to apply keeps it.
 
@@ -121,7 +123,7 @@ On Linux/macOS use `source .venv/bin/activate` instead of `.venv\Scripts\activat
 | `python -m ausbildung_bot search --all` | Re-scores **all** offers, including ones already seen (use after changing the scoring rules) |
 | `python -m ausbildung_bot search --no-details` | Skips description download (fast, but less accurate and no e-mail addresses) |
 | `python -m ausbildung_bot prepare-letters` | Exports every offer marked `x` in the latest report to `letters/<candidate>/<reference>/offer.md` (full description, address, contact) |
-| `python -m ausbildung_bot auto` | Searches new offers, then writes and **sends** up to 3 applications per day for every candidate with `auto_apply: true` (see [Automatic applications](#automatic-applications)) |
+| `python -m ausbildung_bot auto` | Searches new offers, then writes and **sends** up to 4 applications per run and 10 per day for every candidate with `auto_apply: true` (see [Automatic applications](#automatic-applications)) |
 | `python -m ausbildung_bot auto --dry-run` | Same, but sends nothing: writes `letter.txt` and `draft.eml` to check the result (also for candidates without `auto_apply`) |
 | `python -m ausbildung_bot pause` | Stops all automatic sending; the daily task still starts but does nothing |
 | `python -m ausbildung_bot resume` | Restarts automatic sending after `pause` |
@@ -553,7 +555,9 @@ Placeholders: `{occupation}`, `{start}` (start date of the ad, else `earliest_st
 
 | Key | Default | Meaning |
 |---|---|---|
-| `daily_limit` | 3 | Applications sent per candidate and per day |
+| `daily_limit` | 10 | Applications sent per candidate and per day |
+| `max_per_run` | 4 | Applications sent per candidate in one run, to spread them over the day |
+| `pause_between_sends_seconds` | `[60, 180]` | Random pause between two e-mails of the same mailbox, so the sending looks like a person |
 | `min_score` | 50 | Minimum offer score |
 | `max_offer_age_days` | 90 | Maximum age of an offer; an offer that is no longer online is skipped before the letter is written |
 | `visa_lead_months` | 5 | Minimum time between today and the start date |
