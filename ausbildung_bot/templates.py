@@ -84,7 +84,7 @@ def build_letter(template: dict, candidate: Candidate, offer: dict[str, str], ad
         start = candidate.earliest_start.strftime("%d.%m.%Y") if candidate.earliest_start else ""
     if not start:
         return f"{SKIP_PREFIX} no start date in the offer or the profile"
-    values = {"occupation": occupation, "start": start, "city": offer.get("city", "")}
+    values = {"occupation": occupation, "start": start, "city": offer.get("city", ""), "refnr": offer.get("reference", "")}
     text = _clean(ad_text)
     body = [_paragraph(p, text, focus).format_map(values) for p in template["paragraphs"]]
     full_name = candidate.profile.get("full_name") or candidate.name

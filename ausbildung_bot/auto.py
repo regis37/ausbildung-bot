@@ -172,7 +172,7 @@ def apply_to(
     provider = (candidate.mailbox or {}).get("provider") or ""
     attachment = build_pdf(application)
     subject, body = split_letter(application.letter_path.read_text(encoding="utf-8"))
-    message = build_message(display_name(candidate.profile), sender, recipient, subject, email_body(body), attachment, draft=dry_run)
+    message = build_message(display_name(candidate.profile), sender, recipient, subject, email_body(body, candidate.profile), attachment, draft=dry_run)
     if dry_run:
         save_eml(message, offer.folder / "draft.eml")
         application.save_status(state="dry_run", recipient=recipient, attachment=attachment.name)

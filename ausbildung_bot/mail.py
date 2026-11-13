@@ -55,7 +55,7 @@ def build_message(sender_name: str, sender: str, recipient: str, subject: str, b
     message["To"] = recipient
     message["Subject"] = subject
     message["Date"] = formatdate(localtime=True)
-    message["Message-ID"] = make_msgid()
+    message["Message-ID"] = make_msgid(domain=sender.rsplit("@", 1)[-1])
     if draft:
         message["X-Unsent"] = "1"
     message.set_content(body)
@@ -70,7 +70,7 @@ def build_text_message(sender: str, recipient: str, subject: str, body: str) -> 
     message["To"] = recipient
     message["Subject"] = subject
     message["Date"] = formatdate(localtime=True)
-    message["Message-ID"] = make_msgid()
+    message["Message-ID"] = make_msgid(domain=sender.rsplit("@", 1)[-1])
     message.set_content(body)
     message.policy = HEADER_POLICY
     return message

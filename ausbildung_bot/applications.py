@@ -7,7 +7,7 @@ from pathlib import Path
 from .config import DOCUMENTS_DIR, Candidate
 from .letters import LETTERS_DIR
 from .mail import build_message, load_env, password_key, save_eml, upload_draft
-from .pdf import display_name, merge_pdfs, render_letter
+from .pdf import contact_lines, display_name, merge_pdfs, render_letter
 
 STATUS_FILE = "status.json"
 NUMBERED_DOCUMENT = re.compile(r"^\d+[a-z]?[_\- ]", re.IGNORECASE)
@@ -37,7 +37,7 @@ class Application:
         if override.exists():
             return [line.strip() for line in override.read_text(encoding="utf-8").splitlines() if line.strip()]
         offer = self.offer
-        return [offer.get("employer", "")] + [part.strip() for part in offer.get("address", "").split(",") if part.strip()]
+        return [offer.get("employer", "")] + address_lines(offer.get("address", ""))
 
     def save_status(self, **values) -> None:
         status = self.status | values
@@ -101,8 +101,15 @@ def build_pdf(application: Application) -> Path:
     return merge_pdfs([cover, *candidate_documents(candidate)], output)
 
 
-def email_body(letter_body: str) -> str:
-    return letter_body.strip() + "\n"
+def address_lines(address: str) -> list[str]:
+    parts = [part.strip() for part in address.split(",") if part.strip()]
+    city = next((i for i, part in enumerate(parts) if re.match(r"\d{5}\b", part)), None)
+    return parts if city is None else parts[: city + 1]
+
+
+def email_body(letter_body: str, profile: dict | None = None) -> str:
+    signature = contact_lines(profile)[1:] if profile else []
+    return "\n".join([letter_body.strip(), *signature]) + "\n"
 
 
 def first_email(value: str) -> str | None:
@@ -123,7 +130,7 @@ def create_draft(application: Application, env: dict[str, str] | None = None, re
         return "skipped: no mailbox address in the candidate profile"
     attachment = build_pdf(application)
     subject, body = split_letter(application.letter_path.read_text(encoding="utf-8"))
-    message = build_message(display_name(candidate.profile), sender, recipient, subject, email_body(body), attachment)
+    message = build_message(display_name(candidate.profile), sender, recipient, subject, email_body(body, candidate.profile), attachment)
     password = env.get(password_key(candidate.id))
     now = datetime.now().isoformat(timespec="seconds")
     if password:

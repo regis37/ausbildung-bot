@@ -112,3 +112,15 @@ def test_rebuild_removes_previous_application_pdf(tmp_path, monkeypatch):
     (application.folder / "Bewerbung_old_name.pdf").write_bytes(b"old")
     applications.create_draft(application, env={})
     assert [p.name for p in application.folder.glob("Bewerbung_*.pdf")] == ["Bewerbung_Max_Paul_Test_Muster_GmbH.pdf"]
+
+
+def test_address_lines_drop_region_suffix():
+    assert applications.address_lines("Chemnitzer Str. 64, 09599 Freiberg, Sachsen") == ["Chemnitzer Str. 64", "09599 Freiberg"]
+    assert applications.address_lines("Am Sommerberg 21, 97816 Lohr am Main") == ["Am Sommerberg 21", "97816 Lohr am Main"]
+    assert applications.address_lines("Musterstadt") == ["Musterstadt"]
+
+
+def test_email_body_ends_with_contact_signature():
+    profile = {"name": "Max Test", "contact": {"phone": "+237 600"}, "mailbox": {"address": "max@example.org"}}
+    body = applications.email_body("Sehr geehrte Damen und Herren,\n\nText\n\nMit freundlichen Grüßen\n\nMax Test", profile)
+    assert body.endswith("Max Test\nTel.: +237 600\nE-Mail: max@example.org\n")
