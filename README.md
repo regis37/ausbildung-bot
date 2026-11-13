@@ -23,7 +23,7 @@ All commands are run in the project folder with the virtual environment active (
 | See what happened | `data/auto.log` |
 | Remove the scheduled task | `Unregister-ScheduledTask -TaskName "ausbildung-bot auto"` (PowerShell) |
 | Test that the computer wakes up | `powershell -ExecutionPolicy Bypass -File scripts\wake-test.ps1`, close the lid, open it 10 minutes later and read the last line of `data/auto.log` |
-| Install it again | `powershell -ExecutionPolicy Bypass -File scripts\install-task.ps1` |
+| Install it again | `powershell -ExecutionPolicy Bypass -File scripts\install-task.ps1` (accept the administrator prompt) |
 
 How it runs: the task runs **4 times a day, at 08:30, 11:30, 15:30 and 20:00**, without any window. It **wakes the computer from sleep** for each run, even with the lid closed and on battery, then lets it go back to sleep. 08:30 sends the applications at the start of the German working day; the other runs catch up anything that failed and check for replies. A computer that is shut down (Start > Shut down) cannot be woken: close the lid or use Start > Sleep instead, and **leave it plugged in at night** (a computer in sleep slowly uses its battery, and an empty battery cannot wake up). Each run sends what is still missing for the day (at most 3 applications per candidate), so a run that fails (computer off, no internet) is simply done by the next one. If the computer is off at a planned time, that run starts as soon as it is switched on. If nothing could be sent that day, the next day starts again with 3 per candidate (missed days are not caught up). New offers are searched once a day, at the first run.
 
@@ -586,7 +586,7 @@ After every run (and with `python -m ausbildung_bot check-replies`), each candid
 powershell -ExecutionPolicy Bypass -File scripts\install-task.ps1
 ```
 
-Creates the task **ausbildung-bot auto**, which runs `pythonw -m ausbildung_bot auto` (no console window) every day at **08:30, 11:30, 15:30 and 20:00** (other times: `-At 07:30,12:00,18:00`). It **wakes the computer from sleep** for each run (without waking: `-NoWake`), and if the computer is off at a planned time, the run starts as soon as it is on again. The script also allows wake timers on charger and on battery in the current power plan (undo: `powercfg /setdcvalueindex SCHEME_CURRENT SUB_SLEEP RTCWAKE 0` then `powercfg /setactive SCHEME_CURRENT`). Running it again replaces the previous task.
+Creates the task **ausbildung-bot auto** (the script asks for administrator rights once), which runs `pythonw -m ausbildung_bot auto` (no console window) every day at **08:30, 11:30, 15:30 and 20:00** (other times: `-At 07:30,12:00,18:00`). It **wakes the computer from sleep** for each run (without waking: `-NoWake`), and if the computer is off at a planned time, the run starts as soon as it is on again. The script also allows wake timers on charger and on battery in the current power plan (undo: `powercfg /setdcvalueindex SCHEME_CURRENT SUB_SLEEP RTCWAKE 0` then `powercfg /setactive SCHEME_CURRENT`). The task runs **also when nobody is logged on** (logon type *S4U*: Windows keeps no password; the task can use the internet and the project files), so a computer that restarted after a crash and waits at the sign-in screen still sends the applications. Running the script again replaces the previous task.
 
 Only one run can work at a time (`data/auto.lock`); a run starting while another is busy stops at once. During a run the computer is kept awake, and after a wake-up the run waits up to 2 minutes for the internet connection. Windows puts the computer back to sleep a few minutes after the run. New offers are searched only at the first successful run of the day; later runs only send what is still missing for the day (up to `daily_limit`) and check for replies, which takes about 30 seconds. Without a window, messages of a run are only in `data/auto.log`, including an unexpected crash (`crash: …`).
 
@@ -624,10 +624,11 @@ Never write passwords in code or in any versioned file.
 | A draft must be recreated (e.g. a document was added) | Run `drafts --candidate <id> --force`: the old draft is replaced automatically |
 | An application was already sent and must never be recreated | Set `"state": "sent"` in its `status.json`; `drafts` skips it even with `--force` |
 | A document is missing from the application PDF | Its file name must start with a number (`04_…` or `02a_…`); other files are ignored |
-| Nothing was sent this morning | Read the end of `data/auto.log`. `paused` → `python -m ausbildung_bot resume`. No line at all → the computer was shut down or the task is missing: `Get-ScheduledTask -TaskName "ausbildung-bot*"` (PowerShell), reinstall with `scripts\install-task.ps1` |
+| Nothing was sent this morning | Read the end of `data/auto.log`. `paused` → `python -m ausbildung_bot resume`. No line at all → the computer was shut down, or the task is missing or not installed in the *S4U* mode (reinstall it): `Get-ScheduledTask -TaskName "ausbildung-bot*"` (PowerShell), reinstall with `scripts\install-task.ps1` |
 | `not enough eligible offers` in `data/auto.log` | All offers matching `config/automation.yaml` were used: wait for new offers, or lower `min_score` / raise `max_offer_age_days` |
 | `SMTPAuthenticationError` in `data/auto.log` | The app password in `.env` was revoked or changed: create a new one and test with `check-mail` |
 | The computer restarts instead of waking up, every app closed | Crash when switching to hibernation: `powercfg /hibernate off`, see [Running it every day](#running-it-every-day-windows-task-scheduler) |
+| `notification not sent (gaierror …)` in `data/auto.log` | Short network failure: the connection is tried twice, and the notification is sent again at the next run |
 | Alerts or reply notifications land in spam | Mark them as "not spam" and add the candidates' addresses to your contacts |
 | A letter says something wrong for an employer | Correct the rule in `templates/<id>.yaml`; letters already written are in `letters/<id>/<reference>/letter.txt` and can be edited until they are sent |
 

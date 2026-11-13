@@ -4,6 +4,7 @@ from email import policy
 from email.header import decode_header, make_header
 import re
 import smtplib
+import socket
 import ssl
 import time
 from email.message import EmailMessage
@@ -159,12 +160,20 @@ def send_message(message: EmailMessage, provider: str, address: str, password: s
         raise ValueError(f"no SMTP host known for provider '{provider}'")
     host, port, implicit_tls = server
     context = ssl.create_default_context()
-    if implicit_tls:
-        with smtplib.SMTP_SSL(host, port, context=context, timeout=60) as smtp:
-            smtp.login(address, password)
-            smtp.send_message(message)
-    else:
-        with smtplib.SMTP(host, port, timeout=60) as smtp:
+    with _connect(host, port, implicit_tls, context) as smtp:
+        if not implicit_tls:
             smtp.starttls(context=context)
-            smtp.login(address, password)
-            smtp.send_message(message)
+        smtp.login(address, password)
+        smtp.send_message(message)
+
+
+def _connect(host: str, port: int, implicit_tls: bool, context: ssl.SSLContext, attempts: int = 2, pause_seconds: float = 10) -> smtplib.SMTP:
+    for attempt in range(1, attempts + 1):
+        try:
+            if implicit_tls:
+                return smtplib.SMTP_SSL(host, port, context=context, timeout=60)
+            return smtplib.SMTP(host, port, timeout=60)
+        except (socket.gaierror, ConnectionRefusedError, ConnectionResetError):
+            if attempt == attempts:
+                raise
+            time.sleep(pause_seconds)

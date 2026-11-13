@@ -54,3 +54,25 @@ def test_long_subject_with_umlauts_keeps_its_spaces(tmp_path):
     assert str(back["Subject"]) == subject
     assert back.get_body(("plain",)).get_content().strip() == body.strip()
     assert max(len(line) for line in raw.split(b"\n")) <= 998
+
+
+def test_connect_retries_once_on_dns_error(monkeypatch):
+    import socket
+    import pytest
+    from ausbildung_bot import mail
+
+    calls = []
+
+    def flaky(host, port, context=None, timeout=None):
+        calls.append(host)
+        if len(calls) == 1:
+            raise socket.gaierror(11001, "getaddrinfo failed")
+        return "connection"
+
+    monkeypatch.setattr(mail.smtplib, "SMTP_SSL", flaky)
+    assert mail._connect("smtp.example.org", 465, True, None, pause_seconds=0) == "connection"
+    assert len(calls) == 2
+
+    monkeypatch.setattr(mail.smtplib, "SMTP_SSL", lambda *a, **k: (_ for _ in ()).throw(socket.gaierror(11001, "down")))
+    with pytest.raises(socket.gaierror):
+        mail._connect("smtp.example.org", 465, True, None, pause_seconds=0)
