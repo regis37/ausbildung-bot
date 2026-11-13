@@ -520,7 +520,7 @@ The optional `cv` section of a profile (`profile`, `personal`, `experience`, `ed
 3. **Choose** the best offers that are still `new` in the history and meet all of: score ≥ `min_score`, an e-mail address in the ad (no-reply and data-protection addresses are ignored), published within `max_offer_age_days`, start date at least `visa_lead_months` away and not before `earliest_start`, and an employer and address that **no candidate** has applied to yet.
 4. **Write** the cover letter from the candidate's template `templates/<id>.yaml` (free, offline, see [Letter templates](#letter-templates)). The occupation is taken from the ad title; an offer whose occupation is not in the template gets a `skipped.txt`. With `writer: api` in `config/automation.yaml`, the Claude API writes the letter instead (paid, needs `ANTHROPIC_API_KEY`).
 5. **Check** the letter: `Betreff:` line, salutation, closing, full name on the last line, 180–550 words, no placeholders or Markdown. A letter that fails is saved as `letter_rejected.txt` and nothing is sent.
-6. **Send** the e-mail (cover letter as body, application PDF attached) from the candidate's mailbox via SMTP, save a copy as `sent.eml`, set `status.json` to `sent` and the history entry to `applied`.
+6. **Send** the e-mail (cover letter as body, followed by the candidate's phone and e-mail address; application PDF attached) from the candidate's mailbox via SMTP, save a copy as `sent.eml`, set `status.json` to `sent` and the history entry to `applied`.
 
 The run stops for a candidate once `daily_limit` applications were sent that day (counted from `status.json`), so running it twice the same day sends nothing more. A failed send, or an offer whose details could not be downloaded, is retried on a later run; an offer that is no longer online, or whose address the mail server refuses, gets a `skipped.txt`. An application whose state stays `sending` (crash during sending) is never sent again automatically: check the mailbox's **Sent** folder.
 
@@ -549,7 +549,7 @@ Supported providers (SMTP): gmail, yahoo, outlook, gmx, web.de.
 
 Ads for apprenticeships often list every placement (hospital, nursing home, home care…): rules about the type of employer work best with `scope: title`.
 
-Placeholders: `{occupation}`, `{start}` (start date of the ad, else `earliest_start`), `{city}`. The salutation is built automatically: `Sehr geehrte Frau …` / `Sehr geehrter Herr …` when the ad names a contact person unambiguously (after `Ansprechpartner`, `zu Händen`, or alone on a line), otherwise `Sehr geehrte Damen und Herren`. The closing and full name are added at the end.
+Placeholders: `{occupation}`, `{start}` (start date of the ad, else `earliest_start`), `{city}`, `{refnr}` (reference of the ad on the job board). The salutation is built automatically: `Sehr geehrte Frau …` / `Sehr geehrter Herr …` when the ad names a contact person unambiguously (after `Ansprechpartner`, `zu Händen`, or alone on a line), otherwise `Sehr geehrte Damen und Herren`. The closing and full name are added at the end.
 
 ### Settings (`config/automation.yaml`)
 
