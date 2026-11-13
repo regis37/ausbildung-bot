@@ -1,5 +1,6 @@
 import email
 import imaplib
+from email import policy
 from email.header import decode_header, make_header
 import re
 import smtplib
@@ -11,6 +12,7 @@ from pathlib import Path
 
 from .config import ROOT
 
+HEADER_POLICY = policy.default.clone(max_line_length=998)
 ENV_FILE = ROOT / ".env"
 IMAP_HOSTS = {
     "gmail": "imap.gmail.com",
@@ -57,6 +59,7 @@ def build_message(sender_name: str, sender: str, recipient: str, subject: str, b
         message["X-Unsent"] = "1"
     message.set_content(body)
     message.add_attachment(attachment.read_bytes(), maintype="application", subtype="pdf", filename=attachment.name)
+    message.policy = HEADER_POLICY
     return message
 
 
@@ -68,6 +71,7 @@ def build_text_message(sender: str, recipient: str, subject: str, body: str) -> 
     message["Date"] = formatdate(localtime=True)
     message["Message-ID"] = make_msgid()
     message.set_content(body)
+    message.policy = HEADER_POLICY
     return message
 
 

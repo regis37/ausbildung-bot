@@ -38,3 +38,19 @@ def test_only_drafts_with_same_subject_are_removed():
 
 def test_password_key():
     assert mail.password_key("zebaze-ela-vanique") == "MAIL_PASSWORD_ZEBAZE_ELA_VANIQUE"
+
+
+def test_long_subject_with_umlauts_keeps_its_spaces(tmp_path):
+    import email as email_lib
+    from email import policy as email_policy
+    from ausbildung_bot.mail import build_message
+
+    subject = "Bewerbung um einen Ausbildungsplatz als Anlagenmechaniker für Sanitär-, Heizungs- und Klimatechnik ab 01.09.2027"
+    body = "Sehr geehrte Damen und Herren,\n\n" + "ich möchte mich bewerben und freue mich über Ihre Antwort. " * 20 + "\n\nMit freundlichen Grüßen"
+    attachment = tmp_path / "Bewerbung.pdf"
+    attachment.write_bytes(b"%PDF-1.4")
+    raw = bytes(build_message("Max Müller", "max@example.org", "hr@example.de", subject, body, attachment, draft=False))
+    back = email_lib.message_from_bytes(raw, policy=email_policy.default)
+    assert str(back["Subject"]) == subject
+    assert back.get_body(("plain",)).get_content().strip() == body.strip()
+    assert max(len(line) for line in raw.split(b"\n")) <= 998
