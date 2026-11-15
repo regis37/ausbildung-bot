@@ -25,6 +25,7 @@ function Next-Time([string]$time) {
 }
 
 Unregister-ScheduledTask -TaskName "ausbildung-bot wake" -Confirm:$false -ErrorAction SilentlyContinue
+wevtutil set-log Microsoft-Windows-TaskScheduler/Operational /enabled:true
 
 $action = New-ScheduledTaskAction -Execute $python -Argument "-m ausbildung_bot auto" -WorkingDirectory $root
 $triggers = $At | ForEach-Object { New-ScheduledTaskTrigger -Daily -At (Next-Time $_) }
@@ -41,6 +42,9 @@ $settings = New-ScheduledTaskSettingsSet @options
 
 Register-ScheduledTask -TaskName "ausbildung-bot auto" -Action $action -Trigger $triggers -Principal $principal -Settings $settings `
     -Description "Automatic Ausbildung applications at $($At -join ', '), also when nobody is logged on" -Force | Out-Null
+$task = Get-ScheduledTask -TaskName "ausbildung-bot auto"
+$task.Settings.CimInstanceProperties.Item("MultipleInstances").Value = 3
+$task | Set-ScheduledTask | Out-Null
 
 if (-not $NoWake) {
     powercfg /setacvalueindex SCHEME_CURRENT SUB_SLEEP RTCWAKE 1

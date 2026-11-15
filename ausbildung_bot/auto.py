@@ -39,6 +39,7 @@ DEFAULTS = {
     "effort": "medium",
     "alert_after_days_without_send": 3,
     "alert_errors_from_hour": 18,
+    "max_run_minutes": 90,
     "alert_to": None,
 }
 STATE_TO_HISTORY = {"sent": "applied", "sending": "selected", "drafted": "selected", "eml": "selected"}

@@ -13,7 +13,7 @@ from .prompts import ask, ask_date, ask_list, choose, choose_many
 from .history import History
 from .applications import create_draft, find_applications
 from .auto import PAUSE_FILE, check_replies, is_paused, load_settings, log, mark_searched, run_auto, searched_today, update_sent_lists
-from .runtime import keep_awake, single_run, wait_for_network
+from .runtime import LOCK_FILE, keep_awake, single_run, wait_for_network, watchdog
 from .sent import sent_applications, write_sent_list
 from .mail import check_login, load_env, password_key
 from .letters import latest_report, prepare_letters, read_selected_offers
@@ -225,11 +225,18 @@ def run_drafts(args: argparse.Namespace) -> int:
 
 
 def run_auto_command(args: argparse.Namespace) -> int:
+    log(f"auto: run started (pid {os.getpid()})")
+    minutes = load_settings()["max_run_minutes"]
     with single_run() as acquired:
         if not acquired:
             log("auto: another run is still in progress, skipped")
             return 0
-        with keep_awake():
+
+        def stop() -> None:
+            log(f"auto: run stopped after {minutes} minutes (stuck), retried next run")
+            LOCK_FILE.unlink(missing_ok=True)
+
+        with keep_awake(), watchdog(minutes, stop):
             if not wait_for_network():
                 log("auto: no internet connection, retried next run")
                 return 0
