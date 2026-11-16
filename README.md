@@ -12,6 +12,13 @@ It is built for candidates who still live abroad (e.g. Cameroon). The score favo
 
 All commands are run in the project folder with the virtual environment active (`.venv\Scripts\activate`).
 
+### Web app (local, read-only)
+
+1. Once: `python -m ausbildung_bot migrate` (SQLite database), then `python -m ausbildung_bot create-admin --email you@example.org --name "Your name"` (asks for a password, at least 10 characters).
+2. `python -m ausbildung_bot web`, then open <http://127.0.0.1:8000>.
+
+Team members create their own account on the sign-up page; it stays blocked until an administrator approves it on the **Admin** page (a badge in the menu shows how many are waiting). An administrator sees every candidate; a member only sees the candidates assigned to them on the Admin page, unless they were given "sees all". Every account action is listed at the bottom of the Admin page. The app only shows data for now: candidates, applications sent, replies, the last log lines. Only reachable from this computer until step 3 (server with HTTPS).
+
 ### Automatic sending: on and off
 
 | I want to… | Do this |
@@ -129,6 +136,8 @@ On Linux/macOS use `source .venv/bin/activate` instead of `.venv\Scripts\activat
 | `python -m ausbildung_bot resume` | Restarts automatic sending after `pause` |
 | `python -m ausbildung_bot migrate` | **Once**: imports the history, the application states and the run state from the files into the SQLite database `data/bot.db`. From then on the bot uses the database; `history.json` and the `status.json` files are no longer read |
 | `python -m ausbildung_bot set-status --candidate <id> --refnr <ref> state=sent` | Changes the state of one application (any `key=value`), e.g. to mark a draft as sent by hand |
+| `python -m ausbildung_bot create-admin --email <e-mail> --name <name>` | Creates an administrator account for the web app (asks for the password) |
+| `python -m ausbildung_bot web` | Starts the web app on <http://127.0.0.1:8000> (`--host`, `--port`) |
 | `python -m ausbildung_bot check-mail` | Tests the SMTP login of every candidate mailbox; sends nothing |
 | `python -m ausbildung_bot sent` | Lists the applications sent per candidate, oldest first, and writes `output/sent/<id>.xlsx` |
 | `python -m ausbildung_bot check-replies` | Looks for employer replies in the candidate mailboxes and notifies `ALERT_TO` |
@@ -240,6 +249,11 @@ ausbildung-bot/
 │   │   ├── files.py         FileStorage: the files below (history.json, status.json, …)
 │   │   ├── sqlite.py        SqliteStorage: data/bot.db, used as soon as it exists
 │   │   └── migrate.py       One-time import of the files into the database (`migrate` command)
+│   ├── services/
+│   │   ├── users.py         Accounts (scrypt password hashes), sessions, approval, "sees all"
+│   │   ├── access.py        Who manages which candidate, can_access() checked on every request
+│   │   └── audit.py         Log of account and permission changes
+│   ├── web/                 FastAPI app: login, sign-up, admin page, dashboard, candidate page (Jinja2 templates in web/templates/)
 │   ├── letters.py           Reads offers marked "x" in the report and exports them for letter writing
 │   ├── applications.py      Builds the application PDF and the e-mail draft per letter
 │   ├── auto.py              Daily automatic applications: offer choice, quota, sending
@@ -272,6 +286,7 @@ ausbildung-bot/
 │   ├── test_downloads.py    Offer details download errors and refused addresses
 │   ├── test_monitoring.py   Pause, alerts, replies and sent list tests
 │   ├── test_storage.py      Storage interface (every test runs on a temporary storage, see conftest.py)
+│   ├── test_web.py          Accounts, approval, permissions, CSRF, rate limiting, pages
 │   └── test_runtime.py      One run at a time
 ├── documents/               CVs and certificates per candidate — NOT versioned
 ├── letters/                 Per offer: offer.md (exported) and letter.txt (cover letter) — NOT versioned
@@ -619,6 +634,9 @@ Never committed to Git (see `.gitignore`):
 - `letters/` (offers and cover letters)
 - `templates/*.yaml` (letter templates, except `example.yaml`)
 - `.env` (mailbox app passwords, optional Anthropic API key)
+- `data/bot.db` also holds the web accounts: only salted scrypt hashes of the passwords, never the passwords; sessions are stored hashed too
+
+Environment variables: `AUSBILDUNG_BOT_ROOT` moves the project folders (candidates, data, letters, …) elsewhere, e.g. in a container; `WEB_HTTPS=1` marks the session cookie as secure (only behind HTTPS, step 3).
 
 Never write passwords in code or in any versioned file.
 

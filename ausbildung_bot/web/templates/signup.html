@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Sign up{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Sign up</h1>
+  {% for error in errors %}<p class="error">{{ error }}</p>{% endfor %}
+  <form method="post" action="/signup">
+    <label for="name">Name</label>
+    <input id="name" name="name" value="{{ name }}" maxlength="120" required>
+    <label for="email">E-mail</label>
+    <input id="email" name="email" type="email" value="{{ email }}" autocomplete="username" maxlength="120" required>
+    <label for="password">Password (at least 10 characters)</label>
+    <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" required>
+    <button class="primary" type="submit">Create account</button>
+  </form>
+  <p class="muted">Your account stays blocked until an administrator approves it. <a href="/login">Log in</a></p>
+</div>
+{% endblock %}

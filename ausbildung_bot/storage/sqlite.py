@@ -30,6 +30,37 @@ CREATE TABLE IF NOT EXISTS seen_replies (
     message_id TEXT NOT NULL,
     PRIMARY KEY (candidate, message_id)
 );
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL,
+    status TEXT NOT NULL,
+    see_all INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    approved_by INTEGER
+);
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    csrf TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS candidate_access (
+    candidate_id TEXT PRIMARY KEY,
+    owner_id INTEGER,
+    created_by INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY,
+    at TEXT NOT NULL,
+    actor_id INTEGER,
+    action TEXT NOT NULL,
+    target TEXT NOT NULL DEFAULT '',
+    details TEXT NOT NULL DEFAULT ''
+);
 """
 
 
@@ -74,7 +105,7 @@ class SqliteStorage(FolderLayout):
         super().__init__(root)
         self.path = path or self.data_dir / DATABASE_NAME
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.connection = sqlite3.connect(self.path, timeout=30)
+        self.connection = sqlite3.connect(self.path, timeout=30, check_same_thread=False)
         self.connection.execute("PRAGMA journal_mode=WAL")
         self.connection.executescript(SCHEMA)
 

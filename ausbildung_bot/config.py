@@ -1,10 +1,11 @@
+import os
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
 import yaml
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(os.environ.get("AUSBILDUNG_BOT_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 CANDIDATES_DIR = ROOT / "candidates"
 SCORING_FILE = ROOT / "config" / "scoring.yaml"
 DATA_DIR = ROOT / "data"

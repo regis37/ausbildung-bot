@@ -1,4 +1,5 @@
 import argparse
+import getpass
 import os
 import sys
 from datetime import date, datetime
@@ -328,6 +329,40 @@ def run_migrate(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_create_admin(args: argparse.Namespace) -> int:
+    from .services.users import Users, validate_signup
+
+    store = storage.current()
+    if not isinstance(store, storage.SqliteStorage):
+        print("The accounts live in the SQLite database: run 'python -m ausbildung_bot migrate' first.")
+        return 1
+    password = getpass.getpass("Password (at least 10 characters): ")
+    if password != getpass.getpass("Repeat the password: "):
+        print("The passwords differ.")
+        return 1
+    errors = validate_signup(args.email, args.name, password)
+    if errors:
+        for error in errors:
+            print(f"Error: {error}")
+        return 1
+    try:
+        user = Users(store.connection).create(args.email, args.name, password, role="admin", status="active")
+    except ValueError as error:
+        print(f"Error: {error}")
+        return 1
+    print(f"Administrator {user.email} created. Start the app with: python -m ausbildung_bot web")
+    return 0
+
+
+def run_web(args: argparse.Namespace) -> int:
+    import uvicorn
+
+    from .web import create_app
+
+    uvicorn.run(create_app(), host=args.host, port=args.port, log_level="warning")
+    return 0
+
+
 def run_set_status(args: argparse.Namespace) -> int:
     store = storage.current()
     if not store.application_folder(args.candidate, args.refnr).exists():
@@ -412,6 +447,12 @@ def main() -> int:
     set_status.add_argument("--candidate", required=True, help="candidate id")
     set_status.add_argument("--refnr", required=True, help="reference of the offer (folder name in letters/<id>/)")
     set_status.add_argument("values", nargs="+", help="key=value pairs, an empty value removes nothing but sets null")
+    create_admin = sub.add_parser("create-admin", help="create an administrator account for the web app (asks for the password)")
+    create_admin.add_argument("--email", required=True)
+    create_admin.add_argument("--name", required=True)
+    web = sub.add_parser("web", help="start the web app (default: http://127.0.0.1:8000)")
+    web.add_argument("--host", default="127.0.0.1")
+    web.add_argument("--port", type=int, default=8000)
     check = sub.add_parser("check-mail", help="test the SMTP login of every candidate mailbox, sends nothing")
     check.add_argument("--candidate", help="only this candidate id")
     cv = sub.add_parser("cv", help="generate documents/<id>/01_Lebenslauf.pdf from the profile's cv section")
@@ -437,6 +478,10 @@ def main() -> int:
         return run_migrate(args)
     if args.command == "set-status":
         return run_set_status(args)
+    if args.command == "create-admin":
+        return run_create_admin(args)
+    if args.command == "web":
+        return run_web(args)
     if args.command == "check-mail":
         return run_check_mail(args)
     if args.command == "auto":

@@ -43,6 +43,8 @@ The business logic never reads or writes state files directly: it asks `storage.
 - Anyone can sign up; the account stays `pending` until the admin approves it (admin notified by e-mail, sign-up rate limited).
 - Each candidate has `created_by` (never changes) and `owner` (can be transferred). Both are visible.
 - One permission check, `can_access(user, candidate)`, on the server for every request. Every change goes to an audit log.
+- Passwords: salted scrypt hashes. Sessions: random token in an HttpOnly/SameSite cookie, stored hashed in SQLite, so they can be revoked (disabling an account deletes its sessions). CSRF token per session on every authenticated form. Login and sign-up are rate limited per client address.
+- `AUSBILDUNG_BOT_ROOT` points the code at the data folder (candidates, data, letters, documents, templates), so the container image holds no personal data.
 
 ## Secrets and personal data
 

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Waiting for approval{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>{% if user.status == "disabled" %}Account disabled{% else %}Waiting for approval{% endif %}</h1>
+  {% if user.status == "disabled" %}
+  <p>Your account was disabled by an administrator.</p>
+  {% else %}
+  <p>Thanks, {{ user.name }}. An administrator has to approve your account before you can see anything. Come back later.</p>
+  {% endif %}
+</div>
+{% endblock %}

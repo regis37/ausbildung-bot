@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{{ summary.candidate.name }}{% endblock %}
+{% block content %}
+<h1>{{ summary.candidate.name }}</h1>
+<div class="card">
+  <div class="muted">{{ summary.candidate.domain }} · German {{ summary.candidate.german_level }} · {{ summary.candidate.status }}{% if summary.auto_apply %} · <span class="ok">automatic sending on</span>{% else %} · automatic sending off{% endif %}</div>
+  <p><strong>{{ summary.sent }}</strong> sent · <strong>{{ summary.replies }}</strong> replies · last sent {{ summary.last_sent or "never" }}</p>
+  <div class="muted">Managed by {{ summary.owner or "nobody" }}{% if summary.created_by %} · created by {{ summary.created_by }}{% endif %}</div>
+  {% if states %}<div class="muted">States: {% for state, count in states %}{{ state }} {{ count }}{% if not loop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+</div>
+
+<h2>Applications sent</h2>
+{% if rows %}
+<div class="card">
+<table>
+  <tr><th>Sent</th><th>Employer</th><th>Position</th><th>Reply</th><th>Ad</th></tr>
+  {% for row in rows %}
+  <tr{% if row.reply %} class="reply"{% endif %}>
+    <td>{{ row.sent_label }}</td>
+    <td>{{ row.employer }}<div class="muted">{{ row.email }}</div></td>
+    <td>{{ row.position }}</td>
+    <td>{% if row.reply %}{{ row.reply_label }}<div class="muted">{{ row.reply_from }}<br>{{ row.reply_subject }}</div>{% endif %}</td>
+    <td><a href="https://www.arbeitsagentur.de/jobsuche/jobdetail/{{ row.refnr }}" target="_blank" rel="noopener">open</a></td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% else %}
+<p class="muted">Nothing sent yet.</p>
+{% endif %}
+
+<h2>Recent log</h2>
+<pre>{{ log | join("\n") or "nothing yet" }}</pre>
+{% endblock %}

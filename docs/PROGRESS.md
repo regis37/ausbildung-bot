@@ -6,8 +6,8 @@ Architecture : [ARCHITECTURE.md](ARCHITECTURE.md). Chaque étape a sa branche `s
 |---|---|---|---|
 | 0 | Couche de stockage (aucun changement de comportement) | `step-0-storage` | ✅ fusionnée |
 | 1 | SQLite et import des données existantes | `step-1-sqlite` | ✅ fusionnée |
-| 2 | Comptes, validation par l'admin, droits, tableau de bord en lecture | `step-2-web-auth` | ⏭️ prochaine |
-| 3 | VPS : Docker, HTTPS, le worker remplace le Task Scheduler | `step-3-deploy` | ⏳ à faire |
+| 2 | Comptes, validation par l'admin, droits, tableau de bord en lecture | `step-2-web-auth` | ✅ fusionnée |
+| 3 | VPS : Docker, HTTPS, le worker remplace le Task Scheduler | `step-3-deploy` | ⏭️ prochaine |
 | 4 | Gestion des candidats : boîte mail chiffrée, upload des documents, adresse de transfert | `step-4-candidates` | ⏳ à faire |
 | 5 | Transfert des réponses et suivi des statuts | `step-5-replies` | ⏳ à faire |
 
@@ -40,8 +40,25 @@ But : le même comportement, mais l'état (historique, statut des candidatures, 
 
 Reste en fichiers : les profils `candidates/*.yaml` et les modèles de lettres (déplacés à l'étape 4, avec la gestion des candidats dans l'app), les documents, lettres, PDF et e-mails.
 
+## Étape 2 : comptes et tableau de bord
+
+But : chacun ouvre l'app dans son navigateur, voit ses candidats ; toi tu vois tout et tu valides les nouveaux comptes.
+
+- [x] Comptes (`services/users.py`) : mots de passe hachés scrypt + sel, sessions côté serveur (révocables, expirent après 14 jours), inscription en attente jusqu'à validation
+- [x] Droits (`services/access.py`) : admin voit tout ; membre voit ses candidats ; droit « tout voir » accordable ; `created_by` et propriétaire visibles ; vérification côté serveur à chaque requête
+- [x] Journal des actions (`services/audit.py`) affiché sur la page Admin
+- [x] App FastAPI + Jinja2 : connexion, inscription, page d'attente, tableau de bord, page candidat (envois, réponses, log), page Admin (comptes, propriétaires, journal)
+- [x] Sécurité : CSRF sur chaque formulaire connecté, limite de tentatives sur connexion/inscription, cookie HttpOnly/SameSite, l'admin ne peut pas se désactiver lui-même, un candidat non autorisé renvoie 404
+- [x] Commandes `create-admin` et `web` ; variable `AUSBILDUNG_BOT_ROOT` pour séparer code et données (Docker)
+- [x] 183 tests ; essai dans le navigateur sur une copie des vraies données
+- [x] Fusion dans `main`
+- [ ] **À faire par Régis** : `python -m ausbildung_bot create-admin --email … --name …`, puis `python -m ausbildung_bot web` et ouvrir <http://127.0.0.1:8000>
+
+Reporté : mail à l'admin quand quelqu'un s'inscrit (il faut une boîte mail « application », étape 3) ; le badge sur le menu Admin le remplace pour l'instant.
+
 ## Journal
 
 - **2026-11-16** : architecture validée (équipe + validation des comptes par l'admin, VPS, modèles YAML, pas d'IA pour l'instant). Début de l'étape 0.
 - **2026-11-16** : étape 0 fusionnée dans `main`. Le passage de demain 08:30 sera le premier avec le nouveau code : vérifier `data/auto.log`.
 - **2026-11-16** : étape 1 fusionnée dans `main`. Migration des vraies données faite le soir même : le bot tourne sur `data/bot.db`.
+- **2026-11-16** : étape 2 fusionnée dans `main`. L'app tourne en local ; pas encore de compte créé sur la vraie base.

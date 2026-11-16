@@ -1,0 +1,28 @@
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+
+from .. import storage
+from ..storage import SqliteStorage
+from . import auth
+from .routes import router
+
+
+def create_app() -> FastAPI:
+    if not isinstance(storage.current(), SqliteStorage):
+        raise RuntimeError("the web app needs the SQLite database: run 'python -m ausbildung_bot migrate' first")
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.include_router(router)
+
+    @app.exception_handler(auth.NotLoggedIn)
+    def not_logged_in(request: Request, error: auth.NotLoggedIn):
+        return RedirectResponse("/login", status_code=303)
+
+    @app.exception_handler(auth.NotActive)
+    def not_active(request: Request, error: auth.NotActive):
+        return RedirectResponse("/pending", status_code=303)
+
+    @app.exception_handler(auth.Forbidden)
+    def forbidden(request: Request, error: auth.Forbidden):
+        return HTMLResponse("<h1>403 Forbidden</h1>", status_code=403)
+
+    return app

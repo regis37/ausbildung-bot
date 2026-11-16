@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1>Candidates</h1>
+<div class="card">
+  {% if run.paused %}<strong class="warn">Sending is paused.</strong>{% else %}<strong class="ok">Automatic sending is on.</strong>{% endif %}
+  <span class="muted">Last search: {{ run.last_search }}.</span>
+</div>
+{% if not summaries %}
+<p class="muted">No candidate is assigned to you yet. Ask an administrator.</p>
+{% endif %}
+<div class="grid">
+{% for s in summaries %}
+  <div class="card">
+    <h2 style="margin-top:0"><a href="/candidates/{{ s.candidate.id }}">{{ s.candidate.name }}</a></h2>
+    <div class="muted">{{ s.candidate.domain }} · German {{ s.candidate.german_level }} · {{ s.candidate.status }}{% if s.auto_apply %} · <span class="ok">auto</span>{% endif %}</div>
+    <p><strong>{{ s.sent }}</strong> sent · <strong>{{ s.replies }}</strong> replies{% if s.errors %} · <span class="bad">{{ s.errors }} error(s)</span>{% endif %}</p>
+    <div class="muted">Last sent: {{ s.last_sent or "never" }}</div>
+    <div class="muted">Managed by {{ s.owner or "nobody" }}{% if s.created_by %} · created by {{ s.created_by }}{% endif %}</div>
+  </div>
+{% endfor %}
+</div>
+{% if user.is_admin %}
+<h2>Last runs</h2>
+<pre>{{ run.log | join("\n") or "no log yet" }}</pre>
+{% endif %}
+{% endblock %}
