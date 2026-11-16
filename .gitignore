@@ -10,3 +10,4 @@ documents/
 letters/
 templates/*
 !templates/example.yaml
+data-backup*/

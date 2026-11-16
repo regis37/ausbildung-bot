@@ -35,7 +35,8 @@ But : le même comportement, mais l'état (historique, statut des candidatures, 
 - [x] Commande `migrate` (une fois, refuse de tourner pendant un envoi) et `set-status` (remplace l'édition à la main de `status.json`)
 - [x] Vérification sur une copie des vraies données : état identique après migration, même choix d'offres dans le même ordre, même liste `sent`
 - [x] Fusion dans `main`
-- [ ] **À faire par Régis** : `python -m ausbildung_bot migrate` sur la vraie machine (hors des heures de passage), puis vérifier le passage suivant dans `data/auto.log`
+- [x] `migrate` lancé sur les vraies données le 16.11 à 21:28 (sauvegarde dans `data-backup-2026-11-16-before-migrate/`, base identique aux fichiers)
+- [ ] Vérifier le passage de 08:30 le 17.11 dans `data/auto.log` (premier passage sur SQLite)
 
 Reste en fichiers : les profils `candidates/*.yaml` et les modèles de lettres (déplacés à l'étape 4, avec la gestion des candidats dans l'app), les documents, lettres, PDF et e-mails.
 
@@ -43,4 +44,4 @@ Reste en fichiers : les profils `candidates/*.yaml` et les modèles de lettres (
 
 - **2026-11-16** : architecture validée (équipe + validation des comptes par l'admin, VPS, modèles YAML, pas d'IA pour l'instant). Début de l'étape 0.
 - **2026-11-16** : étape 0 fusionnée dans `main`. Le passage de demain 08:30 sera le premier avec le nouveau code : vérifier `data/auto.log`.
-- **2026-11-16** : étape 1 fusionnée dans `main`. Tant que `migrate` n'a pas été lancé, le bot continue avec les fichiers.
+- **2026-11-16** : étape 1 fusionnée dans `main`. Migration des vraies données faite le soir même : le bot tourne sur `data/bot.db`.
