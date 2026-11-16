@@ -90,7 +90,7 @@ For every active candidate:
 3. **Details** – the full description is fetched (needed for e-mail addresses and keywords).
 4. **Score** – each offer gets a 0–100 score based on `config/scoring.yaml`.
 5. **Report** – the best offers are written to an Excel file, one sheet per candidate.
-6. **History** – every processed offer is stored in `data/history.json` so it is not proposed twice.
+6. **History** – every processed offer is stored so it is not proposed twice (`data/history.json`, or the SQLite database `data/bot.db` once `migrate` was run).
 
 ---
 
@@ -127,6 +127,8 @@ On Linux/macOS use `source .venv/bin/activate` instead of `.venv\Scripts\activat
 | `python -m ausbildung_bot auto --dry-run` | Same, but sends nothing: writes `letter.txt` and `draft.eml` to check the result (also for candidates without `auto_apply`) |
 | `python -m ausbildung_bot pause` | Stops all automatic sending; the daily task still starts but does nothing |
 | `python -m ausbildung_bot resume` | Restarts automatic sending after `pause` |
+| `python -m ausbildung_bot migrate` | **Once**: imports the history, the application states and the run state from the files into the SQLite database `data/bot.db`. From then on the bot uses the database; `history.json` and the `status.json` files are no longer read |
+| `python -m ausbildung_bot set-status --candidate <id> --refnr <ref> state=sent` | Changes the state of one application (any `key=value`), e.g. to mark a draft as sent by hand |
 | `python -m ausbildung_bot check-mail` | Tests the SMTP login of every candidate mailbox; sends nothing |
 | `python -m ausbildung_bot sent` | Lists the applications sent per candidate, oldest first, and writes `output/sent/<id>.xlsx` |
 | `python -m ausbildung_bot check-replies` | Looks for employer replies in the candidate mailboxes and notifies `ALERT_TO` |
@@ -234,7 +236,10 @@ ausbildung-bot/
 │   ├── config.py            Loads candidate profiles and scoring rules, project paths
 │   ├── scoring.py           Offer scoring and e-mail extraction
 │   ├── history.py           Already-seen offers (data/history.json)
-│   ├── storage/             All state behind one interface (storage.current()): candidates, history, application status, pause, alerts, seen replies; FileStorage = the files below
+│   ├── storage/             All state behind one interface (storage.current()): candidates, history, application status, pause, alerts, seen replies
+│   │   ├── files.py         FileStorage: the files below (history.json, status.json, …)
+│   │   ├── sqlite.py        SqliteStorage: data/bot.db, used as soon as it exists
+│   │   └── migrate.py       One-time import of the files into the database (`migrate` command)
 │   ├── letters.py           Reads offers marked "x" in the report and exports them for letter writing
 │   ├── applications.py      Builds the application PDF and the e-mail draft per letter
 │   ├── auto.py              Daily automatic applications: offer choice, quota, sending
@@ -526,7 +531,7 @@ The optional `cv` section of a profile (`profile`, `personal`, `experience`, `ed
 5. **Check** the letter: `Betreff:` line, salutation, closing, full name on the last line, 180–550 words, no placeholders or Markdown. A letter that fails is saved as `letter_rejected.txt` and nothing is sent.
 6. **Send** the e-mail (cover letter as body, followed by the candidate's phone and e-mail address; application PDF attached) from the candidate's mailbox via SMTP, save a copy as `sent.eml`, set `status.json` to `sent` and the history entry to `applied`.
 
-The run stops for a candidate once `daily_limit` applications were sent that day (counted from `status.json`), so running it twice the same day sends nothing more. A failed send, or an offer whose details could not be downloaded, is retried on a later run; an offer that is no longer online, or whose address the mail server refuses, gets a `skipped.txt`. An application whose state stays `sending` (crash during sending) is never sent again automatically: check the mailbox's **Sent** folder.
+The run stops for a candidate once `daily_limit` applications were sent that day (counted from the application states), so running it twice the same day sends nothing more. A failed send, or an offer whose details could not be downloaded, is retried on a later run; an offer that is no longer online, or whose address the mail server refuses, gets a `skipped.txt`. An application whose state stays `sending` (crash during sending) is never sent again automatically: check the mailbox's **Sent** folder.
 
 All results are appended to `data/auto.log`.
 
@@ -609,7 +614,7 @@ Never committed to Git (see `.gitignore`):
 
 - `candidates/*.yaml` (except `example.yaml`)
 - `documents/` (CVs, certificates)
-- `data/` (history)
+- `data/` (history, SQLite database, logs)
 - `output/` (reports)
 - `letters/` (offers and cover letters)
 - `templates/*.yaml` (letter templates, except `example.yaml`)
@@ -626,12 +631,12 @@ Never write passwords in code or in any versioned file.
 | `403 … No match found for request` | Endpoint changed → see [API](#bundesagentur-für-arbeit-api) and run `probe` |
 | `Permission denied: .venv\Scripts\python.exe` | The venv already exists and is active: do not run `python -m venv .venv` again |
 | `No active candidate found` | No profile in `candidates/`, or `status` is not `active` |
-| An offer no longer appears | It is in `data/history.json` → run with `--all` |
-| Start over from scratch | Delete `data/history.json` |
+| An offer no longer appears | It is in the history → run with `--all` |
+| Start over from scratch | Delete `data/history.json` (before `migrate`) or `data/bot.db` (after; this also deletes the application states, run `migrate` again to rebuild them from the files written before the migration) |
 | `LF will be replaced by CRLF` warnings | Harmless (Windows line endings) |
 | `AUTHENTICATIONFAILED … Invalid credentials` in `drafts` | `.env` contains the normal account password instead of the app password (16 lowercase letters, no spaces) |
 | A draft must be recreated (e.g. a document was added) | Run `drafts --candidate <id> --force`: the old draft is replaced automatically |
-| An application was already sent and must never be recreated | Set `"state": "sent"` in its `status.json`; `drafts` skips it even with `--force` |
+| An application was already sent and must never be recreated | `python -m ausbildung_bot set-status --candidate <id> --refnr <ref> state=sent` (before `migrate`: set `"state": "sent"` in its `status.json`); `drafts` skips it even with `--force` |
 | A document is missing from the application PDF | Its file name must start with a number (`04_…` or `02a_…`); other files are ignored |
 | Nothing was sent this morning | Read the end of `data/auto.log`. No `run started` line at the planned time → the task did not start (computer shut down or task missing); a `run started` line followed by nothing → look for `run stopped after … minutes` and at the Task Scheduler history. `paused` → `python -m ausbildung_bot resume`. No line at all → the computer was shut down, or the task is missing or not installed in the *S4U* mode (reinstall it): `Get-ScheduledTask -TaskName "ausbildung-bot*"` (PowerShell), reinstall with `scripts\install-task.ps1` |
 | `not enough eligible offers` in `data/auto.log` | All offers matching `config/automation.yaml` were used: wait for new offers, or lower `min_score` / raise `max_offer_age_days` |

@@ -2,7 +2,7 @@ from datetime import date
 from pathlib import Path
 from typing import Protocol
 
-from ..config import Candidate
+from ..config import ROOT, Candidate, load_candidates
 from ..history import History
 
 
@@ -38,3 +38,25 @@ class Storage(Protocol):
     def seen_replies(self, candidate_id: str) -> set[str]: ...
 
     def save_seen_replies(self, candidate_id: str, message_ids: set[str]) -> None: ...
+
+    def close(self) -> None: ...
+
+
+class FolderLayout:
+    def __init__(self, root: Path = ROOT):
+        self.root = root
+        self.candidates_dir = root / "candidates"
+        self.data_dir = root / "data"
+        self.letters_dir = root / "letters"
+
+    def candidates(self) -> list[Candidate]:
+        return load_candidates(self.candidates_dir)
+
+    def application_folder(self, candidate_id: str, refnr: str) -> Path:
+        return self.letters_dir / candidate_id / refnr
+
+    def application_folders(self, candidate_id: str) -> list[Path]:
+        return sorted(p for p in (self.letters_dir / candidate_id).glob("*") if p.is_dir())
+
+    def close(self) -> None:
+        pass

@@ -1,4 +1,3 @@
-import json
 from datetime import date
 
 from ausbildung_bot import auto, storage
@@ -46,7 +45,7 @@ def test_sent_list_in_order(tmp_path):
     for refnr, status, employer in (("b", {"state": "sent", "sent_at": "2026-10-23T08:30:00", "recipient": "b@b.de", "reply_at": "2026-10-24T10:00"}, "B GmbH"), ("a", {"state": "sent", "sent_at": "2026-10-20T08:30:00", "recipient": "a@a.de"}, "A GmbH"), ("c", {"state": "drafted"}, "C GmbH")):
         folder = letters / "test-maria" / refnr
         folder.mkdir(parents=True)
-        (folder / "status.json").write_text(json.dumps(status), encoding="utf-8")
+        storage.current().update_status("test-maria", refnr, **status)
         (folder / "offer.md").write_text(f"# Pflege\n\n- Employer: {employer}\n", encoding="utf-8")
     rows = sent_applications(make_candidate())
     assert [r["employer"] for r in rows] == ["A GmbH", "B GmbH"]
@@ -66,23 +65,19 @@ def test_send_alert_once_per_day(tmp_path, monkeypatch):
     sent = []
     monkeypatch.setattr(auto, "send_message", lambda message, *args: sent.append(message))
     monkeypatch.setattr(auto, "LOG_FILE", tmp_path / "auto.log")
-    alerts = tmp_path / "data" / "alerts.json"
     env = {"MAIL_PASSWORD_TEST_MARIA": "secret"}
     for _ in range(2):
         auto.send_alert(make_candidate(), ["broken"], SETTINGS, env, TODAY)
     assert len(sent) == 1
     assert sent[0]["To"] == "maria@example.org" and "- broken" in sent[0].get_content()
-    assert json.loads(alerts.read_text(encoding="utf-8")) == {"test-maria": "2026-10-25"}
+    assert storage.current().alert_day("test-maria") == "2026-10-25"
     auto.send_alert(make_candidate(), ["broken"], SETTINGS | {"alert_to": "me@example.org"}, env, date(2026, 10, 26))
     assert sent[1]["To"] == "me@example.org"
 
 
-def test_last_sent(tmp_path):
-    letters = tmp_path / "letters"
+def test_last_sent():
     for refnr, status in (("a", {"state": "sent", "sent_at": "2026-10-20T08:00:00"}), ("b", {"state": "sent", "sent_at": "2026-10-23T08:00:00"}), ("c", {"state": "drafted"})):
-        folder = letters / "test-maria" / refnr
-        folder.mkdir(parents=True)
-        (folder / "status.json").write_text(json.dumps(status), encoding="utf-8")
+        storage.current().update_status("test-maria", refnr, **status)
     assert auto.last_sent(make_candidate()) == date(2026, 10, 23)
 
 

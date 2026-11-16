@@ -1,8 +1,7 @@
-import json
 from datetime import date
 from pathlib import Path
 
-from ausbildung_bot import auto
+from ausbildung_bot import auto, storage
 from ausbildung_bot.config import Candidate, SearchQuery
 from ausbildung_bot.history import History
 from ausbildung_bot.writer import letter_problems
@@ -75,7 +74,7 @@ def test_sync_history_and_sent_today(tmp_path):
         folder = letters / "test-maria" / refnr
         folder.mkdir(parents=True)
         (folder / "offer.md").write_text(OFFER.format(refnr=refnr), encoding="utf-8")
-        (folder / "status.json").write_text(json.dumps(status), encoding="utf-8")
+        storage.current().update_status("test-maria", refnr, **status)
     history = History(tmp_path / "history.json")
     candidate = make_candidate()
     auto.sync_history(history, [candidate])
@@ -124,7 +123,7 @@ def test_apply_sends_and_records(tmp_path, monkeypatch):
     ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, env)
     assert ok and message == "sent to ausbildung@klinik-muster.de"
     assert len(sent) == 1 and sent[0]["X-Unsent"] is None
-    assert json.loads((folder / "status.json").read_text(encoding="utf-8"))["state"] == "sent"
+    assert storage.current().status("test-maria", "r1")["state"] == "sent"
     assert (folder / "sent.eml").exists()
     assert history.entries["test-maria:r1"]["status"] == "applied"
 

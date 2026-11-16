@@ -308,6 +308,44 @@ def run_resume(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_migrate(args: argparse.Namespace) -> int:
+    database = storage.database_path()
+    if database.exists():
+        print(f"Already migrated: {database} exists. Delete it to migrate again.")
+        return 1
+    with single_run() as acquired:
+        if not acquired:
+            print("An automatic run is in progress: try again in a few minutes.")
+            return 1
+        target = storage.SqliteStorage()
+        try:
+            counts = storage.migrate(storage.FileStorage(), target)
+        finally:
+            target.close()
+    storage.use(None)
+    log(f"migrate: files imported into {database.name} ({', '.join(f'{k} {v}' for k, v in counts.items())})")
+    print(f"From now on the bot reads and writes {database}; the status.json and history.json files are no longer used.")
+    return 0
+
+
+def run_set_status(args: argparse.Namespace) -> int:
+    store = storage.current()
+    if not store.application_folder(args.candidate, args.refnr).exists():
+        print(f"No application folder letters/{args.candidate}/{args.refnr}")
+        return 1
+    values = {}
+    for item in args.values:
+        if "=" not in item:
+            print(f"Expected key=value, got '{item}'")
+            return 1
+        key, value = item.split("=", 1)
+        values[key.strip()] = value.strip() or None
+    status = store.update_status(args.candidate, args.refnr, **values)
+    log(f"set-status: {args.candidate} | {args.refnr}: {', '.join(f'{k}={v}' for k, v in values.items())}")
+    print(status)
+    return 0
+
+
 def run_check_mail(args: argparse.Namespace) -> int:
     env = load_env()
     failures = 0
@@ -369,6 +407,11 @@ def main() -> int:
     sub.add_parser("wake-check", help="log that the computer is awake and online (used by scripts/wake-test.ps1)")
     sub.add_parser("pause", help="stop all automatic sending until 'resume'")
     sub.add_parser("resume", help="restart automatic sending after 'pause'")
+    sub.add_parser("migrate", help="import history, application states and run state from the files into data/bot.db (SQLite), once")
+    set_status = sub.add_parser("set-status", help="change the state of one application, e.g. set-status --candidate <id> --refnr <ref> state=sent")
+    set_status.add_argument("--candidate", required=True, help="candidate id")
+    set_status.add_argument("--refnr", required=True, help="reference of the offer (folder name in letters/<id>/)")
+    set_status.add_argument("values", nargs="+", help="key=value pairs, an empty value removes nothing but sets null")
     check = sub.add_parser("check-mail", help="test the SMTP login of every candidate mailbox, sends nothing")
     check.add_argument("--candidate", help="only this candidate id")
     cv = sub.add_parser("cv", help="generate documents/<id>/01_Lebenslauf.pdf from the profile's cv section")
@@ -390,6 +433,10 @@ def main() -> int:
         return run_pause(args)
     if args.command == "resume":
         return run_resume(args)
+    if args.command == "migrate":
+        return run_migrate(args)
+    if args.command == "set-status":
+        return run_set_status(args)
     if args.command == "check-mail":
         return run_check_mail(args)
     if args.command == "auto":

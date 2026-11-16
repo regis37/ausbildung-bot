@@ -29,7 +29,7 @@ ausbildung_bot/
 deploy/       (step 3) Dockerfile, compose, Caddyfile
 ```
 
-The business logic never reads or writes state files directly: it asks `storage.current()`. Step 0 provides `FileStorage` (the current files, unchanged); step 1 adds `SqliteStorage` with the same interface.
+The business logic never reads or writes state files directly: it asks `storage.current()`. `FileStorage` is the original files; `SqliteStorage` (`data/bot.db`, WAL mode so the web app and the worker can share it) is used as soon as the database exists, created by the one-time `migrate` command. Both pass the same test suite.
 
 ## Users and permissions (step 2)
 
