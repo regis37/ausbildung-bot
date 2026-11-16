@@ -50,6 +50,10 @@ def _domain(address: str) -> str:
     return address.rsplit("@", 1)[-1].lower()
 
 
+def _base_domain(address: str) -> str:
+    return ".".join(_domain(address).split(".")[-2:])
+
+
 def applications(candidate: Candidate, letters_dir: Path = LETTERS_DIR) -> list[Application]:
     found = []
     for folder in (letters_dir / candidate.id).glob("*"):
@@ -72,7 +76,7 @@ def match_application(sender: str, subject: str, own_address: str, known: list[A
     domain = _domain(sender)
     if domain not in FREE_MAIL_DOMAINS:
         for application in known:
-            if _domain(application.email) == domain:
+            if _base_domain(application.email) == _base_domain(sender):
                 return True, application
     return bool(REPLY_SUBJECT.search(subject or "")), None
 

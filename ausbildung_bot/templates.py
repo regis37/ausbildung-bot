@@ -74,7 +74,7 @@ def _paragraph(paragraph, ad_text: str, focus: str) -> str:
 
 def build_letter(template: dict, candidate: Candidate, offer: dict[str, str], ad_text: str) -> str:
     title = offer.get("title", "")
-    focus = f"{title} {offer.get('employer', '')}"
+    focus = f"{title} {offer.get('employer', '')} {offer.get('occupation', '')}"
     occupation = next((o["text"] for o in template.get("occupations", []) if _matches(o["match"], focus)), None)
     occupation = occupation or next((o["text"] for o in template.get("occupations", []) if _matches(o["match"], ad_text)), None)
     if not occupation:

@@ -235,3 +235,23 @@ def test_one_run_sends_at_most_max_per_run_with_pauses(tmp_path, monkeypatch):
     problems = auto.process_candidate(make_candidate(), history, WRITER, JOBS(), settings, {"MAIL_PASSWORD_TEST_MARIA": "x"}, False, TODAY)
     assert problems == [] and len(sent) == 4
     assert len(pauses) == 3 and all(60 <= p <= 180 for p in pauses)
+
+
+def test_occupation_from_job_board_label_when_title_is_generic():
+    from ausbildung_bot.templates import build_letter
+    offer = {"title": "Azubi 2027 gesucht: Werde Teil unseres Teams!", "employer": "Residenz", "occupation": "Pflegefachmann/-frau (Ausbildung)", "start": "01.09.2027"}
+    letter = build_letter(TEMPLATE, make_candidate(), offer, "Wir freuen uns auf Sie.")
+    assert letter.startswith("Betreff: Bewerbung um einen Ausbildungsplatz zur Pflegefachfrau")
+
+
+def test_offer_without_employer_name_is_skipped(tmp_path, monkeypatch):
+    history, sent, folder = setup_apply(tmp_path, monkeypatch, LETTER)
+
+    def prepare(offers, jobs):
+        for offer in offers:
+            offer.folder.mkdir(parents=True, exist_ok=True)
+            (offer.folder / "offer.md").write_text("# Ausbildung\n\n- Employer: \n- Address: 04860 Torgau\n\n## Description\n\nText\n", encoding="utf-8")
+
+    monkeypatch.setattr(auto, "prepare_letters", prepare)
+    ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "x"})
+    assert not ok and message == "skipped: no employer name in the ad" and sent == []

@@ -153,6 +153,8 @@ def apply_to(
         if jobs.last_detail_status == "not_found":
             return False, _skip(application, history, "unavailable", "offer no longer online")
         raise RuntimeError("offer details could not be downloaded, tried again at the next run")
+    if not parse_offer(offer.folder / "offer.md").get("employer"):
+        return False, _skip(application, history, "skipped", "no employer name in the ad")
 
     if not application.letter_path.exists():
         if writer is None:

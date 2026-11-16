@@ -97,7 +97,8 @@ def build_pdf(application: Application) -> Path:
     recipient = application.recipient
     clear_old_pdfs(application.folder)
     cover = render_letter(candidate.profile, recipient, subject, body, application.folder / "Anschreiben.pdf")
-    output = application.folder / f"Bewerbung_{safe_name(display_name(candidate.profile))}_{safe_name(recipient[0])}.pdf"
+    name = "_".join(filter(None, ["Bewerbung", safe_name(display_name(candidate.profile)), safe_name(recipient[0])]))
+    output = application.folder / f"{name}.pdf"
     return merge_pdfs([cover, *candidate_documents(candidate)], output)
 
 

@@ -87,3 +87,9 @@ def test_last_sent(tmp_path):
         folder.mkdir(parents=True)
         (folder / "status.json").write_text(json.dumps(status), encoding="utf-8")
     assert auto.last_sent(make_candidate(), letters) == date(2026, 10, 23)
+
+
+def test_reply_from_a_subdomain_matches_the_application(tmp_path):
+    from ausbildung_bot.replies import Application, match_application
+    known = [Application(tmp_path, "gabriele.prinz@krefeld.de", "Stadt Krefeld", "")]
+    assert match_application("katrin.holz+x@karriere.krefeld.de", "Fehlende Unterlagen", "me@gmail.com", known) == (True, known[0])
