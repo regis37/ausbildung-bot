@@ -3,10 +3,10 @@ from pathlib import Path
 
 from openpyxl import load_workbook
 
+from . import storage
 from .api import JOB_PAGE_URL, JobSearchClient, extract_description
-from .config import OUTPUT_DIR, ROOT, Candidate
+from .config import OUTPUT_DIR, Candidate
 
-LETTERS_DIR = ROOT / "letters"
 APPLY_COLUMN = "Apply (x)"
 
 
@@ -22,7 +22,7 @@ class SelectedOffer:
 
     @property
     def folder(self) -> Path:
-        return LETTERS_DIR / self.candidate.id / self.refnr
+        return storage.current().application_folder(self.candidate.id, self.refnr)
 
 
 def latest_report(output_dir: Path = OUTPUT_DIR) -> Path | None:

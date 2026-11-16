@@ -50,7 +50,7 @@ def setup(tmp_path: Path, monkeypatch) -> applications.Application:
     (documents / candidate.id / "notes.pdf").write_bytes((documents / candidate.id / "01_Lebenslauf.pdf").read_bytes())
     original = applications.candidate_documents
     monkeypatch.setattr(applications, "candidate_documents", lambda c: original(c, documents))
-    return applications.find_applications([candidate], tmp_path / "letters")[0]
+    return applications.find_applications([candidate])[0]
 
 
 def test_split_letter():

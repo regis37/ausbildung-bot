@@ -1,14 +1,13 @@
-import json
 from datetime import datetime
 from pathlib import Path
 
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
 
+from . import storage
 from .api import JOB_PAGE_URL
-from .applications import STATUS_FILE, parse_offer
+from .applications import parse_offer
 from .config import OUTPUT_DIR, Candidate
-from .letters import LETTERS_DIR
 
 SENT_DIR = OUTPUT_DIR / "sent"
 COLUMNS = [("No", 5), ("Sent", 17), ("Employer", 40), ("Position", 45), ("E-mail", 34), ("Reply", 17), ("Reply from", 30), ("Reply subject", 45), ("Reference", 22), ("Link", 12)]
@@ -16,21 +15,17 @@ HEADER_FILL = PatternFill("solid", fgColor="1F4E78")
 REPLY_FILL = PatternFill("solid", fgColor="C6EFCE")
 
 
-def _status(folder: Path) -> dict:
-    path = folder / STATUS_FILE
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-
-
 def _when(value: str | None) -> str:
     return datetime.fromisoformat(value).strftime("%d.%m.%Y %H:%M") if value else ""
 
 
-def sent_applications(candidate: Candidate, letters_dir: Path = LETTERS_DIR) -> list[dict]:
+def sent_applications(candidate: Candidate) -> list[dict]:
+    store = storage.current()
     rows = []
-    for folder in (letters_dir / candidate.id).glob("*"):
-        status = _status(folder)
+    for refnr, status in store.statuses(candidate.id).items():
         if status.get("state") != "sent":
             continue
+        folder = store.application_folder(candidate.id, refnr)
         offer = parse_offer(folder / "offer.md") if (folder / "offer.md").exists() else {}
         rows.append({
             "sent": status.get("sent_at") or status.get("drafted_at") or "",
@@ -40,7 +35,7 @@ def sent_applications(candidate: Candidate, letters_dir: Path = LETTERS_DIR) -> 
             "reply": status.get("reply_at", ""),
             "reply_from": status.get("reply_from", ""),
             "reply_subject": status.get("reply_subject", ""),
-            "refnr": folder.name,
+            "refnr": refnr,
         })
     return sorted(rows, key=lambda row: row["sent"])
 

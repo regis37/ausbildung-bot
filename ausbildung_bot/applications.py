@@ -1,15 +1,13 @@
-import json
 import re
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from . import storage
 from .config import DOCUMENTS_DIR, Candidate
-from .letters import LETTERS_DIR
 from .mail import build_message, load_env, password_key, save_eml, upload_draft
 from .pdf import contact_lines, display_name, merge_pdfs, render_letter
 
-STATUS_FILE = "status.json"
 NUMBERED_DOCUMENT = re.compile(r"^\d+[a-z]?[_\- ]", re.IGNORECASE)
 
 
@@ -28,8 +26,7 @@ class Application:
 
     @property
     def status(self) -> dict:
-        path = self.folder / STATUS_FILE
-        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        return storage.current().status(self.candidate.id, self.folder.name)
 
     @property
     def recipient(self) -> list[str]:
@@ -40,8 +37,7 @@ class Application:
         return [offer.get("employer", "")] + address_lines(offer.get("address", ""))
 
     def save_status(self, **values) -> None:
-        status = self.status | values
-        (self.folder / STATUS_FILE).write_text(json.dumps(status, indent=2, ensure_ascii=False), encoding="utf-8")
+        storage.current().update_status(self.candidate.id, self.folder.name, **values)
 
 
 def parse_offer(path: Path) -> dict[str, str]:
@@ -67,10 +63,10 @@ def candidate_documents(candidate: Candidate, documents_dir: Path = DOCUMENTS_DI
     return sorted(p for p in folder.glob("*.pdf") if NUMBERED_DOCUMENT.match(p.name))
 
 
-def find_applications(candidates: list[Candidate], letters_dir: Path = LETTERS_DIR) -> list[Application]:
+def find_applications(candidates: list[Candidate]) -> list[Application]:
     found = []
     for candidate in candidates:
-        for folder in sorted((letters_dir / candidate.id).glob("*")):
+        for folder in storage.current().application_folders(candidate.id):
             if (folder / "letter.txt").exists() and not (folder / "skipped.txt").exists():
                 found.append(Application(candidate, folder))
     return found

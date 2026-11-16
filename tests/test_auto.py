@@ -78,12 +78,12 @@ def test_sync_history_and_sent_today(tmp_path):
         (folder / "status.json").write_text(json.dumps(status), encoding="utf-8")
     history = History(tmp_path / "history.json")
     candidate = make_candidate()
-    auto.sync_history(history, [candidate], letters)
+    auto.sync_history(history, [candidate])
     assert history.entries["test-maria:sent-1"]["status"] == "applied"
     assert history.entries["test-maria:draft-1"]["status"] == "selected"
     assert history.taken_emails() == {"ausbildung@klinik-muster.de"}
-    assert auto.sent_today(candidate, TODAY, letters) == 1
-    assert auto.sent_today(candidate, date(2026, 10, 26), letters) == 0
+    assert auto.sent_today(candidate, TODAY) == 1
+    assert auto.sent_today(candidate, date(2026, 10, 26)) == 0
 
 
 def test_letter_problems():
@@ -97,8 +97,6 @@ def test_letter_problems():
 
 def setup_apply(tmp_path, monkeypatch, letter: str):
     letters = tmp_path / "letters"
-    monkeypatch.setattr(auto, "LETTERS_DIR", letters)
-    monkeypatch.setattr("ausbildung_bot.letters.LETTERS_DIR", letters)
 
     def fake_prepare(offers, client):
         for offer in offers:
@@ -227,7 +225,6 @@ def test_apply_with_template(tmp_path, monkeypatch):
 def test_one_run_sends_at_most_max_per_run_with_pauses(tmp_path, monkeypatch):
     history = make_history(tmp_path, *({"refnr": f"r{n}", "employer": f"E{n}", "email": f"e{n}@x.de"} for n in range(8)))
     sent, pauses = [], []
-    monkeypatch.setattr(auto, "LETTERS_DIR", tmp_path / "letters")
     monkeypatch.setattr(auto, "LOG_FILE", tmp_path / "auto.log")
     monkeypatch.setattr(auto, "apply_to", lambda entry, *args: (sent.append(entry["refnr"]) or True, "sent"))
     monkeypatch.setattr(auto.time, "sleep", lambda seconds: pauses.append(seconds))

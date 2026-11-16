@@ -1,6 +1,5 @@
 import email
 import imaplib
-import json
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -8,12 +7,10 @@ from email import policy
 from email.utils import parseaddr, parsedate_to_datetime
 from pathlib import Path
 
-from .applications import STATUS_FILE
-from .config import DATA_DIR, Candidate
-from .letters import LETTERS_DIR
+from . import storage
+from .config import Candidate
 from .mail import IMAP_HOSTS
 
-REPLIES_FILE = DATA_DIR / "replies.json"
 APPLIED_STATES = ("sent", "drafted", "eml")
 FREE_MAIL_DOMAINS = {
     "gmail.com", "googlemail.com", "yahoo.com", "yahoo.de", "yahoo.fr", "web.de", "gmx.de", "gmx.net", "t-online.de",
@@ -41,11 +38,6 @@ class Reply:
     application: Application | None
 
 
-def _status(folder: Path) -> dict:
-    path = folder / STATUS_FILE
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-
-
 def _domain(address: str) -> str:
     return address.rsplit("@", 1)[-1].lower()
 
@@ -54,11 +46,12 @@ def _base_domain(address: str) -> str:
     return ".".join(_domain(address).split(".")[-2:])
 
 
-def applications(candidate: Candidate, letters_dir: Path = LETTERS_DIR) -> list[Application]:
+def applications(candidate: Candidate) -> list[Application]:
+    store = storage.current()
     found = []
-    for folder in (letters_dir / candidate.id).glob("*"):
-        status = _status(folder)
+    for refnr, status in store.statuses(candidate.id).items():
         if status.get("state") in APPLIED_STATES and status.get("recipient"):
+            folder = store.application_folder(candidate.id, refnr)
             employer = ""
             if (folder / "offer.md").exists():
                 employer = next((line[12:].strip() for line in (folder / "offer.md").read_text(encoding="utf-8").splitlines() if line.startswith("- Employer:")), "")
@@ -137,24 +130,14 @@ def fetch_replies(candidate: Candidate, password: str, known: list[Application],
     return replies
 
 
-def load_seen(path: Path = REPLIES_FILE) -> dict[str, list[str]]:
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-
-
-def save_seen(seen: dict[str, list[str]], path: Path = REPLIES_FILE) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(seen, indent=2, ensure_ascii=False), encoding="utf-8")
-
-
-def record_reply(reply: Reply) -> None:
+def record_reply(candidate_id: str, reply: Reply) -> None:
     if reply.application is None:
         return
-    path = reply.application.folder / STATUS_FILE
-    status = _status(reply.application.folder)
-    if status.get("reply_at"):
+    store = storage.current()
+    refnr = reply.application.folder.name
+    if store.status(candidate_id, refnr).get("reply_at"):
         return
-    status.update(reply_at=reply.received, reply_from=reply.sender, reply_subject=reply.subject)
-    path.write_text(json.dumps(status, indent=2, ensure_ascii=False), encoding="utf-8")
+    store.update_status(candidate_id, refnr, reply_at=reply.received, reply_from=reply.sender, reply_subject=reply.subject)
 
 
 def notification(candidate: Candidate, reply: Reply) -> tuple[str, str]:
@@ -185,10 +168,15 @@ def _sent_folder(connection: imaplib.IMAP4_SSL) -> str | None:
     return None
 
 
-def sync_sent_drafts(candidate: Candidate, password: str, letters_dir: Path = LETTERS_DIR) -> list[Path]:
+def sync_sent_drafts(candidate: Candidate, password: str) -> list[Path]:
+    store = storage.current()
     mailbox = candidate.mailbox or {}
     address, host = mailbox.get("address", ""), IMAP_HOSTS.get(mailbox.get("provider") or "")
-    drafts = [f for f in (letters_dir / candidate.id).glob("*") if _status(f).get("state") in ("drafted", "eml") and _status(f).get("recipient")]
+    drafts = [
+        store.application_folder(candidate.id, refnr)
+        for refnr, status in store.statuses(candidate.id).items()
+        if status.get("state") in ("drafted", "eml") and status.get("recipient")
+    ]
     if not drafts or not address or not host:
         return []
     updated = []
@@ -200,7 +188,7 @@ def sync_sent_drafts(candidate: Candidate, password: str, letters_dir: Path = LE
             return []
         connection.select(folder, readonly=True)
         for draft in drafts:
-            status = _status(draft)
+            status = store.status(candidate.id, draft.name)
             result, data = connection.search(None, "TO", f'"{status["recipient"]}"')
             numbers = data[0].split() if result == "OK" and data and data[0] else []
             if not numbers:
@@ -213,8 +201,7 @@ def sync_sent_drafts(candidate: Candidate, password: str, letters_dir: Path = LE
                     sent_at = parsedate_to_datetime(str(header.get("Date"))).astimezone().replace(tzinfo=None).isoformat(timespec="seconds")
                 except (TypeError, ValueError):
                     pass
-            status.update(state="sent", sent_at=sent_at)
-            (draft / STATUS_FILE).write_text(json.dumps(status, indent=2, ensure_ascii=False), encoding="utf-8")
+            store.update_status(candidate.id, draft.name, state="sent", sent_at=sent_at)
             updated.append(draft)
     finally:
         try:

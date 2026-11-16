@@ -1,7 +1,7 @@
 import json
 from datetime import date
 
-from ausbildung_bot import auto
+from ausbildung_bot import auto, storage
 from ausbildung_bot.history import History
 
 from test_auto import TODAY, make_candidate
@@ -10,9 +10,7 @@ SETTINGS = auto.DEFAULTS
 
 
 def test_paused_run_does_nothing(tmp_path, monkeypatch):
-    pause = tmp_path / "PAUSED"
-    pause.write_text("paused", encoding="utf-8")
-    monkeypatch.setattr(auto, "PAUSE_FILE", pause)
+    storage.current().pause("paused")
     monkeypatch.setattr(auto, "LOG_FILE", tmp_path / "auto.log")
     monkeypatch.setattr(auto, "process_candidate", lambda *args: (_ for _ in ()).throw(AssertionError("must not run")))
     assert auto.run_auto([make_candidate()], History(tmp_path / "history.json"), today=TODAY) == 0
@@ -24,8 +22,7 @@ def test_errors_alert_only_in_the_evening_when_day_incomplete():
     assert auto.alert_reasons(["timeout"], 1, TODAY, SETTINGS, TODAY, hour=20) == ["timeout"]
 
 
-def test_search_once_a_day(tmp_path, monkeypatch):
-    monkeypatch.setattr(auto, "SEARCH_MARKER", tmp_path / "last_search.txt")
+def test_search_once_a_day():
     assert not auto.searched_today(TODAY)
     auto.mark_searched(TODAY)
     assert auto.searched_today(TODAY) and not auto.searched_today(date(2026, 10, 26))
@@ -51,7 +48,7 @@ def test_sent_list_in_order(tmp_path):
         folder.mkdir(parents=True)
         (folder / "status.json").write_text(json.dumps(status), encoding="utf-8")
         (folder / "offer.md").write_text(f"# Pflege\n\n- Employer: {employer}\n", encoding="utf-8")
-    rows = sent_applications(make_candidate(), letters)
+    rows = sent_applications(make_candidate())
     assert [r["employer"] for r in rows] == ["A GmbH", "B GmbH"]
     sheet = load_workbook(write_sent_list(make_candidate(), rows, tmp_path / "out")).active
     assert [c.value for c in sheet[2]][:3] == [1, "20.10.2026 08:30", "A GmbH"]
@@ -69,14 +66,14 @@ def test_send_alert_once_per_day(tmp_path, monkeypatch):
     sent = []
     monkeypatch.setattr(auto, "send_message", lambda message, *args: sent.append(message))
     monkeypatch.setattr(auto, "LOG_FILE", tmp_path / "auto.log")
-    alerts = tmp_path / "alerts.json"
+    alerts = tmp_path / "data" / "alerts.json"
     env = {"MAIL_PASSWORD_TEST_MARIA": "secret"}
     for _ in range(2):
-        auto.send_alert(make_candidate(), ["broken"], SETTINGS, env, TODAY, alerts)
+        auto.send_alert(make_candidate(), ["broken"], SETTINGS, env, TODAY)
     assert len(sent) == 1
     assert sent[0]["To"] == "maria@example.org" and "- broken" in sent[0].get_content()
     assert json.loads(alerts.read_text(encoding="utf-8")) == {"test-maria": "2026-10-25"}
-    auto.send_alert(make_candidate(), ["broken"], SETTINGS | {"alert_to": "me@example.org"}, env, date(2026, 10, 26), alerts)
+    auto.send_alert(make_candidate(), ["broken"], SETTINGS | {"alert_to": "me@example.org"}, env, date(2026, 10, 26))
     assert sent[1]["To"] == "me@example.org"
 
 
@@ -86,7 +83,7 @@ def test_last_sent(tmp_path):
         folder = letters / "test-maria" / refnr
         folder.mkdir(parents=True)
         (folder / "status.json").write_text(json.dumps(status), encoding="utf-8")
-    assert auto.last_sent(make_candidate(), letters) == date(2026, 10, 23)
+    assert auto.last_sent(make_candidate()) == date(2026, 10, 23)
 
 
 def test_reply_from_a_subdomain_matches_the_application(tmp_path):

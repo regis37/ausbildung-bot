@@ -1,0 +1,59 @@
+# Architecture
+
+Target: a web app where team members manage their candidates, while a worker on a server searches offers, sends applications and watches replies. Built in small steps; the bot keeps working after every step.
+
+Progress: [PROGRESS.md](PROGRESS.md).
+
+## Decisions
+
+| Topic | Decision | Why |
+|---|---|---|
+| Language | Python everywhere | Reuse the existing bot, one language for a solo developer |
+| Web | FastAPI + server-rendered pages (Jinja2 + HTMX) | No separate frontend to build and maintain |
+| Database | SQLite | One server, few users; one file to back up. Postgres only if ever needed |
+| Files | Documents, letters, PDFs and e-mails stay on disk | Binary files; the database only keeps their state |
+| Hosting | One EU VPS (~5 €/month), Docker Compose, Caddy (HTTPS) | Always on, replaces the laptop and the Task Scheduler; can host other apps on subdomains |
+| Processes | `web` (pages, login) and `worker` (search, send, replies), same database | A slow run never blocks the pages |
+| Letters | YAML templates, edited in the app with a preview | Free and controlled. AI later, through the existing writer switch (`writer.py`) |
+| CLI | Kept, on the same business logic | Scripts and debugging |
+
+## Layers
+
+```
+ausbildung_bot/
+  storage/    state behind one interface: candidates, history, application status, run state
+  core logic  api, scoring, templates, letters, pdf, mail, replies, auto (moved into core/ later)
+  services/   (step 2+) users, permissions, candidate management
+  web/        (step 2+) FastAPI app
+  worker/     (step 3) schedule: search, send, replies
+deploy/       (step 3) Dockerfile, compose, Caddyfile
+```
+
+The business logic never reads or writes state files directly: it asks `storage.current()`. Step 0 provides `FileStorage` (the current files, unchanged); step 1 adds `SqliteStorage` with the same interface.
+
+## Users and permissions (step 2)
+
+| Role | Access |
+|---|---|
+| Admin | Everything; approves new accounts; grants "see all" |
+| Member | Only the candidates they own |
+| Member with "see all" | Every candidate |
+| Pending | Nothing until approved |
+
+- Anyone can sign up; the account stays `pending` until the admin approves it (admin notified by e-mail, sign-up rate limited).
+- Each candidate has `created_by` (never changes) and `owner` (can be transferred). Both are visible.
+- One permission check, `can_access(user, candidate)`, on the server for every request. Every change goes to an audit log.
+
+## Secrets and personal data
+
+- Candidates give their **mailbox address and app password** (the 16-letter code from the 2-step verification settings), never the account password. It can be revoked in the account at any time.
+- Until step 4: `.env`. From step 4: encrypted in the database (master key in the server environment), never sent back to the browser: it can be replaced, not read.
+- Removing a candidate deletes their documents, password and history.
+
+## Documents (step 4)
+
+Upload in the app: choose the type (Lebenslauf, Abiturzeugnis, Übersetzung, …), the server renames the file to the current convention (`01_Lebenslauf.pdf`, `02a_Abiturzeugnis.pdf`, `02b_…`) in `documents/<id>/`. The number sets the order in the application PDF. PDF and JPG only (content checked), 10 MB max, the uploaded name is never used as a path.
+
+## Deliberately postponed
+
+AI letter writing, React, Postgres, payments, mobile app.

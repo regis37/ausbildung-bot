@@ -1,4 +1,3 @@
-import json
 import random
 import smtplib
 import time
@@ -8,14 +7,15 @@ from pathlib import Path
 import anthropic
 import yaml
 
+from . import storage
 from .api import JobSearchClient
-from .applications import STATUS_FILE, Application, build_pdf, candidate_documents, email_body, first_email, parse_offer, split_letter
+from .applications import Application, build_pdf, candidate_documents, email_body, first_email, parse_offer, split_letter
 from .config import DATA_DIR, ROOT, Candidate
 from .history import History, employer_key
-from .letters import LETTERS_DIR, SelectedOffer, prepare_letters
+from .letters import SelectedOffer, prepare_letters
 from .mail import build_message, build_text_message, load_env, password_key, save_eml, send_message
 from .pdf import display_name
-from .replies import fetch_replies, load_seen, notification, record_reply, save_seen, sync_sent_drafts
+from .replies import fetch_replies, notification, record_reply, sync_sent_drafts
 from .replies import applications as reply_applications
 from .sent import sent_applications, write_sent_list
 from .templates import build_letter, load_template, template_path
@@ -23,9 +23,6 @@ from .writer import DEFAULT_API_MODEL, SKIP_PREFIX, ApiWriter, generate_letter, 
 
 AUTOMATION_FILE = ROOT / "config" / "automation.yaml"
 LOG_FILE = DATA_DIR / "auto.log"
-PAUSE_FILE = DATA_DIR / "PAUSED"
-ALERTS_FILE = DATA_DIR / "alerts.json"
-SEARCH_MARKER = DATA_DIR / "last_search.txt"
 DEFAULTS = {
     "daily_limit": 10,
     "max_per_run": 4,
@@ -58,15 +55,11 @@ def log(message: str, path: Path | None = None) -> None:
         file.write(f"{datetime.now():%Y-%m-%d %H:%M:%S} {message}\n")
 
 
-def _status(folder: Path) -> dict:
-    path = folder / STATUS_FILE
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-
-
-def sync_history(history: History, candidates: list[Candidate], letters_dir: Path = LETTERS_DIR) -> None:
+def sync_history(history: History, candidates: list[Candidate]) -> None:
+    store = storage.current()
     for candidate in candidates:
-        for folder in sorted((letters_dir / candidate.id).glob("*")):
-            status = _status(folder)
+        for folder in store.application_folders(candidate.id):
+            status = store.status(candidate.id, folder.name)
             if (folder / "skipped.txt").exists():
                 target = "skipped"
             else:
@@ -79,10 +72,9 @@ def sync_history(history: History, candidates: list[Candidate], letters_dir: Pat
             history.set_status(candidate.id, folder.name, target)
 
 
-def sent_today(candidate: Candidate, today: date, letters_dir: Path = LETTERS_DIR) -> int:
+def sent_today(candidate: Candidate, today: date) -> int:
     count = 0
-    for folder in (letters_dir / candidate.id).glob("*"):
-        status = _status(folder)
+    for status in storage.current().statuses(candidate.id).values():
         if status.get("state") in ("sent", "sending") and str(status.get("sent_at", "")).startswith(today.isoformat()):
             count += 1
     return count
@@ -116,12 +108,14 @@ def pick_offers(history: History, candidate: Candidate, settings: dict, today: d
     return picked
 
 
-def _examples(candidate: Candidate, letters_dir: Path = LETTERS_DIR, limit: int = 2) -> list[str]:
+def _examples(candidate: Candidate, limit: int = 2) -> list[str]:
+    store = storage.current()
+    states = {refnr: status.get("state") for refnr, status in store.statuses(candidate.id).items()}
     folders = [
-        f for f in (letters_dir / candidate.id).glob("*")
-        if (f / "letter.txt").exists() and _status(f).get("state") in ("sent", "drafted", "eml")
+        store.application_folder(candidate.id, refnr) for refnr, state in states.items()
+        if state in ("sent", "drafted", "eml") and (store.application_folder(candidate.id, refnr) / "letter.txt").exists()
     ]
-    folders.sort(key=lambda f: (_status(f).get("state") == "sent", (f / "letter.txt").stat().st_mtime), reverse=True)
+    folders.sort(key=lambda f: (states[f.name] == "sent", (f / "letter.txt").stat().st_mtime), reverse=True)
     return [(f / "letter.txt").read_text(encoding="utf-8") for f in folders[:limit]]
 
 
@@ -209,25 +203,24 @@ def make_writer(settings: dict, env: dict[str, str]):
 
 
 def is_paused() -> bool:
-    return PAUSE_FILE.exists()
+    return storage.current().is_paused()
 
 
-def last_sent(candidate: Candidate, letters_dir: Path = LETTERS_DIR) -> date | None:
+def last_sent(candidate: Candidate) -> date | None:
     dates = [
         date.fromisoformat(str(status["sent_at"])[:10])
-        for status in (_status(f) for f in (letters_dir / candidate.id).glob("*"))
+        for status in storage.current().statuses(candidate.id).values()
         if status.get("state") == "sent" and status.get("sent_at")
     ]
     return max(dates, default=None)
 
 
 def searched_today(today: date) -> bool:
-    return SEARCH_MARKER.exists() and SEARCH_MARKER.read_text(encoding="utf-8").strip() == today.isoformat()
+    return storage.current().last_search() == today.isoformat()
 
 
 def mark_searched(today: date) -> None:
-    SEARCH_MARKER.parent.mkdir(parents=True, exist_ok=True)
-    SEARCH_MARKER.write_text(today.isoformat(), encoding="utf-8")
+    storage.current().mark_searched(today)
 
 
 def alert_recipient(settings: dict, env: dict[str, str], sender: str) -> str:
@@ -244,9 +237,8 @@ def alert_reasons(problems: list[str], sent: int, last: date | None, settings: d
     return reasons
 
 
-def send_alert(candidate: Candidate, reasons: list[str], settings: dict, env: dict[str, str], today: date, path: Path = ALERTS_FILE) -> None:
-    alerts = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    if alerts.get(candidate.id) == today.isoformat():
+def send_alert(candidate: Candidate, reasons: list[str], settings: dict, env: dict[str, str], today: date) -> None:
+    if storage.current().alert_day(candidate.id) == today.isoformat():
         return
     sender = (candidate.mailbox or {}).get("address")
     password = env.get(password_key(candidate.id))
@@ -267,9 +259,7 @@ def send_alert(candidate: Candidate, reasons: list[str], settings: dict, env: di
     except Exception as error:
         log(f"auto: {candidate.id}: alert could not be sent: {type(error).__name__}: {error}")
         return
-    alerts[candidate.id] = today.isoformat()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(alerts, indent=2), encoding="utf-8")
+    storage.current().mark_alert(candidate.id, today)
     log(f"auto: {candidate.id}: alert sent to {recipient}")
 
 
@@ -341,7 +331,7 @@ def process_candidate(candidate: Candidate, history: History, writer, jobs: JobS
 
 
 def check_replies(candidates: list[Candidate], settings: dict, env: dict[str, str], today: date) -> None:
-    seen = load_seen()
+    store = storage.current()
     for candidate in candidates:
         mailbox = candidate.mailbox or {}
         password = env.get(password_key(candidate.id))
@@ -352,7 +342,7 @@ def check_replies(candidates: list[Candidate], settings: dict, env: dict[str, st
                 log(f"replies: {candidate.id}: draft {folder.name} found in the Sent folder, marked as sent")
         except Exception as error:
             log(f"replies: {candidate.id}: Sent folder not checked ({type(error).__name__}: {error})")
-        known_ids = set(seen.get(candidate.id, []))
+        known_ids = store.seen_replies(candidate.id)
         try:
             replies = fetch_replies(candidate, password, reply_applications(candidate), known_ids, today)
         except Exception as error:
@@ -360,7 +350,7 @@ def check_replies(candidates: list[Candidate], settings: dict, env: dict[str, st
             continue
         recipient = env.get("ALERT_TO") or settings.get("alert_to")
         for reply in replies:
-            record_reply(reply)
+            record_reply(candidate.id, reply)
             log(f"replies: {candidate.id}: reply from {reply.sender} ({reply.subject})")
             if recipient:
                 subject, body = notification(candidate, reply)
@@ -370,8 +360,7 @@ def check_replies(candidates: list[Candidate], settings: dict, env: dict[str, st
                     log(f"replies: {candidate.id}: notification not sent ({type(error).__name__}: {error}), retried next run")
                     continue
             known_ids.add(reply.message_id)
-        seen[candidate.id] = sorted(known_ids)
-    save_seen(seen)
+        store.save_seen_replies(candidate.id, known_ids)
 
 
 def update_sent_lists(candidates: list[Candidate]) -> None:

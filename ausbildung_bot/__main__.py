@@ -6,13 +6,14 @@ from pathlib import Path
 
 import requests
 
+from . import storage
 from .api import Job, JobSearchClient
 from .candidates import FEDERAL_STATES, LANGUAGE_LEVELS, MAIL_PROVIDERS, NewCandidate, create_candidate, make_candidate_id, validate
-from .config import DOCUMENTS_DIR, OUTPUT_DIR, Candidate, load_candidates, load_domains, load_scoring
+from .config import DOCUMENTS_DIR, OUTPUT_DIR, Candidate, load_domains, load_scoring
 from .prompts import ask, ask_date, ask_list, choose, choose_many
 from .history import History
 from .applications import create_draft, find_applications
-from .auto import PAUSE_FILE, check_replies, is_paused, load_settings, log, mark_searched, run_auto, searched_today, update_sent_lists
+from .auto import check_replies, is_paused, load_settings, log, mark_searched, run_auto, searched_today, update_sent_lists
 from .runtime import LOCK_FILE, keep_awake, single_run, wait_for_network, watchdog
 from .sent import sent_applications, write_sent_list
 from .mail import check_login, load_env, password_key
@@ -65,13 +66,13 @@ def offer_details(scored: ScoredJob) -> dict:
 
 
 def run_search(args: argparse.Namespace) -> int:
-    candidates = [c for c in load_candidates() if c.active]
+    candidates = [c for c in storage.current().candidates() if c.active]
     if args.candidate:
         candidates = [c for c in candidates if c.id == args.candidate]
     if not candidates:
         print("No active candidate found in candidates/*.yaml")
         return 1
-    _, failures = search_and_report(candidates, History(), args.days, args.all, args.no_details)
+    _, failures = search_and_report(candidates, storage.current().history(), args.days, args.all, args.no_details)
     return 1 if failures else 0
 
 
@@ -189,7 +190,7 @@ def run_prepare_letters(args: argparse.Namespace) -> int:
     if report is None:
         print("No report found in output/. Run 'search' first.")
         return 1
-    offers = read_selected_offers(report, load_candidates())
+    offers = read_selected_offers(report, storage.current().candidates())
     if not offers:
         print(f"No offer marked with 'x' in {report}.")
         return 1
@@ -205,7 +206,7 @@ def run_prepare_letters(args: argparse.Namespace) -> int:
 
 
 def run_drafts(args: argparse.Namespace) -> int:
-    candidates = [c for c in load_candidates() if c.active and (not args.candidate or c.id == args.candidate)]
+    candidates = [c for c in storage.current().candidates() if c.active and (not args.candidate or c.id == args.candidate)]
     applications = find_applications(candidates)
     if not applications:
         print("No letter found in letters/. Run 'prepare-letters' and ask Claude to write the letters.")
@@ -244,14 +245,14 @@ def run_auto_command(args: argparse.Namespace) -> int:
 
 
 def auto_once(args: argparse.Namespace) -> int:
-    candidates = [c for c in load_candidates() if not args.candidate or c.id == args.candidate]
+    candidates = [c for c in storage.current().candidates() if not args.candidate or c.id == args.candidate]
     auto_candidates = [c for c in candidates if c.active and (args.dry_run or c.profile.get("auto_apply"))]
     today = date.today()
     if is_paused():
         log("auto: paused (python -m ausbildung_bot resume to restart), no application sent")
         result = 0
     else:
-        history = History()
+        history = storage.current().history()
         if auto_candidates and not args.no_search and not searched_today(today):
             log(f"auto: searching new offers for {', '.join(c.id for c in auto_candidates)}")
             try:
@@ -277,7 +278,7 @@ def run_wake_check(args: argparse.Namespace) -> int:
 
 
 def run_sent(args: argparse.Namespace) -> int:
-    candidates = [c for c in load_candidates() if not args.candidate or c.id == args.candidate]
+    candidates = [c for c in storage.current().candidates() if not args.candidate or c.id == args.candidate]
     for candidate in candidates:
         rows = sent_applications(candidate)
         path = write_sent_list(candidate, rows)
@@ -289,21 +290,20 @@ def run_sent(args: argparse.Namespace) -> int:
 
 
 def run_check_replies(args: argparse.Namespace) -> int:
-    candidates = [c for c in load_candidates() if c.active and (not args.candidate or c.id == args.candidate)]
+    candidates = [c for c in storage.current().candidates() if c.active and (not args.candidate or c.id == args.candidate)]
     check_replies(candidates, load_settings(), load_env(), date.today())
     update_sent_lists(candidates)
     return 0
 
 
 def run_pause(args: argparse.Namespace) -> int:
-    PAUSE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    PAUSE_FILE.write_text(f"paused {datetime.now():%Y-%m-%d %H:%M}\n", encoding="utf-8")
+    storage.current().pause(f"paused {datetime.now():%Y-%m-%d %H:%M}")
     log("auto: paused by user, no application is sent until 'resume'")
     return 0
 
 
 def run_resume(args: argparse.Namespace) -> int:
-    PAUSE_FILE.unlink(missing_ok=True)
+    storage.current().resume()
     log("auto: resumed by user")
     return 0
 
@@ -311,7 +311,7 @@ def run_resume(args: argparse.Namespace) -> int:
 def run_check_mail(args: argparse.Namespace) -> int:
     env = load_env()
     failures = 0
-    for candidate in load_candidates():
+    for candidate in storage.current().candidates():
         if not candidate.active or (args.candidate and candidate.id != args.candidate):
             continue
         mailbox = candidate.mailbox or {}
@@ -330,7 +330,7 @@ def run_check_mail(args: argparse.Namespace) -> int:
 
 
 def run_cv(args: argparse.Namespace) -> int:
-    candidates = [c for c in load_candidates() if not args.candidate or c.id == args.candidate]
+    candidates = [c for c in storage.current().candidates() if not args.candidate or c.id == args.candidate]
     for candidate in candidates:
         if not candidate.profile.get("cv"):
             print(f"  - {candidate.id}: no 'cv' section in the profile, skipped")

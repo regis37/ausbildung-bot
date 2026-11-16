@@ -222,6 +222,8 @@ The `id` is the key that links everything: profile, documents, history and `--ca
 
 ## Project structure
 
+The web app is being built step by step: see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/PROGRESS.md](docs/PROGRESS.md).
+
 ```
 ausbildung-bot/
 ├── ausbildung_bot/          Source package
@@ -232,6 +234,7 @@ ausbildung-bot/
 │   ├── config.py            Loads candidate profiles and scoring rules, project paths
 │   ├── scoring.py           Offer scoring and e-mail extraction
 │   ├── history.py           Already-seen offers (data/history.json)
+│   ├── storage/             All state behind one interface (storage.current()): candidates, history, application status, pause, alerts, seen replies; FileStorage = the files below
 │   ├── letters.py           Reads offers marked "x" in the report and exports them for letter writing
 │   ├── applications.py      Builds the application PDF and the e-mail draft per letter
 │   ├── auto.py              Daily automatic applications: offer choice, quota, sending
@@ -263,6 +266,7 @@ ausbildung-bot/
 │   ├── test_auto.py         Offer choice, quota, templates and sending tests
 │   ├── test_downloads.py    Offer details download errors and refused addresses
 │   ├── test_monitoring.py   Pause, alerts, replies and sent list tests
+│   ├── test_storage.py      Storage interface (every test runs on a temporary storage, see conftest.py)
 │   └── test_runtime.py      One run at a time
 ├── documents/               CVs and certificates per candidate — NOT versioned
 ├── letters/                 Per offer: offer.md (exported) and letter.txt (cover letter) — NOT versioned
@@ -645,6 +649,7 @@ Never write passwords in code or in any versioned file.
 - **No comments in code**: names must be self-explanatory; documentation lives in this README.
 - Every new scoring rule comes with a test in `tests/`.
 - Tunable values belong in `config/`, not in code.
+- State (status, history, pause, alerts, seen replies) is read and written only through `storage.current()`, never by opening the files directly.
 
 ---
 
