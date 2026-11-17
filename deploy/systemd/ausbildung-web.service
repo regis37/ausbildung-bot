@@ -15,6 +15,7 @@ ExecStart=/opt/ausbildung-venv/bin/python -m ausbildung_bot web --host 127.0.0.1
 Restart=on-failure
 RestartSec=5
 MemoryMax=300M
+UMask=0027
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes

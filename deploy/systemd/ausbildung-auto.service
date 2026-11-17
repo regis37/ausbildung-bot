@@ -14,6 +14,7 @@ Environment=PYTHONUNBUFFERED=1
 ExecStart=/opt/ausbildung-venv/bin/python -m ausbildung_bot auto
 TimeoutStartSec=2h
 MemoryMax=600M
+UMask=0027
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes

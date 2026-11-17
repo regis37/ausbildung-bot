@@ -9,6 +9,7 @@ WorkingDirectory=/opt/ausbildung-bot
 Environment=AUSBILDUNG_BOT_ROOT=/srv/ausbildung-bot
 Environment=TZ=Europe/Berlin
 ExecStart=/opt/ausbildung-venv/bin/python -m ausbildung_bot backup
+UMask=0027
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes

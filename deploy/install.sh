@@ -12,7 +12,7 @@ echo "== service account and data folders"
 id "$SERVICE_USER" >/dev/null 2>&1 || sudo useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin "$SERVICE_USER"
 sudo mkdir -p "$DATA"/{data,candidates,templates,documents,letters,output,backups}
 sudo chown -R "$SERVICE_USER:$SERVICE_USER" "$DATA"
-sudo chmod 750 "$DATA"
+sudo chmod -R o-rwx "$DATA"
 
 echo "== code: unpack the new release next to the current one, then swap"
 sudo rm -rf "$APP.new"
@@ -43,7 +43,7 @@ sudo systemctl restart ausbildung-web.service
 
 echo "== Caddy"
 sudo install -m 644 "$APP/deploy/Caddyfile" /etc/caddy/Caddyfile
-sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
+sudo -u caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 || sudo -u caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 sudo systemctl reload caddy
 
 sleep 2
