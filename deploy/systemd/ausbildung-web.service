@@ -8,6 +8,7 @@ User=ausbildung
 Group=ausbildung
 WorkingDirectory=/opt/ausbildung-bot
 Environment=AUSBILDUNG_BOT_ROOT=/srv/ausbildung-bot
+Environment=AUSBILDUNG_BOT_KEY_FILE=/etc/ausbildung-bot/master.key
 Environment=WEB_HTTPS=1
 Environment=TZ=Europe/Berlin
 Environment=PYTHONUNBUFFERED=1

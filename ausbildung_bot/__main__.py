@@ -17,7 +17,8 @@ from .applications import create_draft, find_applications
 from .auto import check_replies, is_paused, load_settings, log, mark_searched, run_auto, searched_today, update_sent_lists
 from .runtime import LOCK_FILE, keep_awake, single_run, wait_for_network, watchdog
 from .sent import sent_applications, write_sent_list
-from .mail import check_login, load_env, password_key
+from .mail import check_login, password_key
+from .services.secrets import runtime_env
 from .letters import latest_report, prepare_letters, read_selected_offers
 from .pdf import render_cv
 from .report import write_report
@@ -266,7 +267,7 @@ def auto_once(args: argparse.Namespace) -> int:
                 mark_searched(today)
         result = run_auto(candidates, history, dry_run=args.dry_run)
     if not args.dry_run:
-        check_replies(auto_candidates, load_settings(), load_env(), today)
+        check_replies(auto_candidates, load_settings(), runtime_env(), today)
         update_sent_lists(auto_candidates)
     return result
 
@@ -292,7 +293,7 @@ def run_sent(args: argparse.Namespace) -> int:
 
 def run_check_replies(args: argparse.Namespace) -> int:
     candidates = [c for c in storage.current().candidates() if c.active and (not args.candidate or c.id == args.candidate)]
-    check_replies(candidates, load_settings(), load_env(), date.today())
+    check_replies(candidates, load_settings(), runtime_env(), date.today())
     update_sent_lists(candidates)
     return 0
 
@@ -363,6 +364,27 @@ def run_web(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_import_mail_passwords(args: argparse.Namespace) -> int:
+    from .mail import load_env
+    from .services.secrets import MailSecrets
+
+    store = storage.current()
+    if not isinstance(store, storage.SqliteStorage):
+        print("The passwords are stored in the SQLite database: run 'python -m ausbildung_bot migrate' first.")
+        return 1
+    env, secrets = load_env(), MailSecrets(store)
+    imported = []
+    for candidate in store.candidates():
+        password = env.get(password_key(candidate.id))
+        if password and secrets.info(candidate.id) is None:
+            secrets.set(candidate.id, password, None)
+            imported.append(candidate.id)
+    log(f"import-mail-passwords: {len(imported)} encrypted into the database ({', '.join(imported) or 'none'})")
+    if imported:
+        print(f"Key: {secrets.path}. Check with check-mail, then remove the MAIL_PASSWORD_ lines from .env.")
+    return 0
+
+
 def run_backup(args: argparse.Namespace) -> int:
     from .storage.backup import backup_database
 
@@ -394,7 +416,7 @@ def run_set_status(args: argparse.Namespace) -> int:
 
 
 def run_check_mail(args: argparse.Namespace) -> int:
-    env = load_env()
+    env = runtime_env()
     failures = 0
     for candidate in storage.current().candidates():
         if not candidate.active or (args.candidate and candidate.id != args.candidate):
@@ -402,7 +424,7 @@ def run_check_mail(args: argparse.Namespace) -> int:
         mailbox = candidate.mailbox or {}
         password = env.get(password_key(candidate.id))
         if not mailbox.get("address") or not password:
-            print(f"  ! {candidate.id}: missing mailbox address or {password_key(candidate.id)} in .env")
+            print(f"  ! {candidate.id}: missing mailbox address or password (app or .env)")
             failures += 1
             continue
         try:
@@ -465,6 +487,7 @@ def main() -> int:
     web = sub.add_parser("web", help="start the web app (default: http://127.0.0.1:8000)")
     web.add_argument("--host", default="127.0.0.1")
     web.add_argument("--port", type=int, default=8000)
+    sub.add_parser("import-mail-passwords", help="encrypt the MAIL_PASSWORD_ values of .env into the database (once)")
     backup = sub.add_parser("backup", help="copy data/bot.db to backups/bot-YYYY-MM-DD.db (safe while the bot runs) and keep the last 14")
     backup.add_argument("--dir", type=Path, help="backup folder (default: backups/ next to data/)")
     backup.add_argument("--keep", type=int, default=14, help="number of daily backups kept")
@@ -499,6 +522,8 @@ def main() -> int:
         return run_web(args)
     if args.command == "backup":
         return run_backup(args)
+    if args.command == "import-mail-passwords":
+        return run_import_mail_passwords(args)
     if args.command == "check-mail":
         return run_check_mail(args)
     if args.command == "auto":

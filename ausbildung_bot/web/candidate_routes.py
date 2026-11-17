@@ -1,0 +1,151 @@
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import RedirectResponse
+
+from .. import storage
+from ..candidates import FEDERAL_STATES, LANGUAGE_LEVELS, MAIL_PROVIDERS
+from ..config import load_domains
+from ..mail import check_login
+from ..services import audit
+from ..services import profiles
+from ..services.secrets import MailSecrets, MissingKey, has_password
+from ..services.users import User
+from . import auth
+from .routes import page
+
+router = APIRouter()
+connection_limiter = auth.RateLimiter(limit=5, window_seconds=600)
+FORM_FIELDS = ("first_name", "last_name", "full_name", "domain", "german_level", "earliest_start", "status", "phone", "address", "city", "mailbox_provider", "mailbox_address", "forward_to", "excluded_keywords")
+
+
+def store() -> storage.SqliteStorage:
+    return storage.current()
+
+
+def accessible(user: User, candidate_id: str) -> dict:
+    if not profiles.profile_path(store(), candidate_id).exists() or not auth.access().can_access(user, candidate_id):
+        raise HTTPException(404)
+    return profiles.read_profile(store(), candidate_id)
+
+
+async def read_form(request: Request) -> tuple[profiles.ProfileForm, str]:
+    data = await request.form()
+    values = {name: str(data.get(name, ""))[:2000] for name in FORM_FIELDS}
+    form = profiles.ProfileForm(
+        **values,
+        preferred_regions=tuple(str(v) for v in data.getlist("preferred_regions")),
+        excluded_regions=tuple(str(v) for v in data.getlist("excluded_regions")),
+    )
+    return form, str(data.get("csrf", ""))
+
+
+def form_page(request: Request, form: profiles.ProfileForm, errors: list[str], candidate_id: str = ""):
+    domains = load_domains()
+    return page(
+        request, "candidate_form.html", form=form, errors=errors, candidate_id=candidate_id,
+        domains=[(key, d.label) for key, d in domains.items()], levels=LANGUAGE_LEVELS,
+        providers=[p for p in MAIL_PROVIDERS if p != "other"], states=FEDERAL_STATES,
+    )
+
+
+@router.get("/candidates/new")
+def new_candidate(request: Request, user: User = Depends(auth.require_user)):
+    return form_page(request, profiles.ProfileForm(), [])
+
+
+@router.post("/candidates/new")
+async def create_candidate(request: Request, user: User = Depends(auth.require_user)):
+    form, csrf = await read_form(request)
+    auth.check_csrf(request, csrf)
+    errors = profiles.validate(form, list(load_domains()), creating=True)
+    if not errors:
+        try:
+            candidate_id = profiles.create_profile(store(), form)
+        except ValueError as error:
+            errors = [str(error)]
+    if errors:
+        return form_page(request, form, errors)
+    auth.access().set_owner(candidate_id, user.id, user)
+    audit.record(auth.connection(), user.id, "candidate_created", candidate_id)
+    return RedirectResponse(f"/candidates/{candidate_id}", status_code=303)
+
+
+@router.get("/candidates/{candidate_id}/edit")
+def edit_candidate(request: Request, candidate_id: str, user: User = Depends(auth.require_user)):
+    profile = accessible(user, candidate_id)
+    return form_page(request, profiles.ProfileForm.from_profile(profile), [], candidate_id)
+
+
+@router.post("/candidates/{candidate_id}/edit")
+async def update_candidate(request: Request, candidate_id: str, user: User = Depends(auth.require_user)):
+    profile = accessible(user, candidate_id)
+    form, csrf = await read_form(request)
+    auth.check_csrf(request, csrf)
+    errors = profiles.validate(form, list(load_domains()), creating=False)
+    if errors:
+        return form_page(request, form, errors, candidate_id)
+    updated = profiles.apply_form(profile, form)
+    changed = profiles.changed_fields(profile, updated)
+    if changed:
+        profiles.save_profile(store(), candidate_id, updated)
+        audit.record(auth.connection(), user.id, "candidate_updated", candidate_id, ", ".join(changed))
+    return RedirectResponse(f"/candidates/{candidate_id}", status_code=303)
+
+
+@router.post("/candidates/{candidate_id}/auto")
+def toggle_auto(request: Request, candidate_id: str, enabled: str = Form("0"), csrf: str = Form(""), user: User = Depends(auth.require_user)):
+    profile = accessible(user, candidate_id)
+    auth.check_csrf(request, csrf)
+    if enabled == "1":
+        missing = [name for name, ok in profiles.readiness(store(), candidate_id, profile, has_password(store(), candidate_id)).items() if not ok]
+        if missing:
+            return RedirectResponse(f"/candidates/{candidate_id}?notice=missing", status_code=303)
+    profiles.set_auto_apply(store(), candidate_id, enabled == "1")
+    audit.record(auth.connection(), user.id, "auto_on" if enabled == "1" else "auto_off", candidate_id)
+    return RedirectResponse(f"/candidates/{candidate_id}", status_code=303)
+
+
+@router.post("/candidates/{candidate_id}/password")
+def set_password(request: Request, candidate_id: str, password: str = Form(""), csrf: str = Form(""), user: User = Depends(auth.require_user)):
+    accessible(user, candidate_id)
+    auth.check_csrf(request, csrf)
+    try:
+        MailSecrets(store()).set(candidate_id, password, user.id)
+    except ValueError:
+        return RedirectResponse(f"/candidates/{candidate_id}?notice=password_invalid", status_code=303)
+    audit.record(auth.connection(), user.id, "mail_password_set", candidate_id)
+    return RedirectResponse(f"/candidates/{candidate_id}?notice=password_saved", status_code=303)
+
+
+@router.post("/candidates/{candidate_id}/test-mail")
+def test_mail(request: Request, candidate_id: str, csrf: str = Form(""), user: User = Depends(auth.require_user)):
+    profile = accessible(user, candidate_id)
+    auth.check_csrf(request, csrf)
+    if not connection_limiter.allow(candidate_id):
+        return RedirectResponse(f"/candidates/{candidate_id}?notice=test_limited", status_code=303)
+    mailbox = profile.get("mailbox") or {}
+    try:
+        password = MailSecrets(store()).password(candidate_id)
+    except MissingKey:
+        password = None
+    if not mailbox.get("address") or not mailbox.get("provider") or not password:
+        return RedirectResponse(f"/candidates/{candidate_id}?notice=test_incomplete", status_code=303)
+    try:
+        check_login(mailbox["provider"], mailbox["address"], password)
+        result = "test_ok"
+    except Exception as error:
+        result = "test_failed"
+        audit.record(auth.connection(), user.id, "mail_test_failed", candidate_id, type(error).__name__)
+    else:
+        audit.record(auth.connection(), user.id, "mail_test_ok", candidate_id)
+    return RedirectResponse(f"/candidates/{candidate_id}?notice={result}", status_code=303)
+
+
+@router.post("/candidates/{candidate_id}/delete")
+def delete_candidate(request: Request, candidate_id: str, confirm: str = Form(""), csrf: str = Form(""), user: User = Depends(auth.require_admin)):
+    accessible(user, candidate_id)
+    auth.check_csrf(request, csrf)
+    if confirm.strip() != candidate_id:
+        return RedirectResponse(f"/candidates/{candidate_id}?notice=delete_confirm", status_code=303)
+    profiles.delete_candidate(store(), candidate_id)
+    audit.record(auth.connection(), user.id, "candidate_deleted", candidate_id)
+    return RedirectResponse("/", status_code=303)

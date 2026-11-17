@@ -1,12 +1,59 @@
 {% extends "base.html" %}
 {% block title %}{{ summary.candidate.name }}{% endblock %}
+{% set messages = {
+  "missing": ("bad", "Automatic sending needs everything in the checklist first."),
+  "password_saved": ("ok", "App password saved (encrypted). Test the connection."),
+  "password_invalid": ("bad", "Invalid password."),
+  "test_ok": ("ok", "Connection to the mailbox works."),
+  "test_failed": ("bad", "The mailbox refused the login: check the address, the provider and the app password."),
+  "test_incomplete": ("bad", "Set the mailbox address, provider and app password first."),
+  "test_limited": ("bad", "Too many tests, try again in 10 minutes."),
+  "delete_confirm": ("bad", "Type the candidate id exactly to delete."),
+} %}
 {% block content %}
-<h1>{{ summary.candidate.name }}</h1>
+<h1>{{ summary.candidate.name }} <a class="small-link" href="/candidates/{{ summary.candidate.id }}/edit">edit</a></h1>
+{% if notice in messages %}<div class="card {{ messages[notice][0] }}">{{ messages[notice][1] }}</div>{% endif %}
 <div class="card">
-  <div class="muted">{{ summary.candidate.domain }} · German {{ summary.candidate.german_level }} · {{ summary.candidate.status }}{% if summary.auto_apply %} · <span class="ok">automatic sending on</span>{% else %} · automatic sending off{% endif %}</div>
+  <div class="muted">{{ summary.candidate.domain }} · German {{ summary.candidate.german_level }} · {{ summary.candidate.status }}</div>
   <p><strong>{{ summary.sent }}</strong> sent · <strong>{{ summary.replies }}</strong> replies · last sent {{ summary.last_sent or "never" }}</p>
   <div class="muted">Managed by {{ summary.owner or "nobody" }}{% if summary.created_by %} · created by {{ summary.created_by }}{% endif %}</div>
   {% if states %}<div class="muted">States: {% for state, count in states %}{{ state }} {{ count }}{% if not loop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+</div>
+
+<div class="grid">
+  <div class="card">
+    <h2 style="margin-top:0">Automatic sending</h2>
+    <ul class="checklist">
+      {% for item, ok in ready.items() %}<li class="{{ 'ok' if ok else 'bad' }}">{{ "✓" if ok else "✗" }} {{ item }}</li>{% endfor %}
+    </ul>
+    <form method="post" action="/candidates/{{ summary.candidate.id }}/auto">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% if summary.auto_apply %}
+      <p class="ok"><strong>On</strong>: up to 10 applications a day.</p>
+      <input type="hidden" name="enabled" value="0"><button class="small" type="submit">Turn off</button>
+      {% else %}
+      <p class="muted"><strong>Off</strong>.</p>
+      <input type="hidden" name="enabled" value="1"><button class="small" type="submit">Turn on</button>
+      {% endif %}
+    </form>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">Mailbox</h2>
+    <p>{{ (profile.mailbox or {}).address or "no address" }} <span class="muted">{{ (profile.mailbox or {}).provider or "" }}</span></p>
+    {% if profile.forward_to %}<p class="muted">Replies forwarded to {{ profile.forward_to }}</p>{% endif %}
+    <p class="muted">App password: {% if secret %}set on {{ secret.updated_at[:10] }}{% if secret_by %} by {{ secret_by }}{% endif %} (encrypted, never shown){% elif ready["mailbox password"] %}in the server .env{% else %}not set{% endif %}</p>
+    <form method="post" action="/candidates/{{ summary.candidate.id }}/password" autocomplete="off">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label for="password">{{ "Replace" if secret else "Set" }} the app password (16 letters from the 2-step verification settings)</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" maxlength="200" required>
+      <button class="small" type="submit" style="margin-top:8px">Save</button>
+    </form>
+    <form method="post" action="/candidates/{{ summary.candidate.id }}/test-mail" style="margin-top:10px">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="small" type="submit">Test the connection</button>
+    </form>
+  </div>
 </div>
 
 <h2>Applications sent</h2>
@@ -31,4 +78,17 @@
 
 <h2>Recent log</h2>
 <pre>{{ log | join("\n") or "nothing yet" }}</pre>
+
+{% if user.is_admin %}
+<h2>Delete</h2>
+<div class="card">
+  <p>Deletes the profile, the documents, the letters, the mailbox password and the history of this candidate. It cannot be undone (the daily database backups keep the database for 14 days).</p>
+  <form method="post" action="/candidates/{{ summary.candidate.id }}/delete">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="confirm">Type <code>{{ summary.candidate.id }}</code> to confirm</label>
+    <input id="confirm" name="confirm" autocomplete="off">
+    <button class="small danger" type="submit" style="margin-top:8px">Delete for good</button>
+  </form>
+</div>
+{% endif %}
 {% endblock %}

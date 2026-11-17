@@ -1,0 +1,3 @@
+#!/bin/sh
+cd /opt/ausbildung-bot || exit 1
+exec sudo -u ausbildung env AUSBILDUNG_BOT_ROOT=/srv/ausbildung-bot AUSBILDUNG_BOT_KEY_FILE=/etc/ausbildung-bot/master.key TZ=Europe/Berlin /opt/ausbildung-venv/bin/python -m ausbildung_bot "$@"

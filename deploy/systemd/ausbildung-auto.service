@@ -9,6 +9,7 @@ User=ausbildung
 Group=ausbildung
 WorkingDirectory=/opt/ausbildung-bot
 Environment=AUSBILDUNG_BOT_ROOT=/srv/ausbildung-bot
+Environment=AUSBILDUNG_BOT_KEY_FILE=/etc/ausbildung-bot/master.key
 Environment=TZ=Europe/Berlin
 Environment=PYTHONUNBUFFERED=1
 ExecStart=/opt/ausbildung-venv/bin/python -m ausbildung_bot auto

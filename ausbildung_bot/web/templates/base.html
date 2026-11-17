@@ -34,6 +34,16 @@
   pre { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 8px; font-size: 12.5px; overflow-x: auto; }
   .narrow { max-width: 460px; margin: 40px auto; }
   a { color: var(--accent); }
+  textarea { font: inherit; padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 6px; width: 100%; max-width: 620px; }
+  .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 2px 12px; }
+  label.check { font-weight: 400; margin: 0; display: flex; gap: 6px; align-items: center; }
+  label.check input { width: auto; }
+  .card.ok { border-color: #86efac; background: #f0fdf4; color: var(--ok); }
+  .card.bad { border-color: #fecaca; background: #fef2f2; color: var(--bad); }
+  ul.checklist { list-style: none; padding: 0; margin: 0 0 10px; }
+  .small-link { font-size: 14px; font-weight: 400; margin-left: 8px; }
+  button.danger { background: var(--bad); color: #fff; border: 0; border-radius: 6px; }
+  .actions { margin-bottom: 14px; }
 </style>
 </head>
 <body>

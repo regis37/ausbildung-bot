@@ -8,6 +8,11 @@ DATA=/srv/ausbildung-bot
 SERVICE_USER=ausbildung
 PYTHON="$VENV/bin/python"
 
+if systemctl is-active --quiet ausbildung-auto.service; then
+    echo "An automatic run is in progress: deploy again when it is finished (systemctl status ausbildung-auto)."
+    exit 1
+fi
+
 echo "== service account and data folders"
 id "$SERVICE_USER" >/dev/null 2>&1 || sudo useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin "$SERVICE_USER"
 sudo mkdir -p "$DATA"/{data,candidates,templates,documents,letters,output,backups}
@@ -24,6 +29,15 @@ echo "== Python packages"
 sudo "$PYTHON" -m pip install -q --upgrade pip
 sudo "$PYTHON" -m pip install -q -r "$APP.new/requirements.txt"
 
+echo "== master key for the mailbox passwords (outside the data folder, so not in its backups)"
+sudo install -d -m 750 -o root -g "$SERVICE_USER" /etc/ausbildung-bot
+if ! sudo test -f /etc/ausbildung-bot/master.key; then
+    sudo "$PYTHON" -c "from cryptography.fernet import Fernet; import sys; sys.stdout.write(Fernet.generate_key().decode())" | sudo tee /etc/ausbildung-bot/master.key >/dev/null
+    echo "master key created"
+fi
+sudo chown root:"$SERVICE_USER" /etc/ausbildung-bot/master.key
+sudo chmod 640 /etc/ausbildung-bot/master.key
+
 sudo rm -rf "$APP.old"
 [ -d "$APP" ] && sudo mv "$APP" "$APP.old"
 sudo mv "$APP.new" "$APP"
@@ -33,6 +47,8 @@ if ! sudo test -f "$DATA/data/bot.db"; then
     sudo -u "$SERVICE_USER" env AUSBILDUNG_BOT_ROOT="$DATA" bash -c "cd '$APP' && '$PYTHON' -c 'from ausbildung_bot import storage; storage.SqliteStorage().close()'"
     echo "empty database created"
 fi
+
+sudo install -m 755 "$APP/deploy/ausbildung-bot" /usr/local/bin/ausbildung-bot
 
 echo "== systemd services and timers"
 sudo install -m 644 "$APP"/deploy/systemd/* /etc/systemd/system/

@@ -5,8 +5,9 @@ from pathlib import Path
 
 from . import storage
 from .config import DOCUMENTS_DIR, Candidate
-from .mail import build_message, load_env, password_key, save_eml, upload_draft
+from .mail import build_message, password_key, save_eml, upload_draft
 from .pdf import contact_lines, display_name, merge_pdfs, render_letter
+from .services.secrets import runtime_env
 
 NUMBERED_DOCUMENT = re.compile(r"^\d+[a-z]?[_\- ]", re.IGNORECASE)
 
@@ -115,7 +116,7 @@ def first_email(value: str) -> str | None:
 
 
 def create_draft(application: Application, env: dict[str, str] | None = None, replace: bool = False) -> str:
-    env = load_env() if env is None else env
+    env = runtime_env() if env is None else env
     candidate = application.candidate
     recipient = first_email(application.offer.get("email", ""))
     if not recipient:

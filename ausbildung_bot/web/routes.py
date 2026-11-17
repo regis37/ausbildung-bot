@@ -92,14 +92,22 @@ def dashboard(request: Request, user: User = Depends(auth.require_user)):
 
 
 @router.get("/candidates/{candidate_id}", response_class=HTMLResponse)
-def candidate(request: Request, candidate_id: str, user: User = Depends(auth.require_user)):
+def candidate(request: Request, candidate_id: str, notice: str = "", user: User = Depends(auth.require_user)):
+    from ..services import profiles
+    from ..services.secrets import MailSecrets, has_password
+
     store = storage.current()
     found = next((c for c in store.candidates() if c.id == candidate_id), None)
     if found is None or not auth.access().can_access(user, candidate_id):
         raise HTTPException(404)
     names = auth.users().names()
     summary = candidate_summary(store, found, auth.access().ownership(candidate_id), names)
-    return page(request, "candidate.html", summary=summary, **candidate_detail(store, found))
+    secret = MailSecrets(store).info(candidate_id)
+    ready = profiles.readiness(store, candidate_id, found.profile, has_password(store, candidate_id))
+    return page(
+        request, "candidate.html", summary=summary, profile=found.profile, ready=ready, notice=notice,
+        secret=secret, secret_by=names.get(secret.updated_by, "") if secret else "", **candidate_detail(store, found),
+    )
 
 
 @router.get("/admin", response_class=HTMLResponse)

@@ -13,9 +13,10 @@ from .applications import Application, build_pdf, candidate_documents, email_bod
 from .config import CONFIG_DIR, DATA_DIR, Candidate
 from .history import History, employer_key
 from .letters import SelectedOffer, prepare_letters
-from .mail import build_message, build_text_message, load_env, password_key, save_eml, send_message
+from .mail import build_message, build_text_message, password_key, save_eml, send_message
 from .pdf import display_name
 from .replies import fetch_replies, notification, record_reply, sync_sent_drafts
+from .services.secrets import runtime_env
 from .replies import applications as reply_applications
 from .sent import sent_applications, write_sent_list
 from .templates import build_letter, load_template, template_path
@@ -269,7 +270,7 @@ def run_auto(candidates: list[Candidate], history: History, dry_run: bool = Fals
         log("auto: paused (python -m ausbildung_bot resume to restart), nothing done")
         return 0
     settings = load_settings()
-    env = load_env()
+    env = runtime_env()
     candidates = [c for c in candidates if c.active and (dry_run or c.profile.get("auto_apply"))]
     if not candidates:
         log("auto: no active candidate with 'auto_apply: true'")

@@ -32,7 +32,8 @@ SMTP_HOSTS = {
 DRAFT_FOLDER_FALLBACKS = ("Drafts", "Draft", "[Gmail]/Drafts", "[Gmail]/Entw&APw-rfe", "Entw&APw-rfe")
 
 
-def load_env(path: Path = ENV_FILE) -> dict[str, str]:
+def load_env(path: Path | None = None) -> dict[str, str]:
+    path = path or ENV_FILE
     values: dict[str, str] = {}
     if not path.exists():
         return values
