@@ -92,8 +92,8 @@ def dashboard(request: Request, user: User = Depends(auth.require_user)):
 
 
 @router.get("/candidates/{candidate_id}", response_class=HTMLResponse)
-def candidate(request: Request, candidate_id: str, notice: str = "", user: User = Depends(auth.require_user)):
-    from ..services import profiles
+def candidate(request: Request, candidate_id: str, notice: str = "", doc_error: str = "", user: User = Depends(auth.require_user)):
+    from ..services import documents, profiles
     from ..services.secrets import MailSecrets, has_password
 
     store = storage.current()
@@ -104,8 +104,10 @@ def candidate(request: Request, candidate_id: str, notice: str = "", user: User 
     summary = candidate_summary(store, found, auth.access().ownership(candidate_id), names)
     secret = MailSecrets(store).info(candidate_id)
     ready = profiles.readiness(store, candidate_id, found.profile, has_password(store, candidate_id))
+    folder = profiles.documents_dir(store, candidate_id)
     return page(
-        request, "candidate.html", summary=summary, profile=found.profile, ready=ready, notice=notice,
+        request, "candidate.html", summary=summary, profile=found.profile, ready=ready, notice=notice, doc_error=doc_error[:200],
+        document_groups=documents.groups(folder), unattached=documents.unattached(folder), photo=documents.photo(folder), labels=documents.LABELS,
         secret=secret, secret_by=names.get(secret.updated_by, "") if secret else "", **candidate_detail(store, found),
     )
 
