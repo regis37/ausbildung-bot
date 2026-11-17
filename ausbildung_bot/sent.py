@@ -8,9 +8,10 @@ from . import storage
 from .api import JOB_PAGE_URL
 from .applications import parse_offer
 from .config import OUTPUT_DIR, Candidate
+from .services.reply_log import reply_kind
 
 SENT_DIR = OUTPUT_DIR / "sent"
-COLUMNS = [("No", 5), ("Sent", 17), ("Employer", 40), ("Position", 45), ("E-mail", 34), ("Reply", 17), ("Reply from", 30), ("Reply subject", 45), ("Reference", 22), ("Link", 12)]
+COLUMNS = [("No", 5), ("Sent", 17), ("Employer", 40), ("Position", 45), ("E-mail", 34), ("Reply", 17), ("Reply from", 30), ("Reply subject", 45), ("Reply type", 16), ("Outcome", 13), ("Reference", 22), ("Link", 12)]
 HEADER_FILL = PatternFill("solid", fgColor="1F4E78")
 REPLY_FILL = PatternFill("solid", fgColor="C6EFCE")
 
@@ -35,6 +36,8 @@ def sent_applications(candidate: Candidate) -> list[dict]:
             "reply": status.get("reply_at", ""),
             "reply_from": status.get("reply_from", ""),
             "reply_subject": status.get("reply_subject", ""),
+            "reply_kind": reply_kind(status) or "",
+            "outcome": status.get("outcome", ""),
             "refnr": refnr,
         })
     return sorted(rows, key=lambda row: row["sent"])
@@ -52,7 +55,7 @@ def write_sent_list(candidate: Candidate, rows: list[dict], output_dir: Path = S
         cell.fill = HEADER_FILL
         sheet.column_dimensions[cell.column_letter].width = width
     for number, row in enumerate(rows, start=1):
-        sheet.append([number, _when(row["sent"]), row["employer"], row["position"], row["email"], _when(row["reply"]), row["reply_from"], row["reply_subject"], row["refnr"], "open"])
+        sheet.append([number, _when(row["sent"]), row["employer"], row["position"], row["email"], _when(row["reply"]), row["reply_from"], row["reply_subject"], row["reply_kind"], row["outcome"], row["refnr"], "open"])
         link = sheet.cell(row=number + 1, column=len(COLUMNS))
         link.hyperlink = JOB_PAGE_URL.format(refnr=row["refnr"])
         link.font = Font(color="0563C1", underline="single")

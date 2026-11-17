@@ -15,7 +15,7 @@
   <div class="card">
     <h2 style="margin-top:0"><a href="/candidates/{{ s.candidate.id }}">{{ s.candidate.name }}</a></h2>
     <div class="muted">{{ s.candidate.domain }} · German {{ s.candidate.german_level }} · {{ s.candidate.status }}{% if s.auto_apply %} · <span class="ok">auto</span>{% endif %}</div>
-    <p><strong>{{ s.sent }}</strong> sent · <strong>{{ s.replies }}</strong> replies{% if s.errors %} · <span class="bad">{{ s.errors }} error(s)</span>{% endif %}</p>
+    <p><strong>{{ s.sent }}</strong> sent · <strong>{{ s.replies }}</strong> replies · <strong>{{ s.interviews }}</strong> interviews{% if s.errors %} · <span class="bad">{{ s.errors }} error(s)</span>{% endif %}</p>
     <div class="muted">Last sent: {{ s.last_sent or "never" }}</div>
     <div class="muted">Managed by {{ s.owner or "nobody" }}{% if s.created_by %} · created by {{ s.created_by }}{% endif %}</div>
   </div>

@@ -45,6 +45,10 @@ class ReplyLog:
                 (candidate_id, message_id, refnr, received, sender, subject, kind, snippet, done_at, done_at),
             )
 
+    def update_text(self, candidate_id: str, message_id: str, kind: str, snippet: str) -> None:
+        with self.connection:
+            self.connection.execute("UPDATE replies SET kind = ?, snippet = ? WHERE candidate = ? AND message_id = ?", (kind, snippet, candidate_id, message_id))
+
     def get(self, candidate_id: str, message_id: str) -> LoggedReply | None:
         row = self.connection.execute(f"SELECT {COLUMNS} FROM replies WHERE candidate = ? AND message_id = ?", (candidate_id, message_id)).fetchone()
         return LoggedReply(*row) if row else None

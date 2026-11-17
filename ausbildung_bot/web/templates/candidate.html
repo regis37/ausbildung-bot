@@ -15,7 +15,7 @@
 {% if notice in messages %}<div class="card {{ messages[notice][0] }}">{{ messages[notice][1] }}</div>{% endif %}
 <div class="card">
   <div class="muted">{{ summary.candidate.domain }} · German {{ summary.candidate.german_level }} · {{ summary.candidate.status }}</div>
-  <p><strong>{{ summary.sent }}</strong> sent · <strong>{{ summary.replies }}</strong> replies · last sent {{ summary.last_sent or "never" }}</p>
+  <p><strong>{{ summary.sent }}</strong> sent · <strong>{{ summary.replies }}</strong> replies · <strong>{{ summary.interviews }}</strong> interviews · last sent {{ summary.last_sent or "never" }}</p>
   <div class="muted">Managed by {{ summary.owner or "nobody" }}{% if summary.created_by %} · created by {{ summary.created_by }}{% endif %}</div>
   {% if states %}<div class="muted">States: {% for state, count in states %}{{ state }} {{ count }}{% if not loop.last %} · {% endif %}{% endfor %}</div>{% endif %}
 </div>
@@ -120,17 +120,45 @@
   </form>
 </div>
 
+<h2>Replies</h2>
+{% if replies %}
+<div class="card">
+<table>
+  <tr><th>Received</th><th>Type</th><th>From</th><th>Message</th><th>Forwarded</th></tr>
+  {% for reply in replies %}
+  <tr{% if not reply.automatic %} class="reply"{% endif %}>
+    <td>{{ when(reply.received) }}</td>
+    <td><span class="kind {{ reply.kind }}">{{ reply.kind.replace("_", " ") }}</span></td>
+    <td>{{ reply.sender }}</td>
+    <td><strong>{{ reply.subject }}</strong><div class="muted">{{ reply.snippet }}</div></td>
+    <td class="muted">{% if reply.forwarded_at and reply.forwarded_at.startswith("20") %}{{ when(reply.forwarded_at) }}{% elif reply.kind == "out_of_office" %}not needed{% else %}-{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% else %}<p class="muted">No reply recorded yet.</p>{% endif %}
+
 <h2>Applications sent</h2>
 {% if rows %}
 <div class="card">
+<p class="muted">{{ summary.interviews }} interview(s) · {{ summary.rejections }} rejection(s) · {{ summary.offers }} offer(s). The outcome is suggested from the replies and can be changed by hand.</p>
 <table>
-  <tr><th>Sent</th><th>Employer</th><th>Position</th><th>Reply</th><th>Ad</th></tr>
+  <tr><th>Sent</th><th>Employer</th><th>Position</th><th>Reply</th><th>Outcome</th><th>Ad</th></tr>
   {% for row in rows %}
-  <tr{% if row.reply %} class="reply"{% endif %}>
+  <tr{% if row.reply and row.reply_kind not in ("acknowledgement", "out_of_office") %} class="reply"{% endif %}>
     <td>{{ row.sent_label }}</td>
     <td>{{ row.employer }}<div class="muted">{{ row.email }}</div></td>
     <td>{{ row.position }}</td>
-    <td>{% if row.reply %}{{ row.reply_label }}<div class="muted">{{ row.reply_from }}<br>{{ row.reply_subject }}</div>{% endif %}</td>
+    <td>{% if row.reply %}<span class="kind {{ row.reply_kind }}">{{ row.reply_kind.replace("_", " ") }}</span> {{ row.reply_label }}<div class="muted">{{ row.reply_from }}<br>{{ row.reply_subject }}</div>{% endif %}</td>
+    <td>
+      <form class="inline" method="post" action="/candidates/{{ summary.candidate.id }}/applications/{{ row.refnr }}/outcome">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <select class="small" name="outcome" onchange="this.form.submit()">
+          {% for outcome in outcomes %}<option value="{{ outcome }}"{% if row.outcome == outcome %} selected{% endif %}>{{ outcome or "-" }}</option>{% endfor %}
+        </select>
+        <noscript><button class="small" type="submit">Save</button></noscript>
+      </form>
+    </td>
     <td><a href="https://www.arbeitsagentur.de/jobsuche/jobdetail/{{ row.refnr }}" target="_blank" rel="noopener">open</a></td>
   </tr>
   {% endfor %}

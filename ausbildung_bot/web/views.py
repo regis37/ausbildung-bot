@@ -2,8 +2,10 @@ from collections import Counter
 from datetime import datetime
 
 from ..config import Candidate
+from ..reply_kinds import AUTOMATIC_KINDS, OUTCOMES
 from ..sent import sent_applications
 from ..services.access import Ownership
+from ..services.reply_log import ReplyLog, reply_kind
 from ..storage import Storage
 
 LOG_TAIL_LINES = 400
@@ -29,7 +31,10 @@ def candidate_summary(store: Storage, candidate: Candidate, ownership: Ownership
         "owner": names.get(ownership.owner_id, "") if ownership and ownership.owner_id else "",
         "created_by": names.get(ownership.created_by, "") if ownership else "",
         "sent": len(sent),
-        "replies": sum(1 for s in sent if s.get("reply_at")),
+        "replies": sum(1 for s in sent if s.get("reply_at") and reply_kind(s) not in AUTOMATIC_KINDS),
+        "interviews": sum(1 for s in sent if s.get("outcome") == "interview"),
+        "rejections": sum(1 for s in sent if s.get("outcome") == "rejected"),
+        "offers": sum(1 for s in sent if s.get("outcome") in ("offer", "accepted")),
         "last_sent": when(last),
         "errors": sum(1 for s in statuses.values() if s.get("state") == "error"),
     }
@@ -51,7 +56,9 @@ def candidate_detail(store: Storage, candidate: Candidate) -> dict:
         row["sent_label"] = when(row["sent"])
         row["reply_label"] = when(row["reply"])
     states = Counter(s.get("state", "?") for s in store.statuses(candidate.id).values())
-    return {"rows": rows, "states": sorted(states.items()), "log": log_lines(store, candidate.id)}
+    reply_log = ReplyLog.of(store)
+    replies = reply_log.for_candidate(candidate.id) if reply_log else []
+    return {"rows": rows, "states": sorted(states.items()), "log": log_lines(store, candidate.id), "replies": replies, "outcomes": OUTCOMES, "when": when}
 
 
 def run_status(store: Storage) -> dict:

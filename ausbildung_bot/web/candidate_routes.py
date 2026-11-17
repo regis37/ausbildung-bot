@@ -5,6 +5,7 @@ from .. import storage
 from ..candidates import FEDERAL_STATES, LANGUAGE_LEVELS, MAIL_PROVIDERS
 from ..config import load_domains
 from ..mail import check_login
+from ..reply_kinds import OUTCOMES
 from ..services import audit
 from ..services import profiles
 from ..services.secrets import MailSecrets, MissingKey, has_password
@@ -138,6 +139,17 @@ def test_mail(request: Request, candidate_id: str, csrf: str = Form(""), user: U
     else:
         audit.record(auth.connection(), user.id, "mail_test_ok", candidate_id)
     return RedirectResponse(f"/candidates/{candidate_id}?notice={result}", status_code=303)
+
+
+@router.post("/candidates/{candidate_id}/applications/{refnr}/outcome")
+def set_outcome(request: Request, candidate_id: str, refnr: str, outcome: str = Form(""), csrf: str = Form(""), user: User = Depends(auth.require_user)):
+    accessible(user, candidate_id)
+    auth.check_csrf(request, csrf)
+    if outcome not in OUTCOMES or refnr not in store().statuses(candidate_id):
+        raise HTTPException(400)
+    store().update_status(candidate_id, refnr, outcome=outcome or None, outcome_by=user.name)
+    audit.record(auth.connection(), user.id, "outcome_set", candidate_id, f"{refnr}: {outcome or 'none'}")
+    return RedirectResponse(f"/candidates/{candidate_id}", status_code=303)
 
 
 @router.post("/candidates/{candidate_id}/delete")

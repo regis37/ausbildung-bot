@@ -364,6 +364,43 @@ def run_web(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_classify_replies(args: argparse.Namespace) -> int:
+    from collections import Counter
+
+    from .reply_kinds import classify
+    from .services.reply_log import ReplyLog, status_values
+
+    from .replies import read_texts
+
+    store = storage.current()
+    reply_log = ReplyLog.of(store)
+    env = runtime_env() if args.fetch else {}
+    kinds = Counter()
+    for candidate in store.candidates():
+        replied = {refnr: status for refnr, status in store.statuses(candidate.id).items() if status.get("reply_subject")}
+        texts = {}
+        if args.fetch and env.get(password_key(candidate.id)) and replied:
+            wanted = [(refnr, status.get("reply_from", ""), status["reply_at"]) for refnr, status in replied.items() if status.get("reply_from")]
+            try:
+                texts = read_texts(candidate, env[password_key(candidate.id)], wanted)
+            except Exception as error:
+                log(f"classify-replies: {candidate.id}: mailbox not read ({type(error).__name__}: {error})")
+        for refnr, status in replied.items():
+            snippet, automatic = texts.get(refnr, ("", False))
+            kind = classify(status["reply_subject"], snippet, automatic) if refnr in texts else status.get("reply_kind") or classify(status["reply_subject"])
+            kinds[kind] += 1
+            base = {k: v for k, v in status.items() if k != "reply_kind"} if refnr in texts else status
+            values = status_values(base, status["reply_at"], status.get("reply_from", ""), status["reply_subject"], kind)
+            if values:
+                store.update_status(candidate.id, refnr, **values)
+            if reply_log:
+                reply_log.record(candidate.id, f"status:{refnr}", refnr, status["reply_at"], status.get("reply_from", ""), status["reply_subject"], kind, snippet, "before forwarding existed")
+                if refnr in texts:
+                    reply_log.update_text(candidate.id, f"status:{refnr}", kind, snippet)
+    log(f"classify-replies: {sum(kinds.values())} replies ({', '.join(f'{k} {v}' for k, v in sorted(kinds.items())) or 'none'})")
+    return 0
+
+
 def run_import_mail_passwords(args: argparse.Namespace) -> int:
     from .mail import load_env
     from .services.secrets import MailSecrets
@@ -487,6 +524,8 @@ def main() -> int:
     web = sub.add_parser("web", help="start the web app (default: http://127.0.0.1:8000)")
     web.add_argument("--host", default="127.0.0.1")
     web.add_argument("--port", type=int, default=8000)
+    classify_replies = sub.add_parser("classify-replies", help="classify the replies received before reply types existed and suggest the outcomes (safe to run again)")
+    classify_replies.add_argument("--fetch", action="store_true", help="read the replies again in the mailboxes (read-only) to classify them by their text")
     sub.add_parser("import-mail-passwords", help="encrypt the MAIL_PASSWORD_ values of .env into the database (once)")
     backup = sub.add_parser("backup", help="copy data/bot.db to backups/bot-YYYY-MM-DD.db (safe while the bot runs) and keep the last 14")
     backup.add_argument("--dir", type=Path, help="backup folder (default: backups/ next to data/)")
@@ -522,6 +561,8 @@ def main() -> int:
         return run_web(args)
     if args.command == "backup":
         return run_backup(args)
+    if args.command == "classify-replies":
+        return run_classify_replies(args)
     if args.command == "import-mail-passwords":
         return run_import_mail_passwords(args)
     if args.command == "check-mail":

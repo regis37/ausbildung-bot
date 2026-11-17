@@ -140,6 +140,34 @@ def fetch_replies(candidate: Candidate, password: str, known: list[Application],
     return replies
 
 
+def read_texts(candidate: Candidate, password: str, wanted: list[tuple[str, str, str]]) -> dict[str, tuple[str, bool]]:
+    mailbox = candidate.mailbox or {}
+    address, host = mailbox.get("address", ""), IMAP_HOSTS.get(mailbox.get("provider") or "")
+    if not wanted or not address or not host:
+        return {}
+    found = {}
+    connection = imaplib.IMAP4_SSL(host)
+    try:
+        connection.login(address, password)
+        connection.select("INBOX", readonly=True)
+        for key, sender, received in wanted:
+            day = date.fromisoformat(received[:10])
+            status, data = connection.search(None, "FROM", f'"{sender}"', "SINCE", day.strftime("%d-%b-%Y"), "BEFORE", (day + timedelta(days=1)).strftime("%d-%b-%Y"))
+            numbers = data[0].split() if status == "OK" and data and data[0] else []
+            if not numbers:
+                continue
+            status, parts = connection.fetch(numbers[0], "(BODY.PEEK[])")
+            if status == "OK" and parts and isinstance(parts[0], tuple):
+                message = email.message_from_bytes(parts[0][1], policy=policy.default)
+                found[key] = (_snippet(message), is_automatic_header(message))
+    finally:
+        try:
+            connection.logout()
+        except Exception:
+            pass
+    return found
+
+
 def record_reply(candidate_id: str, reply: Reply) -> None:
     if reply.application is None:
         return
