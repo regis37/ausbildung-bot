@@ -10,7 +10,7 @@ import yaml
 from . import storage
 from .api import JobSearchClient
 from .applications import Application, build_pdf, candidate_documents, email_body, first_email, parse_offer, split_letter
-from .config import DATA_DIR, ROOT, Candidate
+from .config import CONFIG_DIR, DATA_DIR, Candidate
 from .history import History, employer_key
 from .letters import SelectedOffer, prepare_letters
 from .mail import build_message, build_text_message, load_env, password_key, save_eml, send_message
@@ -21,7 +21,7 @@ from .sent import sent_applications, write_sent_list
 from .templates import build_letter, load_template, template_path
 from .writer import DEFAULT_API_MODEL, SKIP_PREFIX, ApiWriter, generate_letter, letter_problems
 
-AUTOMATION_FILE = ROOT / "config" / "automation.yaml"
+AUTOMATION_FILE = CONFIG_DIR / "automation.yaml"
 LOG_FILE = DATA_DIR / "auto.log"
 DEFAULTS = {
     "daily_limit": 10,

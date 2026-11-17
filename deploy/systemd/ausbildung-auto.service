@@ -1,0 +1,21 @@
+[Unit]
+Description=ausbildung-bot automatic run (search, send, replies)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ausbildung
+Group=ausbildung
+WorkingDirectory=/opt/ausbildung-bot
+Environment=AUSBILDUNG_BOT_ROOT=/srv/ausbildung-bot
+Environment=TZ=Europe/Berlin
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/ausbildung-venv/bin/python -m ausbildung_bot auto
+TimeoutStartSec=2h
+MemoryMax=600M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/srv/ausbildung-bot

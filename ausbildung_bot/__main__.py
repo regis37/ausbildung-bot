@@ -359,7 +359,19 @@ def run_web(args: argparse.Namespace) -> int:
 
     from .web import create_app
 
-    uvicorn.run(create_app(), host=args.host, port=args.port, log_level="warning")
+    uvicorn.run(create_app(), host=args.host, port=args.port, log_level="warning", proxy_headers=True, forwarded_allow_ips="127.0.0.1")
+    return 0
+
+
+def run_backup(args: argparse.Namespace) -> int:
+    from .storage.backup import backup_database
+
+    database = storage.database_path()
+    if not database.exists():
+        print(f"No database {database}: nothing to back up")
+        return 1
+    path = backup_database(database, args.dir or database.parent.parent / "backups", date.today(), args.keep)
+    log(f"backup: {path}")
     return 0
 
 
@@ -453,6 +465,9 @@ def main() -> int:
     web = sub.add_parser("web", help="start the web app (default: http://127.0.0.1:8000)")
     web.add_argument("--host", default="127.0.0.1")
     web.add_argument("--port", type=int, default=8000)
+    backup = sub.add_parser("backup", help="copy data/bot.db to backups/bot-YYYY-MM-DD.db (safe while the bot runs) and keep the last 14")
+    backup.add_argument("--dir", type=Path, help="backup folder (default: backups/ next to data/)")
+    backup.add_argument("--keep", type=int, default=14, help="number of daily backups kept")
     check = sub.add_parser("check-mail", help="test the SMTP login of every candidate mailbox, sends nothing")
     check.add_argument("--candidate", help="only this candidate id")
     cv = sub.add_parser("cv", help="generate documents/<id>/01_Lebenslauf.pdf from the profile's cv section")
@@ -482,6 +497,8 @@ def main() -> int:
         return run_create_admin(args)
     if args.command == "web":
         return run_web(args)
+    if args.command == "backup":
+        return run_backup(args)
     if args.command == "check-mail":
         return run_check_mail(args)
     if args.command == "auto":

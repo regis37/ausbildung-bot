@@ -1,0 +1,25 @@
+[Unit]
+Description=ausbildung-bot web app
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ausbildung
+Group=ausbildung
+WorkingDirectory=/opt/ausbildung-bot
+Environment=AUSBILDUNG_BOT_ROOT=/srv/ausbildung-bot
+Environment=WEB_HTTPS=1
+Environment=TZ=Europe/Berlin
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/ausbildung-venv/bin/python -m ausbildung_bot web --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=5
+MemoryMax=300M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/srv/ausbildung-bot
+
+[Install]
+WantedBy=multi-user.target

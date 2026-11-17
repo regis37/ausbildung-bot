@@ -1,0 +1,16 @@
+[Unit]
+Description=ausbildung-bot daily database backup
+
+[Service]
+Type=oneshot
+User=ausbildung
+Group=ausbildung
+WorkingDirectory=/opt/ausbildung-bot
+Environment=AUSBILDUNG_BOT_ROOT=/srv/ausbildung-bot
+Environment=TZ=Europe/Berlin
+ExecStart=/opt/ausbildung-venv/bin/python -m ausbildung_bot backup
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/srv/ausbildung-bot

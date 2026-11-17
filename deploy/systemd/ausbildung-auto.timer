@@ -1,0 +1,12 @@
+[Unit]
+Description=ausbildung-bot automatic runs, 4 times a day (Berlin time)
+
+[Timer]
+OnCalendar=*-*-* 08:30:00 Europe/Berlin
+OnCalendar=*-*-* 11:30:00 Europe/Berlin
+OnCalendar=*-*-* 15:30:00 Europe/Berlin
+OnCalendar=*-*-* 20:00:00 Europe/Berlin
+Persistent=true
+
+[Install]
+WantedBy=timers.target

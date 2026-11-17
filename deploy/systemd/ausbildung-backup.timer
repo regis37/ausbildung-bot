@@ -1,0 +1,9 @@
+[Unit]
+Description=ausbildung-bot daily database backup at 03:15 (Berlin time)
+
+[Timer]
+OnCalendar=*-*-* 03:15:00 Europe/Berlin
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -5,13 +5,15 @@ from pathlib import Path
 
 import yaml
 
-ROOT = Path(os.environ.get("AUSBILDUNG_BOT_ROOT") or Path(__file__).resolve().parent.parent).resolve()
+CODE_DIR = Path(__file__).resolve().parent.parent
+CONFIG_DIR = CODE_DIR / "config"
+ROOT = Path(os.environ.get("AUSBILDUNG_BOT_ROOT") or CODE_DIR).resolve()
 CANDIDATES_DIR = ROOT / "candidates"
-SCORING_FILE = ROOT / "config" / "scoring.yaml"
+SCORING_FILE = CONFIG_DIR / "scoring.yaml"
 DATA_DIR = ROOT / "data"
 OUTPUT_DIR = ROOT / "output"
 DOCUMENTS_DIR = ROOT / "documents"
-OCCUPATIONS_FILE = ROOT / "config" / "occupations.yaml"
+OCCUPATIONS_FILE = CONFIG_DIR / "occupations.yaml"
 
 
 @dataclass

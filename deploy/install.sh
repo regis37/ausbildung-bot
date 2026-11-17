@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ARCHIVE="${1:?usage: install.sh <release.tar.gz>}"
+APP=/opt/ausbildung-bot
+VENV=/opt/ausbildung-venv
+DATA=/srv/ausbildung-bot
+SERVICE_USER=ausbildung
+PYTHON="$VENV/bin/python"
+
+echo "== service account and data folders"
+id "$SERVICE_USER" >/dev/null 2>&1 || sudo useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin "$SERVICE_USER"
+sudo mkdir -p "$DATA"/{data,candidates,templates,documents,letters,output,backups}
+sudo chown -R "$SERVICE_USER:$SERVICE_USER" "$DATA"
+sudo chmod 750 "$DATA"
+
+echo "== code: unpack the new release next to the current one, then swap"
+sudo rm -rf "$APP.new"
+sudo mkdir -p "$APP.new"
+sudo tar -xzf "$ARCHIVE" -C "$APP.new"
+
+echo "== Python packages"
+[ -x "$PYTHON" ] || sudo python3 -m venv "$VENV"
+sudo "$PYTHON" -m pip install -q --upgrade pip
+sudo "$PYTHON" -m pip install -q -r "$APP.new/requirements.txt"
+
+sudo rm -rf "$APP.old"
+[ -d "$APP" ] && sudo mv "$APP" "$APP.old"
+sudo mv "$APP.new" "$APP"
+
+echo "== database"
+if [ ! -f "$DATA/data/bot.db" ]; then
+    sudo -u "$SERVICE_USER" env AUSBILDUNG_BOT_ROOT="$DATA" bash -c "cd '$APP' && '$PYTHON' -c 'from ausbildung_bot import storage; storage.SqliteStorage().close()'"
+    echo "empty database created"
+fi
+
+echo "== systemd services and timers"
+sudo install -m 644 "$APP"/deploy/systemd/* /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now ausbildung-backup.timer >/dev/null
+sudo systemctl enable ausbildung-web.service >/dev/null
+sudo systemctl restart ausbildung-web.service
+
+echo "== Caddy"
+sudo install -m 644 "$APP/deploy/Caddyfile" /etc/caddy/Caddyfile
+sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
+sudo systemctl reload caddy
+
+sleep 2
+systemctl is-active ausbildung-web.service
+curl -s -o /dev/null -w "local check: HTTP %{http_code}\n" http://127.0.0.1:8000/login
+echo "automatic runs: $(systemctl is-enabled ausbildung-auto.timer 2>/dev/null || echo disabled)"
+rm -f "$ARCHIVE"
