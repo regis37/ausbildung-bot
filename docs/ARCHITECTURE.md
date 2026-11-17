@@ -48,7 +48,7 @@ The business logic never reads or writes state files directly: it asks `storage.
 ## Secrets and personal data
 
 - Candidates give their **mailbox address and app password** (the 16-letter code from the 2-step verification settings), never the account password. It can be revoked in the account at any time.
-- Until step 4: `.env`. From step 4: encrypted in the database (master key in the server environment), never sent back to the browser: it can be replaced, not read.
+- Encrypted in the database with Fernet; the master key is `/etc/ausbildung-bot/master.key` (root:ausbildung 640), outside the data folder, so backups only hold ciphertext. Write-only in the app: it can be replaced, not read. `.env` is still read as a fallback.
 - Removing a candidate deletes their documents, password and history.
 
 ## Documents (step 4)

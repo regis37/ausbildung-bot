@@ -32,7 +32,13 @@ The app runs on `candidatures.regisafack.duckdns.org` (Ubuntu 22.04, 1 GB RAM): 
 | Read the bot log | `sudo tail -f /srv/ausbildung-bot/data/auto.log` |
 | Go back to the previous version | `sudo mv /opt/ausbildung-bot /opt/ausbildung-bot.bad && sudo mv /opt/ausbildung-bot.old /opt/ausbildung-bot && sudo systemctl restart ausbildung-web` |
 
-The automatic runs (`ausbildung-auto.timer`) are installed but only enabled at the switch-over, when the Windows scheduled task is disabled: never both at once.
+The automatic runs (`ausbildung-auto.timer`) run on the server since 2026-11-17; the PC stays paused (never `resume` it, or both would send).
+
+On the server, `ausbildung-bot <command>` runs any command of the Usage table as the service account (e.g. `ausbildung-bot check-mail`, `ausbildung-bot pause`).
+
+### Managing candidates in the app
+
+On a candidate page: **edit** the profile, set and **test** the mailbox app password (stored encrypted, never shown again; the key is `/etc/ausbildung-bot/master.key`, outside the data folder and its backups), upload the **documents** (PDF, 10 MB max; renamed to `01_Lebenslauf.pdf`, `02a_…`/`02b_…` for a translation, in the attachment order), the CV **photo**, edit the **letter template** with a preview on real offers, and turn **automatic sending** on (only once mailbox, password, documents and template are ready). New candidates start with sending off. Admins can delete a candidate and all its data.
 
 ### Automatic sending: on and off
 
@@ -153,6 +159,7 @@ On Linux/macOS use `source .venv/bin/activate` instead of `.venv\Scripts\activat
 | `python -m ausbildung_bot set-status --candidate <id> --refnr <ref> state=sent` | Changes the state of one application (any `key=value`), e.g. to mark a draft as sent by hand |
 | `python -m ausbildung_bot create-admin --email <e-mail> --name <name>` | Creates an administrator account for the web app (asks for the password) |
 | `python -m ausbildung_bot web` | Starts the web app on <http://127.0.0.1:8000> (`--host`, `--port`) |
+| `python -m ausbildung_bot import-mail-passwords` | Encrypts the `MAIL_PASSWORD_…` values of `.env` into the database (then remove them from `.env`) |
 | `python -m ausbildung_bot backup` | Copies `data/bot.db` to `backups/bot-YYYY-MM-DD.db` (consistent even while the bot runs), keeps the last 14 |
 | `python -m ausbildung_bot check-mail` | Tests the SMTP login of every candidate mailbox; sends nothing |
 | `python -m ausbildung_bot sent` | Lists the applications sent per candidate, oldest first, and writes `output/sent/<id>.xlsx` |

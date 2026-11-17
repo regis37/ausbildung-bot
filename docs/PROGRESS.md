@@ -8,7 +8,7 @@ Architecture : [ARCHITECTURE.md](ARCHITECTURE.md). Chaque étape a sa branche `s
 | 1 | SQLite et import des données existantes | `step-1-sqlite` | ✅ fusionnée |
 | 2 | Comptes, validation par l'admin, droits, tableau de bord en lecture | `step-2-web-auth` | ✅ fusionnée |
 | 3 | Serveur : HTTPS, le worker remplace le Task Scheduler | `step-3-deploy` | ✅ en production |
-| 4 | Gestion des candidats : boîte mail chiffrée, upload des documents, adresse de transfert | `step-4-candidates` | ⏳ à faire |
+| 4 | Gestion des candidats : boîte mail chiffrée, upload des documents, adresse de transfert | `step-4-candidates` | 🔄 code fusionné, déploiement à valider |
 | 5 | Transfert des réponses et suivi des statuts | `step-5-replies` | ⏳ à faire |
 
 Reporté : IA pour les lettres, React, Postgres, paiement.
@@ -71,6 +71,17 @@ Serveur Oracle Cloud gratuit (Ubuntu 22.04, 1 Go de RAM) qui héberge déjà le 
 - [x] Compte admin déjà présent (copié avec la base)
 - [ ] Vérifier le passage de 15:30 sur le serveur : `sudo tail /srv/ausbildung-bot/data/auto.log`
 - [ ] **À faire par Régis** (pas urgent, le PC est en pause) : supprimer la tâche Windows dans un PowerShell administrateur : `Unregister-ScheduledTask -TaskName "ausbildung-bot auto" -Confirm:$false`
+
+## Étape 4 : gestion des candidats
+
+Explications pour apprendre et pour les entretiens : `docs/etape-4-candidats.pdf`.
+
+- [x] 4a : créer (le créateur devient responsable), modifier (écriture atomique, partie `cv` conservée), activer seulement si tout est prêt, supprimer (admin, en retapant l'identifiant, efface tout)
+- [x] 4b : mot de passe d'application chiffré (Fernet, clé dans `/etc/ausbildung-bot`, hors des sauvegardes), jamais réaffiché, bouton de test limité, adresse de transfert enregistrée (utilisée à l'étape 5)
+- [x] 4c : documents téléversés vérifiés (PDF, 10 Mo), renommés selon la convention (`01_…`, `02a_…`/`02b_…`), ordre, remplacement, suppression, photo du CV
+- [x] 4d : modèle de lettre éditable avec aperçu ; l'aperçu reproduit au caractère près les 52 lettres envoyées avec le modèle actuel
+- [x] 206 tests ; essai dans le navigateur sur une copie des vraies données
+- [ ] Déployer (le système d'autorisations demande ton accord pour toucher au serveur de production), puis `ausbildung-bot import-mail-passwords`, `check-mail`, retrait des `MAIL_PASSWORD_` du `.env` du serveur
 
 ## Journal
 
