@@ -19,6 +19,21 @@ All commands are run in the project folder with the virtual environment active (
 
 Team members create their own account on the sign-up page; it stays blocked until an administrator approves it on the **Admin** page (a badge in the menu shows how many are waiting). An administrator sees every candidate; a member only sees the candidates assigned to them on the Admin page, unless they were given "sees all". Every account action is listed at the bottom of the Admin page. The app only shows data for now: candidates, applications sent, replies, the last log lines. Only reachable from this computer until step 3 (server with HTTPS).
 
+### Server (Oracle Cloud VM)
+
+The app runs on `candidatures.regisafack.duckdns.org` (Ubuntu 22.04, 1 GB RAM): code in `/opt/ausbildung-bot`, Python in `/opt/ausbildung-venv`, data in `/srv/ausbildung-bot` (owned by the `ausbildung` service account), Caddy in front for HTTPS. How and why it was set up: `docs/etape-3-deploiement.pdf` (not versioned, generated locally).
+
+| I want to… | Do this |
+|---|---|
+| Deploy the committed code | `powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1` |
+| Prepare a new server (updates, swap, venv, Caddy, firewall) | `ssh … 'bash -s' < deploy/server-setup.sh`, then open TCP 80 and 443 in the Oracle Security List |
+| See the web app status / logs | `systemctl status ausbildung-web`, `journalctl -u ausbildung-web -n 50` |
+| See the next runs | `systemctl list-timers 'ausbildung-*'` |
+| Read the bot log | `sudo tail -f /srv/ausbildung-bot/data/auto.log` |
+| Go back to the previous version | `sudo mv /opt/ausbildung-bot /opt/ausbildung-bot.bad && sudo mv /opt/ausbildung-bot.old /opt/ausbildung-bot && sudo systemctl restart ausbildung-web` |
+
+The automatic runs (`ausbildung-auto.timer`) are installed but only enabled at the switch-over, when the Windows scheduled task is disabled: never both at once.
+
 ### Automatic sending: on and off
 
 | I want to… | Do this |
@@ -138,6 +153,7 @@ On Linux/macOS use `source .venv/bin/activate` instead of `.venv\Scripts\activat
 | `python -m ausbildung_bot set-status --candidate <id> --refnr <ref> state=sent` | Changes the state of one application (any `key=value`), e.g. to mark a draft as sent by hand |
 | `python -m ausbildung_bot create-admin --email <e-mail> --name <name>` | Creates an administrator account for the web app (asks for the password) |
 | `python -m ausbildung_bot web` | Starts the web app on <http://127.0.0.1:8000> (`--host`, `--port`) |
+| `python -m ausbildung_bot backup` | Copies `data/bot.db` to `backups/bot-YYYY-MM-DD.db` (consistent even while the bot runs), keeps the last 14 |
 | `python -m ausbildung_bot check-mail` | Tests the SMTP login of every candidate mailbox; sends nothing |
 | `python -m ausbildung_bot sent` | Lists the applications sent per candidate, oldest first, and writes `output/sent/<id>.xlsx` |
 | `python -m ausbildung_bot check-replies` | Looks for employer replies in the candidate mailboxes and notifies `ALERT_TO` |
@@ -268,7 +284,9 @@ ausbildung-bot/
 ├── candidates/              Candidate profiles (YAML) — NOT versioned except example.yaml
 │   └── example.yaml         Template
 ├── templates/               Cover letter template per candidate (YAML) — NOT versioned except example.yaml
+├── deploy/                  Server: server-setup.sh, install.sh, Caddyfile, systemd/ (web, auto + timer, backup + timer)
 ├── scripts/
+│   ├── deploy.ps1           Ships the committed code to the server and runs deploy/install.sh
 │   ├── install-task.ps1     Installs the scheduled task (4 runs a day, wakes the computer)
 │   └── wake-test.ps1        Checks that the computer wakes up from sleep
 ├── config/

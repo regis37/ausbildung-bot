@@ -7,7 +7,7 @@ Architecture : [ARCHITECTURE.md](ARCHITECTURE.md). Chaque étape a sa branche `s
 | 0 | Couche de stockage (aucun changement de comportement) | `step-0-storage` | ✅ fusionnée |
 | 1 | SQLite et import des données existantes | `step-1-sqlite` | ✅ fusionnée |
 | 2 | Comptes, validation par l'admin, droits, tableau de bord en lecture | `step-2-web-auth` | ✅ fusionnée |
-| 3 | VPS : Docker, HTTPS, le worker remplace le Task Scheduler | `step-3-deploy` | ⏭️ prochaine |
+| 3 | Serveur : HTTPS, le worker remplace le Task Scheduler | `step-3-deploy` | 🔄 code fusionné, bascule à faire |
 | 4 | Gestion des candidats : boîte mail chiffrée, upload des documents, adresse de transfert | `step-4-candidates` | ⏳ à faire |
 | 5 | Transfert des réponses et suivi des statuts | `step-5-replies` | ⏳ à faire |
 
@@ -56,9 +56,23 @@ But : chacun ouvre l'app dans son navigateur, voit ses candidats ; toi tu vois t
 
 Reporté : mail à l'admin quand quelqu'un s'inscrit (il faut une boîte mail « application », étape 3) ; le badge sur le menu Admin le remplace pour l'instant.
 
+## Étape 3 : serveur
+
+Serveur Oracle Cloud gratuit (Ubuntu 22.04, 1 Go de RAM) qui héberge déjà le portfolio SSH (port 22). Choix : pas de Docker (trop gourmand pour 1 Go), venv Python + services systemd durcis + Caddy. Explications détaillées pour apprendre et pour les entretiens : `docs/etape-3-deploiement.pdf`.
+
+- [x] Inspection en lecture seule (portfolio sur 22, SSH sur 2222, pas de swap, fwupd 165 Mo)
+- [x] Code prêt pour Linux : `config/` reste avec le code, données dans `AUSBILDUNG_BOT_ROOT`, heure de Berlin, commande `backup`, IP réelle derrière le proxy
+- [x] Serveur préparé : 31 mises à jour + nouveau noyau, swap 2 Go, fwupd coupé, Python venv, Caddy, iptables 80/443 (redémarrage OK, portfolio revenu)
+- [x] App installée : compte `ausbildung`, `/opt` (code) + `/srv` (données privées), service web, sauvegarde quotidienne testée, déploiement en une commande (`scripts/deploy.ps1`) rejoué 3 fois
+- [x] Timer d'envoi installé mais **désactivé** (pas de double envoi)
+- [ ] **À faire par Régis** : console Oracle → Networking → Virtual Cloud Networks → VCN → Security Lists → Default → Add Ingress Rules : source `0.0.0.0/0`, TCP, ports `80` et `443`
+- [ ] Vérifier HTTPS sur https://candidatures.regisafack.duckdns.org
+- [ ] Bascule ensemble, entre deux passages : désactiver la tâche Windows, copier les données et `.env`, `check-mail`, activer le timer, créer le compte admin sur le serveur
+
 ## Journal
 
 - **2026-11-16** : architecture validée (équipe + validation des comptes par l'admin, VPS, modèles YAML, pas d'IA pour l'instant). Début de l'étape 0.
 - **2026-11-16** : étape 0 fusionnée dans `main`. Le passage de demain 08:30 sera le premier avec le nouveau code : vérifier `data/auto.log`.
 - **2026-11-16** : étape 1 fusionnée dans `main`. Migration des vraies données faite le soir même : le bot tourne sur `data/bot.db`.
 - **2026-11-16** : étape 2 fusionnée dans `main`. L'app tourne en local ; pas encore de compte créé sur la vraie base.
+- **2026-11-17** : premier vrai passage sur SQLite à 08:30 (8 envois, 0 erreur). Compte admin créé. Serveur préparé et app installée ; il reste l'ouverture des ports Oracle et la bascule.

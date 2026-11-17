@@ -12,7 +12,7 @@ Progress: [PROGRESS.md](PROGRESS.md).
 | Web | FastAPI + server-rendered pages (Jinja2 + HTMX) | No separate frontend to build and maintain |
 | Database | SQLite | One server, few users; one file to back up. Postgres only if ever needed |
 | Files | Documents, letters, PDFs and e-mails stay on disk | Binary files; the database only keeps their state |
-| Hosting | One EU VPS (~5 €/month), Docker Compose, Caddy (HTTPS) | Always on, replaces the laptop and the Task Scheduler; can host other apps on subdomains |
+| Hosting | Existing free Oracle Cloud VM (1 GB RAM): Python venv + hardened systemd services and timers, Caddy (HTTPS). No Docker: its daemon costs too much memory here | Always on, replaces the laptop and the Task Scheduler; other apps on other subdomains |
 | Processes | `web` (pages, login) and `worker` (search, send, replies), same database | A slow run never blocks the pages |
 | Letters | YAML templates, edited in the app with a preview | Free and controlled. AI later, through the existing writer switch (`writer.py`) |
 | CLI | Kept, on the same business logic | Scripts and debugging |
@@ -25,8 +25,7 @@ ausbildung_bot/
   core logic  api, scoring, templates, letters, pdf, mail, replies, auto (moved into core/ later)
   services/   (step 2+) users, permissions, candidate management
   web/        (step 2+) FastAPI app
-  worker/     (step 3) schedule: search, send, replies
-deploy/       (step 3) Dockerfile, compose, Caddyfile
+deploy/       server-setup.sh, install.sh, Caddyfile, systemd units (web, 4 daily runs, backup)
 ```
 
 The business logic never reads or writes state files directly: it asks `storage.current()`. `FileStorage` is the original files; `SqliteStorage` (`data/bot.db`, WAL mode so the web app and the worker can share it) is used as soon as the database exists, created by the one-time `migrate` command. Both pass the same test suite.

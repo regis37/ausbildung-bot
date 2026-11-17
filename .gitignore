@@ -11,3 +11,4 @@ letters/
 templates/*
 !templates/example.yaml
 data-backup*/
+docs/*.pdf
