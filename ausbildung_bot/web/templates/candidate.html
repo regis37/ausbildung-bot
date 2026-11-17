@@ -56,6 +56,12 @@
   </div>
 </div>
 
+<h2>Letter template</h2>
+<div class="card">
+  {% if ready["letter template"] %}<p class="ok">A template exists.</p>{% else %}<p class="bad">No template yet: automatic sending needs one.</p>{% endif %}
+  <a href="/candidates/{{ summary.candidate.id }}/template">{{ "Edit and preview" if ready["letter template"] else "Create from the example" }}</a>
+</div>
+
 <h2 id="documents">Documents</h2>
 <div class="card">
   {% if doc_error %}<p class="error">{{ doc_error }}</p>{% endif %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Letter template · {{ candidate.name }}{% endblock %}
+{% block content %}
+<h1>Letter template · <a href="/candidates/{{ candidate.id }}">{{ candidate.name }}</a></h1>
+{% if saved %}<div class="card ok">Template saved. The next automatic run uses it (the previous version is kept as a .bak file).</div>{% endif %}
+{% if not exists %}<div class="card bad">No template yet: this is the example. Replace the placeholder paragraphs with true facts from the CV, preview, then save.</div>{% endif %}
+{% for error in errors %}<p class="error">{{ error }}</p>{% endfor %}
+<form method="post" action="/candidates/{{ candidate.id }}/template">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="card">
+    <p class="muted">Placeholders: <code>{occupation}</code>, <code>{start}</code>, <code>{city}</code>, <code>{refnr}</code>. The salutation, the closing and the full name are added automatically. See the README section "Letter templates".</p>
+    <textarea name="text" rows="26" spellcheck="false" class="code">{{ text }}</textarea>
+  </div>
+  <div class="card">
+    <label for="refnr">Preview on an offer already downloaded</label>
+    {% if choices %}
+    <select id="refnr" name="refnr" style="max-width:100%">
+      {% for value, title in choices %}<option value="{{ value }}"{% if value == refnr %} selected{% endif %}>{{ title }} ({{ value }})</option>{% endfor %}
+    </select>
+    {% else %}<p class="muted">No downloaded offer yet for this candidate: the preview works after the first search.</p>{% endif %}
+    <div style="margin-top:12px">
+      <button class="primary" type="submit" name="action" value="preview">Preview</button>
+      <button class="primary" type="submit" name="action" value="save" style="margin-left:8px">Save</button>
+    </div>
+  </div>
+</form>
+{% if result %}
+<div class="card">
+  <h2 style="margin-top:0">{{ result.title }} <span class="muted">{{ result.employer }}</span></h2>
+  {% if result.error %}<p class="error">The template fails on this offer: {{ result.error }}</p>
+  {% elif result.skipped %}<p class="warn">This offer would be skipped: {{ result.skipped }}</p>
+  {% else %}
+    {% if result.problems %}{% for problem in result.problems %}<p class="error">{{ problem }}</p>{% endfor %}{% else %}<p class="ok">The letter passes all checks.</p>{% endif %}
+    <pre class="letter">{{ result.letter }}</pre>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}
