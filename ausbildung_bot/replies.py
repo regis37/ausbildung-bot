@@ -1,7 +1,7 @@
 import email
 import imaplib
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from email import policy
 from email.utils import parseaddr, parsedate_to_datetime
@@ -10,6 +10,7 @@ from pathlib import Path
 from . import storage
 from .config import Candidate
 from .mail import IMAP_HOSTS
+from .reply_kinds import classify, is_automatic_header
 
 APPLIED_STATES = ("sent", "drafted", "eml")
 FREE_MAIL_DOMAINS = {
@@ -18,6 +19,7 @@ FREE_MAIL_DOMAINS = {
 }
 REPLY_SUBJECT = re.compile(r"\bBewerbung|Vorstellungsgespräch|Einladung zum|Ihre Unterlagen|Absage|Zusage|Eingangsbestätigung", re.IGNORECASE)
 MAX_LOOKBACK_DAYS = 60
+QUOTE_START = re.compile(r"^\s*(?:-{2,}\s*(?:Ursprüngliche Nachricht|Original Message)|Von:|From:|Am .{5,80} schrieb|On .{5,80} wrote)", re.IGNORECASE | re.MULTILINE)
 
 
 @dataclass
@@ -36,6 +38,8 @@ class Reply:
     received: str
     snippet: str
     application: Application | None
+    kind: str = ""
+    raw: bytes = field(default=b"", repr=False)
 
 
 def _domain(address: str) -> str:
@@ -84,6 +88,9 @@ def _snippet(message: email.message.EmailMessage, limit: int = 700) -> str:
         return ""
     if part.get_content_type() == "text/html":
         text = re.sub(r"<[^>]+>", " ", text)
+    quoted = QUOTE_START.search(text)
+    if quoted and quoted.start() > 0:
+        text = text[: quoted.start()]
     text = re.sub(r"\s+", " ", text).strip()
     return text[:limit] + ("…" if len(text) > limit else "")
 
@@ -116,12 +123,15 @@ def fetch_replies(candidate: Candidate, password: str, known: list[Application],
             if not is_reply:
                 continue
             status, parts = connection.fetch(number, "(BODY.PEEK[])")
-            body = email.message_from_bytes(parts[0][1], policy=policy.default) if status == "OK" and parts and isinstance(parts[0], tuple) else header
+            raw = parts[0][1] if status == "OK" and parts and isinstance(parts[0], tuple) else b""
+            body = email.message_from_bytes(raw, policy=policy.default) if raw else header
             try:
                 received = parsedate_to_datetime(str(header.get("Date"))).replace(tzinfo=None).isoformat(timespec="minutes")
             except (TypeError, ValueError):
                 received = datetime.now().isoformat(timespec="minutes")
-            replies.append(Reply(message_id, sender, subject, received, _snippet(body), application))
+            snippet = _snippet(body)
+            kind = classify(subject, snippet, is_automatic_header(body))
+            replies.append(Reply(message_id, sender, subject, received, snippet, application, kind, raw))
     finally:
         try:
             connection.logout()
@@ -133,18 +143,27 @@ def fetch_replies(candidate: Candidate, password: str, known: list[Application],
 def record_reply(candidate_id: str, reply: Reply) -> None:
     if reply.application is None:
         return
+    from .services.reply_log import status_values
+
     store = storage.current()
     refnr = reply.application.folder.name
-    if store.status(candidate_id, refnr).get("reply_at"):
-        return
-    store.update_status(candidate_id, refnr, reply_at=reply.received, reply_from=reply.sender, reply_subject=reply.subject)
+    values = status_values(store.status(candidate_id, refnr), reply.received, reply.sender, reply.subject, reply.kind or classify(reply.subject, reply.snippet))
+    if values:
+        store.update_status(candidate_id, refnr, **values)
+
+
+KIND_LABELS = {"invitation": "Invitation", "rejection": "Rejection", "acknowledgement": "Acknowledgement", "out_of_office": "Out of office", "other": "Reply"}
+
+
+def kind_label(kind: str) -> str:
+    return KIND_LABELS.get(kind or "other", "Reply")
 
 
 def notification(candidate: Candidate, reply: Reply) -> tuple[str, str]:
     about = f"{reply.application.employer} ({reply.application.email})" if reply.application else "unknown (matched by subject)"
-    subject = f"ausbildung-bot: {candidate.name} received a reply from {reply.sender}"
+    subject = f"ausbildung-bot: {kind_label(reply.kind)} for {candidate.name} from {reply.sender}"
     body = "\n".join([
-        f"{candidate.name} received an e-mail that looks like a reply to an application.",
+        f"{candidate.name} received an e-mail that looks like a reply to an application ({kind_label(reply.kind).lower()}).",
         "",
         f"From: {reply.sender}",
         f"Date: {reply.received.replace('T', ' ')}",
@@ -154,6 +173,22 @@ def notification(candidate: Candidate, reply: Reply) -> tuple[str, str]:
         reply.snippet,
         "",
         f"Read and answer it in {candidate.name}'s mailbox ({(candidate.mailbox or {}).get('address', '')}).",
+    ])
+    return subject, body
+
+
+def forward_intro(candidate: Candidate, reply: Reply) -> tuple[str, str]:
+    about = f"{reply.application.employer} ({reply.application.email})" if reply.application else "matched by its subject"
+    subject = f"[{kind_label(reply.kind)}] {candidate.name}: {reply.subject}"
+    body = "\n".join([
+        f"Reply received by {candidate.name} ({(candidate.mailbox or {}).get('address', '')}), forwarded by ausbildung-bot.",
+        "",
+        f"From: {reply.sender}",
+        f"Date: {reply.received.replace('T', ' ')}",
+        f"Application: {about}",
+        f"Type: {kind_label(reply.kind)}",
+        "",
+        "The original e-mail, with its attachments, is attached. Answer from the candidate's mailbox so the employer sees the right sender.",
     ])
     return subject, body
 

@@ -13,9 +13,11 @@ from .applications import Application, build_pdf, candidate_documents, email_bod
 from .config import CONFIG_DIR, DATA_DIR, Candidate
 from .history import History, employer_key
 from .letters import SelectedOffer, prepare_letters
-from .mail import build_message, build_text_message, password_key, save_eml, send_message
+from .mail import build_forward, build_message, build_text_message, password_key, save_eml, send_message
 from .pdf import display_name
-from .replies import fetch_replies, notification, record_reply, sync_sent_drafts
+from .replies import fetch_replies, forward_intro, notification, record_reply, sync_sent_drafts
+from .reply_kinds import OUT_OF_OFFICE
+from .services.reply_log import ReplyLog
 from .services.secrets import runtime_env
 from .replies import applications as reply_applications
 from .sent import sent_applications, write_sent_list
@@ -333,6 +335,7 @@ def process_candidate(candidate: Candidate, history: History, writer, jobs: JobS
 
 def check_replies(candidates: list[Candidate], settings: dict, env: dict[str, str], today: date) -> None:
     store = storage.current()
+    reply_log = ReplyLog.of(store)
     for candidate in candidates:
         mailbox = candidate.mailbox or {}
         password = env.get(password_key(candidate.id))
@@ -349,19 +352,44 @@ def check_replies(candidates: list[Candidate], settings: dict, env: dict[str, st
         except Exception as error:
             log(f"replies: {candidate.id}: {type(error).__name__}: {error}")
             continue
-        recipient = env.get("ALERT_TO") or settings.get("alert_to")
+        alert_to = env.get("ALERT_TO") or settings.get("alert_to")
+        forward_to = candidate.profile.get("forward_to")
         for reply in replies:
             record_reply(candidate.id, reply)
-            log(f"replies: {candidate.id}: reply from {reply.sender} ({reply.subject})")
-            if recipient:
-                subject, body = notification(candidate, reply)
-                try:
-                    send_message(build_text_message(mailbox["address"], recipient, subject, body), mailbox.get("provider") or "", mailbox["address"], password)
-                except Exception as error:
-                    log(f"replies: {candidate.id}: notification not sent ({type(error).__name__}: {error}), retried next run")
-                    continue
-            known_ids.add(reply.message_id)
+            if reply_log:
+                refnr = reply.application.folder.name if reply.application else None
+                reply_log.record(candidate.id, reply.message_id, refnr, reply.received, reply.sender, reply.subject, reply.kind, reply.snippet)
+            log(f"replies: {candidate.id}: {reply.kind or 'reply'} from {reply.sender} ({reply.subject})")
+            delivered = True
+            if reply.kind != OUT_OF_OFFICE:
+                if forward_to and reply.raw:
+                    subject, body = forward_intro(candidate, reply)
+                    message = build_forward(mailbox["address"], forward_to, subject, body, reply.raw)
+                    delivered &= _deliver(reply_log, candidate, reply, "forwarded_at", message, password, f"forwarded to {forward_to}")
+                if alert_to:
+                    subject, body = notification(candidate, reply)
+                    message = build_text_message(mailbox["address"], alert_to, subject, body)
+                    delivered &= _deliver(reply_log, candidate, reply, "notified_at", message, password, "notification")
+            if delivered:
+                known_ids.add(reply.message_id)
         store.save_seen_replies(candidate.id, known_ids)
+
+
+def _deliver(reply_log: ReplyLog | None, candidate: Candidate, reply, column: str, message, password: str, label: str) -> bool:
+    logged = reply_log.get(candidate.id, reply.message_id) if reply_log else None
+    if logged and getattr(logged, column):
+        return True
+    mailbox = candidate.mailbox or {}
+    try:
+        send_message(message, mailbox.get("provider") or "", mailbox["address"], password)
+    except Exception as error:
+        log(f"replies: {candidate.id}: {label} not sent ({type(error).__name__}: {error}), retried next run")
+        return False
+    if reply_log:
+        reply_log.mark(candidate.id, reply.message_id, column)
+    if column == "forwarded_at":
+        log(f"replies: {candidate.id}: {label}")
+    return True
 
 
 def update_sent_lists(candidates: list[Candidate]) -> None:

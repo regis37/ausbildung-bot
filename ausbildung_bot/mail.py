@@ -77,6 +77,14 @@ def build_text_message(sender: str, recipient: str, subject: str, body: str) -> 
     return message
 
 
+def build_forward(sender: str, recipient: str, subject: str, intro: str, original: bytes) -> EmailMessage:
+    message = build_text_message(sender, recipient, subject, intro)
+    message.policy = policy.default
+    message.add_attachment(email.message_from_bytes(original, policy=policy.default))
+    message.policy = HEADER_POLICY
+    return message
+
+
 def check_login(provider: str, address: str, password: str) -> None:
     server = SMTP_HOSTS.get(provider)
     if not server:

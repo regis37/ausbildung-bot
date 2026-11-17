@@ -59,6 +59,19 @@ CREATE TABLE IF NOT EXISTS mailbox_secrets (
     updated_at TEXT NOT NULL,
     updated_by INTEGER
 );
+CREATE TABLE IF NOT EXISTS replies (
+    candidate TEXT NOT NULL,
+    message_id TEXT NOT NULL,
+    refnr TEXT,
+    received TEXT NOT NULL,
+    sender TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    snippet TEXT NOT NULL DEFAULT '',
+    forwarded_at TEXT,
+    notified_at TEXT,
+    PRIMARY KEY (candidate, message_id)
+);
 CREATE TABLE IF NOT EXISTS audit_log (
     id INTEGER PRIMARY KEY,
     at TEXT NOT NULL,

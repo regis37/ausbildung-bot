@@ -1,0 +1,124 @@
+import email
+from datetime import date
+from email import policy
+
+import pytest
+
+from ausbildung_bot import auto, storage
+from ausbildung_bot.reply_kinds import classify, is_automatic_header
+from ausbildung_bot.replies import Application, Reply, _snippet
+from ausbildung_bot.services.reply_log import ReplyLog
+
+from test_auto import TODAY, make_candidate
+
+RAW = b"From: personal@klinik.de\r\nTo: maria@example.org\r\nSubject: Einladung\r\nMessage-ID: <m1@klinik.de>\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nGuten Tag, wir laden Sie zu einem Videogespraech ein.\r\n"
+
+
+@pytest.mark.parametrize("subject, text, automatic, expected", [
+    ("Einladung zum Vorstellungsgespräch", "", False, "invitation"),
+    ("AW: Bewerbung um einen Ausbildungsplatz", "gerne möchten wir Sie zu einem Kennenlerngespräch per Video einladen", False, "invitation"),
+    ("Ihre Bewerbung", "leider müssen wir Ihnen mitteilen, dass wir Ihre Bewerbung nicht berücksichtigen können", False, "rejection"),
+    ("Absage", "", False, "rejection"),
+    ("AW: Bewerbung", "Alle Ausbildungsplätze für 2027 sind bereits vergeben.", False, "rejection"),
+    ("Automatische Antwort: [EXTERN] Bewerbung um einen Ausbildungsplatz", "Vielen Dank für Ihre Nachricht.", False, "acknowledgement"),
+    ("Eingangsbestätigung Ihrer Bewerbung", "", False, "acknowledgement"),
+    ("Re: Bewerbung", "Ich bin bis zum 20.11. nicht im Büro und ab dem 21.11. wieder erreichbar.", True, "out_of_office"),
+    ("AW: Bewerbung", "Bitte senden Sie uns noch Ihr Zeugnis.", False, "other"),
+    ("AW: Bewerbung", "Über eine Einladung zu einem Online-Gespräch würde ich mich sehr freuen.", False, "other"),
+])
+def test_classify(subject, text, automatic, expected):
+    assert classify(subject, text, automatic) == expected
+
+
+def test_automatic_headers():
+    assert is_automatic_header({"Auto-Submitted": "auto-replied"})
+    assert not is_automatic_header({"Auto-Submitted": "no"})
+    assert is_automatic_header({"X-Autoreply": "yes"})
+    assert not is_automatic_header({"Precedence": "bulk"})
+
+
+def test_snippet_drops_the_quoted_application():
+    message = email.message_from_string("Content-Type: text/plain\n\nVielen Dank, wir melden uns.\n\nVon: Maria\nGesendet: Montag\nÜber eine Einladung würde ich mich freuen.", policy=policy.default)
+    assert _snippet(message) == "Vielen Dank, wir melden uns."
+
+
+@pytest.fixture
+def replies_setup(temporary_storage, tmp_path, monkeypatch):
+    if not isinstance(temporary_storage, storage.SqliteStorage):
+        pytest.skip("the reply log needs SQLite")
+    folder = temporary_storage.application_folder("test-maria", "r1")
+    folder.mkdir(parents=True)
+    temporary_storage.update_status("test-maria", "r1", state="sent", recipient="personal@klinik.de", sent_at="2026-10-20T08:00:00")
+    reply = Reply("<m1@klinik.de>", "personal@klinik.de", "Einladung", "2026-10-24T10:00", "wir laden Sie ein", Application(folder, "personal@klinik.de", "Klinik", "2026-10-20"), "invitation", RAW)
+    sent, failures = [], []
+
+    def send(message, *args):
+        if failures:
+            failures.pop()
+            raise OSError("network down")
+        sent.append(message)
+
+    monkeypatch.setattr(auto, "fetch_replies", lambda *args: [reply])
+    monkeypatch.setattr(auto, "sync_sent_drafts", lambda *args: [])
+    monkeypatch.setattr(auto, "send_message", send)
+    monkeypatch.setattr(auto, "LOG_FILE", tmp_path / "auto.log")
+    candidate = make_candidate(forward_to="family@example.org")
+    return temporary_storage, candidate, reply, sent, failures
+
+
+def run(candidate):
+    auto.check_replies([candidate], auto.DEFAULTS, {"MAIL_PASSWORD_TEST_MARIA": "x", "ALERT_TO": "me@example.org"}, TODAY)
+
+
+def test_reply_is_forwarded_once_with_the_original_attached(replies_setup):
+    store, candidate, reply, sent, failures = replies_setup
+    run(candidate)
+    forward, notice = sent
+    assert forward["To"] == "family@example.org" and forward["Subject"] == "[Invitation] Maria Test: Einladung"
+    attached = [part for part in forward.iter_attachments()]
+    assert attached[0].get_content_type() == "message/rfc822"
+    assert attached[0].get_content()["Message-ID"] == "<m1@klinik.de>"
+    assert notice["To"] == "me@example.org" and "Invitation" in notice["Subject"]
+    status = store.status("test-maria", "r1")
+    assert status["reply_kind"] == "invitation" and status["outcome"] == "interview" and status["outcome_by"] == "reply"
+    logged = ReplyLog(store).for_candidate("test-maria")[0]
+    assert logged.forwarded_at and logged.notified_at and logged.refnr == "r1"
+    assert store.seen_replies("test-maria") == {"<m1@klinik.de>"}
+
+
+def test_failed_notification_is_retried_without_forwarding_twice(replies_setup):
+    store, candidate, reply, sent, failures = replies_setup
+    failed_once = []
+
+    def notification_fails_once(message, *args):
+        if message["To"] == "me@example.org" and not failed_once:
+            failed_once.append(message)
+            raise OSError("network down")
+        sent.append(message)
+
+    auto.send_message, original = notification_fails_once, auto.send_message
+    try:
+        run(candidate)
+        assert [m["To"] for m in sent] == ["family@example.org"] and store.seen_replies("test-maria") == set()
+        run(candidate)
+        assert [m["To"] for m in sent] == ["family@example.org", "me@example.org"]
+        assert store.seen_replies("test-maria") == {"<m1@klinik.de>"}
+    finally:
+        auto.send_message = original
+
+
+def test_out_of_office_is_neither_forwarded_nor_notified(replies_setup):
+    store, candidate, reply, sent, failures = replies_setup
+    reply.kind = "out_of_office"
+    run(candidate)
+    assert sent == [] and store.seen_replies("test-maria") == {"<m1@klinik.de>"}
+    assert ReplyLog(store).for_candidate("test-maria")[0].kind == "out_of_office"
+
+
+def test_a_rejection_after_an_acknowledgement_wins_but_a_manual_outcome_stays(replies_setup):
+    from ausbildung_bot.services.reply_log import status_values
+    status = {"reply_at": "2026-10-21T09:00", "reply_subject": "Eingangsbestätigung", "reply_kind": "acknowledgement"}
+    assert status_values(status, "2026-10-25T09:00", "x@klinik.de", "Absage", "rejection") == {"reply_kind": "rejection", "outcome": "rejected", "outcome_by": "reply"}
+    assert status_values(status | {"outcome": "offer"}, "2026-10-25T09:00", "x@klinik.de", "Absage", "rejection") == {"reply_kind": "rejection"}
+    assert status_values({"reply_at": "x", "reply_kind": "invitation", "outcome": "interview"}, "y", "z", "Eingangsbestätigung", "acknowledgement") == {}
+    assert status_values({"reply_at": "x", "reply_kind": "invitation"}, "y", "z", "Eingangsbestätigung", "acknowledgement") == {"outcome": "interview", "outcome_by": "reply"}
