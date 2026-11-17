@@ -371,12 +371,49 @@ sudo mv /opt/ausbildung-bot.old /opt/ausbildung-bot
 sudo systemctl restart ausbildung-web
 """)
 
-h1("6. Ce qui reste à faire")
-bullets([
-    "<b>Console Oracle</b> : ouvrir 80 et 443 dans la Security List (section 3.7). Ensuite, Caddy obtient le certificat tout seul et l'app est en ligne sur https://candidatures.regisafack.duckdns.org.",
-    "<b>La bascule</b>, entre deux passages : désactiver la tâche Windows, copier les données (base, profils, modèles, documents, lettres, .env) vers /srv/ausbildung-bot, tester les boîtes mail avec check-mail, puis activer le timer d'envoi. Une seule machine envoie à la fois.",
-    "Créer le compte administrateur sur le serveur (la base y est encore vide).",
-])
+h1("6. La bascule : passer du PC au serveur sans doublon")
+p("Le risque principal de toute la migration : que le PC et le serveur envoient en même temps, et qu'un employeur reçoive deux fois la même candidature. La bascule a été faite le 17 novembre à 13:10, entre le passage de 11:30 et celui de 15:30.")
+step("6.1", "Geler la source",
+     "Arrêter les envois sur le PC avant de copier quoi que ce soit.",
+     """
+python -m ausbildung_bot pause        # sur le PC : effet immédiat, sans droits admin
+""",
+     ["On fige d'abord l'ancien système : plus rien ne change dans sa base pendant la copie.",
+      "J'ai utilisé la commande pause de l'application plutôt que de désactiver la tâche Windows : elle ne demande pas de droits administrateur et agit tout de suite. La tâche Windows peut être supprimée plus tard, à tête reposée."])
+step("6.2", "Copier les données de façon cohérente",
+     "Transférer la base, les fichiers et les secrets, sans corruption et sans exposer le mot de passe des boîtes mail.",
+     """
+python -m ausbildung_bot backup --dir <dossier>      # copie cohérente de bot.db
+tar -cf - candidates templates documents letters | ssh serveur 'sudo tar -xf - -C /srv/ausbildung-bot'
+ssh serveur 'sudo install -o ausbildung -m 600 /dev/stdin /srv/ausbildung-bot/.env' < .env
+""",
+     ["La base est copiée avec l'API de sauvegarde SQLite, pas en copiant le fichier : la copie est cohérente.",
+      "Les dossiers passent dans un flux tar à travers SSH : un seul transfert chiffré, sans fichier intermédiaire (664 Mo en 2 minutes).",
+      "Le .env arrive directement avec les bons droits (600, propriétaire ausbildung), grâce à install. Il n'est jamais affiché ni écrit ailleurs."])
+step("6.3", "Prouver que la copie est identique",
+     "Ne pas se contenter de « la copie s'est bien passée » : comparer.",
+     """
+# même script lancé sur le PC et sur le serveur
+empreinte = sha256(historique), sha256(statuts par candidat), nombre d'envois,
+            documents joints, modèle de lettre présent, réponses déjà vues
+diff empreinte-pc.json empreinte-serveur.json   -> identiques
+""",
+     ["Une empreinte (hash) résume des milliers de lignes en quelques caractères : si un seul statut diffère, le hash change.",
+      "Résultat : 52 et 51 candidatures envoyées, mêmes documents, même historique (16 968 offres) des deux côtés."],
+     interview="« Pour la migration, j'ai comparé une empreinte des données calculée des deux côtés avec le même script, plutôt que de faire confiance au transfert. »")
+step("6.4", "Tester avant d'activer, puis activer",
+     "Vérifier que le serveur peut se connecter aux boîtes mail, puis lui confier les envois.",
+     """
+python -m ausbildung_bot check-mail          # SMTP : Gmail OK, Yahoo OK
+(test IMAP en lecture seule)                  # lecture des réponses OK
+python -m ausbildung_bot resume              # la base copiée était en pause
+sudo systemctl enable --now ausbildung-auto.timer   # prochain passage 15:30
+""",
+     ["Les connexions SMTP (envoi) et IMAP (lecture des réponses) ont été testées depuis l'IP du serveur, sans rien envoyer ni marquer comme lu.",
+      "Détail piège : la base copiée contenait l'état « en pause » du PC. Il fallait donc reprendre les envois sur le serveur, et seulement là.",
+      "Ordre volontaire : pause à la source, copie, vérification, test, puis activation. À aucun moment les deux machines n'ont été actives ensemble.",
+      "Le compte administrateur de l'app web était dans la base : il a suivi tout seul."])
+box("Retour arrière possible", "Si le serveur posait problème : désactiver le timer (systemctl disable --now ausbildung-auto.timer), recopier la base du serveur vers le PC, puis python -m ausbildung_bot resume sur le PC. Les données du PC n'ont pas été supprimées.", "#FFF7E6")
 
 h1("7. Questions d'entretien probables")
 qa = [

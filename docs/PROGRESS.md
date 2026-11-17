@@ -7,7 +7,7 @@ Architecture : [ARCHITECTURE.md](ARCHITECTURE.md). Chaque étape a sa branche `s
 | 0 | Couche de stockage (aucun changement de comportement) | `step-0-storage` | ✅ fusionnée |
 | 1 | SQLite et import des données existantes | `step-1-sqlite` | ✅ fusionnée |
 | 2 | Comptes, validation par l'admin, droits, tableau de bord en lecture | `step-2-web-auth` | ✅ fusionnée |
-| 3 | Serveur : HTTPS, le worker remplace le Task Scheduler | `step-3-deploy` | 🔄 code fusionné, bascule à faire |
+| 3 | Serveur : HTTPS, le worker remplace le Task Scheduler | `step-3-deploy` | ✅ en production |
 | 4 | Gestion des candidats : boîte mail chiffrée, upload des documents, adresse de transfert | `step-4-candidates` | ⏳ à faire |
 | 5 | Transfert des réponses et suivi des statuts | `step-5-replies` | ⏳ à faire |
 
@@ -65,9 +65,12 @@ Serveur Oracle Cloud gratuit (Ubuntu 22.04, 1 Go de RAM) qui héberge déjà le 
 - [x] Serveur préparé : 31 mises à jour + nouveau noyau, swap 2 Go, fwupd coupé, Python venv, Caddy, iptables 80/443 (redémarrage OK, portfolio revenu)
 - [x] App installée : compte `ausbildung`, `/opt` (code) + `/srv` (données privées), service web, sauvegarde quotidienne testée, déploiement en une commande (`scripts/deploy.ps1`) rejoué 3 fois
 - [x] Timer d'envoi installé mais **désactivé** (pas de double envoi)
-- [ ] **À faire par Régis** : console Oracle → Networking → Virtual Cloud Networks → VCN → Security Lists → Default → Add Ingress Rules : source `0.0.0.0/0`, TCP, ports `80` et `443`
-- [ ] Vérifier HTTPS sur https://candidatures.regisafack.duckdns.org
-- [ ] Bascule ensemble, entre deux passages : désactiver la tâche Windows, copier les données et `.env`, `check-mail`, activer le timer, créer le compte admin sur le serveur
+- [x] Ports 80/443 ouverts dans la Security List Oracle (par Régis)
+- [x] HTTPS en ligne : https://candidatures.regisafack.duckdns.org (Let's Encrypt, valide jusqu'au 15.02.2027, renouvellement automatique), en-têtes de sécurité, port 8000 fermé depuis Internet
+- [x] Bascule le 17.11 à 13:10 : PC en pause, copie cohérente de la base + profils, modèles, documents, lettres (664 Mo) + `.env` (600), empreinte serveur identique au PC, SMTP et IMAP OK pour les deux boîtes, `resume` sur le serveur, timer activé (premier passage serveur à 15:30)
+- [x] Compte admin déjà présent (copié avec la base)
+- [ ] Vérifier le passage de 15:30 sur le serveur : `sudo tail /srv/ausbildung-bot/data/auto.log`
+- [ ] **À faire par Régis** (pas urgent, le PC est en pause) : supprimer la tâche Windows dans un PowerShell administrateur : `Unregister-ScheduledTask -TaskName "ausbildung-bot auto" -Confirm:$false`
 
 ## Journal
 
@@ -75,4 +78,4 @@ Serveur Oracle Cloud gratuit (Ubuntu 22.04, 1 Go de RAM) qui héberge déjà le 
 - **2026-11-16** : étape 0 fusionnée dans `main`. Le passage de demain 08:30 sera le premier avec le nouveau code : vérifier `data/auto.log`.
 - **2026-11-16** : étape 1 fusionnée dans `main`. Migration des vraies données faite le soir même : le bot tourne sur `data/bot.db`.
 - **2026-11-16** : étape 2 fusionnée dans `main`. L'app tourne en local ; pas encore de compte créé sur la vraie base.
-- **2026-11-17** : premier vrai passage sur SQLite à 08:30 (8 envois, 0 erreur). Compte admin créé. Serveur préparé et app installée ; il reste l'ouverture des ports Oracle et la bascule.
+- **2026-11-17** : premier vrai passage sur SQLite à 08:30 (8 envois, 0 erreur). Compte admin créé. Serveur préparé et app installée. Bascule à 13:10 : **le serveur envoie, le PC est en pause pour de bon.**
