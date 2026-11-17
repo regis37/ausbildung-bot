@@ -29,7 +29,7 @@ sudo rm -rf "$APP.old"
 sudo mv "$APP.new" "$APP"
 
 echo "== database"
-if [ ! -f "$DATA/data/bot.db" ]; then
+if ! sudo test -f "$DATA/data/bot.db"; then
     sudo -u "$SERVICE_USER" env AUSBILDUNG_BOT_ROOT="$DATA" bash -c "cd '$APP' && '$PYTHON' -c 'from ausbildung_bot import storage; storage.SqliteStorage().close()'"
     echo "empty database created"
 fi
@@ -46,7 +46,7 @@ sudo install -m 644 "$APP/deploy/Caddyfile" /etc/caddy/Caddyfile
 sudo -u caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 || sudo -u caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 sudo systemctl reload caddy
 
-sleep 2
+for attempt in 1 2 3 4 5 6 7 8 9 10; do curl -s -o /dev/null http://127.0.0.1:8000/login && break; sleep 1; done
 systemctl is-active ausbildung-web.service
 curl -s -o /dev/null -w "local check: HTTP %{http_code}\n" http://127.0.0.1:8000/login
 echo "automatic runs: $(systemctl is-enabled ausbildung-auto.timer 2>/dev/null || echo disabled)"
