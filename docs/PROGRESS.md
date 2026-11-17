@@ -9,7 +9,7 @@ Architecture : [ARCHITECTURE.md](ARCHITECTURE.md). Chaque étape a sa branche `s
 | 2 | Comptes, validation par l'admin, droits, tableau de bord en lecture | `step-2-web-auth` | ✅ fusionnée |
 | 3 | Serveur : HTTPS, le worker remplace le Task Scheduler | `step-3-deploy` | ✅ en production |
 | 4 | Gestion des candidats : boîte mail chiffrée, upload des documents, adresse de transfert | `step-4-candidates` | ✅ en production |
-| 5 | Transfert des réponses et suivi des statuts | `step-5-replies` | 🔄 code fusionné, déploiement à valider |
+| 5 | Transfert des réponses et suivi des statuts | `step-5-replies` | ✅ en production |
 
 Reporté : IA pour les lettres, React, Postgres, paiement.
 
@@ -93,7 +93,7 @@ Explications pour apprendre et pour les entretiens : `docs/etape-5-reponses.pdf`
 - [x] 5c : issue de chaque candidature (entretien, refus, offre, acceptée, retirée) proposée d'après les réponses, modifiable à la main ; les réponses automatiques ne comptent plus ; colonnes type et issue dans l'Excel
 - [x] `classify-replies` (et `--fetch`, lecture seule des boîtes) pour classer les 15 réponses reçues avant ; essai sur une copie des vraies données : Tracy passe de 11 « réponses » à 6 vraies réponses
 - [x] 237 tests
-- [ ] Déployer (ton accord), puis `ausbildung-bot classify-replies --fetch` sur le serveur
+- [x] Déployé le 17.11 (ton accord) ; `classify-replies --fetch` sur les 15 réponses réelles. La vérification à la main a révélé 2 erreurs puis 1 régression, corrigées et testées avant le dernier déploiement : **7 refus, 6 accusés de réception, 2 à traiter à la main** (Würzburg : postuler via le portail en ligne ; Krefeld : pièces manquantes), aucune invitation pour l'instant
 - [ ] **À faire par l'équipe** : renseigner l'adresse de transfert de chaque candidat (page candidat → edit)
 
 ## Journal
@@ -104,3 +104,4 @@ Explications pour apprendre et pour les entretiens : `docs/etape-5-reponses.pdf`
 - **2026-11-16** : étape 2 fusionnée dans `main`. L'app tourne en local ; pas encore de compte créé sur la vraie base.
 - **2026-11-17** : premier vrai passage sur SQLite à 08:30 (8 envois, 0 erreur). Compte admin créé. Serveur préparé et app installée. Bascule à 13:10 : **le serveur envoie, le PC est en pause pour de bon.**
 - **2026-11-17** : étape 4 en production à 14:03. Plus aucun mot de passe en clair sur le serveur.
+- **2026-11-17** : étape 5 en production. Les 15 réponses existantes sont classées ; 2 demandent une action (Würzburg, Krefeld).

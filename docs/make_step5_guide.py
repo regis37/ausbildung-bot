@@ -75,9 +75,27 @@ ausbildung-bot classify-replies --fetch    # relit les messages (lecture seule)
       "Une invitation pouvait se cacher dans ces 9. D'où l'option --fetch, qui relit chaque message dans la boîte mail en lecture seule (BODY.PEEK : rien n'est marqué comme lu) et le reclasse d'après son texte.",
       "La commande peut être relancée sans risque : elle ne touche jamais une issue choisie à la main, et les anciennes réponses sont marquées comme reçues « avant le transfert », donc jamais transférées après coup."])
 
+step("2.5", "Vérifier le classement sur les vraies réponses",
+     "Ne pas déployer des règles qui « passent les tests » mais se trompent sur la réalité.",
+     """
+1er essai    : 1 « invitation » qui était un accusé de réception
+               1 refus classé « autre »
+correction 1 : mot d'invitation ignoré après « keine » / « nicht »
+               nouvelle tournure de refus « nicht möglich, Ihre Bewerbung zu berücksichtigen »
+2e essai     : régression -> une demande de pièces manquantes classée « refus »
+               (« eine Online-Teilnahme ist leider nicht möglich » = une condition, pas un refus)
+correction 2 : règle trop large retirée ; la classification par le texte remplace celle par l'objet
+3e essai     : règles testées à blanc sur les 15 réponses du serveur, AVANT de déployer -> 15/15 justes
+""",
+     ["J'ai relu moi-même les extraits des 15 réponses et comparé avec le classement. Les tests automatiques passaient, mais ils ne contenaient que les cas auxquels j'avais pensé.",
+      "Chaque erreur réelle est devenue un test (reformulé, sans données personnelles). Ces cas ne peuvent plus revenir sans être signalés.",
+      "La régression m'a appris à <b>tester les nouvelles règles à blanc sur les vraies données avant de déployer</b> : j'ai copié le nouveau module dans /tmp sur le serveur et classé les 15 réponses sans rien modifier.",
+      "Les issues proposées à tort pendant les essais ont été corrigées automatiquement, car elles venaient d'une réponse et non d'un humain."],
+     interview="« Mes tests passaient, mais sur les vraies réponses j'avais deux erreurs, puis une régression en les corrigeant. J'ai transformé chaque cas réel en test et j'ai pris l'habitude de valider à blanc sur les données de production avant de déployer. »")
+
 h1("3. Comment j'ai vérifié")
 bullets([
-    "<b>237 tests automatiques</b>, dont 31 nouveaux : 10 classements sur des formulations réelles, la coupure des citations, le transfert avec l'original attaché, la reprise après panne sans doublon, l'absence ni transférée ni notifiée, la priorité entre réponses, l'issue manuelle préservée, les droits et le CSRF sur le changement d'issue.",
+    "<b>247 tests automatiques</b>, dont 41 nouveaux : 10 classements sur des formulations réelles, la coupure des citations, le transfert avec l'original attaché, la reprise après panne sans doublon, l'absence ni transférée ni notifiée, la priorité entre réponses, l'issue manuelle préservée, les droits et le CSRF sur le changement d'issue.",
     "<b>Sur une copie des vraies données</b> : rattrapage des 15 réponses existantes, puis affichage des pages des deux candidates.",
 ])
 
