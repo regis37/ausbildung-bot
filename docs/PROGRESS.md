@@ -94,7 +94,7 @@ Explications pour apprendre et pour les entretiens : `docs/etape-5-reponses.pdf`
 - [x] `classify-replies` (et `--fetch`, lecture seule des boîtes) pour classer les 15 réponses reçues avant ; essai sur une copie des vraies données : Tracy passe de 11 « réponses » à 6 vraies réponses
 - [x] 237 tests
 - [x] Déployé le 17.11 (ton accord) ; `classify-replies --fetch` sur les 15 réponses réelles. La vérification à la main a révélé 2 erreurs puis 1 régression, corrigées et testées avant le dernier déploiement : **7 refus, 6 accusés de réception, 2 à traiter à la main** (Würzburg : postuler via le portail en ligne ; Krefeld : pièces manquantes), aucune invitation pour l'instant
-- [ ] **À faire par l'équipe** : renseigner l'adresse de transfert de chaque candidat (page candidat → edit)
+- [x] Adresse de transfert renseignée pour les deux candidates (adresse Yahoo de Régis), le 17.11
 
 ## Journal
 
