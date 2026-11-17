@@ -70,7 +70,7 @@ Serveur Oracle Cloud gratuit (Ubuntu 22.04, 1 Go de RAM) qui héberge déjà le 
 - [x] Bascule le 17.11 à 13:10 : PC en pause, copie cohérente de la base + profils, modèles, documents, lettres (664 Mo) + `.env` (600), empreinte serveur identique au PC, SMTP et IMAP OK pour les deux boîtes, `resume` sur le serveur, timer activé (premier passage serveur à 15:30)
 - [x] Compte admin déjà présent (copié avec la base)
 - [ ] Vérifier le passage de 15:30 sur le serveur : `sudo tail /srv/ausbildung-bot/data/auto.log`
-- [ ] **À faire par Régis** (pas urgent, le PC est en pause) : supprimer la tâche Windows dans un PowerShell administrateur : `Unregister-ScheduledTask -TaskName "ausbildung-bot auto" -Confirm:$false`
+- [x] Tâche Windows « ausbildung-bot auto » supprimée le 17.11 (le PC reste en pause en plus, par sécurité)
 
 ## Étape 4 : gestion des candidats
 
