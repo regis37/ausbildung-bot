@@ -69,7 +69,7 @@ Serveur Oracle Cloud gratuit (Ubuntu 22.04, 1 Go de RAM) qui héberge déjà le 
 - [x] HTTPS en ligne : https://candidatures.regisafack.duckdns.org (Let's Encrypt, valide jusqu'au 15.02.2027, renouvellement automatique), en-têtes de sécurité, port 8000 fermé depuis Internet
 - [x] Bascule le 17.11 à 13:10 : PC en pause, copie cohérente de la base + profils, modèles, documents, lettres (664 Mo) + `.env` (600), empreinte serveur identique au PC, SMTP et IMAP OK pour les deux boîtes, `resume` sur le serveur, timer activé (premier passage serveur à 15:30)
 - [x] Compte admin déjà présent (copié avec la base)
-- [ ] Vérifier le passage de 15:30 sur le serveur : `sudo tail /srv/ausbildung-bot/data/auto.log`
+- [x] Passage de 15:30 vérifié (voir étape 4)
 - [x] Tâche Windows « ausbildung-bot auto » supprimée le 17.11 (le PC reste en pause en plus, par sécurité)
 
 ## Étape 4 : gestion des candidats
@@ -95,6 +95,7 @@ Explications pour apprendre et pour les entretiens : `docs/etape-5-reponses.pdf`
 - [x] 237 tests
 - [x] Déployé le 17.11 (ton accord) ; `classify-replies --fetch` sur les 15 réponses réelles. La vérification à la main a révélé 2 erreurs puis 1 régression, corrigées et testées avant le dernier déploiement : **7 refus, 6 accusés de réception, 2 à traiter à la main** (Würzburg : postuler via le portail en ligne ; Krefeld : pièces manquantes), aucune invitation pour l'instant
 - [x] Adresse de transfert renseignée pour les deux candidates (adresse Yahoo de Régis), le 17.11
+- [x] Passage de 20:00 vérifié le 17.11 (premier avec le transfert actif) : quota atteint pour les deux, donc aucun envoi ; relève des réponses sans erreur, aucune nouvelle réponse ; service terminé avec succès ; site, Caddy et portfolio actifs
 
 ## Journal
 
