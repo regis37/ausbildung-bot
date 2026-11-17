@@ -5,7 +5,7 @@ from ..reply_kinds import AUTOMATIC_KINDS, OUTCOME_FOR_KIND, classify
 from ..storage import Storage, SqliteStorage
 
 COLUMNS = "candidate, message_id, refnr, received, sender, subject, kind, snippet, forwarded_at, notified_at"
-KIND_PRIORITY = {"out_of_office": 0, "acknowledgement": 1, "other": 2, "rejection": 3, "invitation": 3}
+KIND_PRIORITY = {"out_of_office": 0, "acknowledgement": 1, "other": 2, "invitation": 3, "rejection": 4}
 
 
 @dataclass(frozen=True)
@@ -76,6 +76,8 @@ def status_values(status: dict, received: str, sender: str, subject: str, kind: 
     outcome = OUTCOME_FOR_KIND.get(values.get("reply_kind", current))
     if outcome and not status.get("outcome"):
         values.update(outcome=outcome, outcome_by="reply")
+    elif status.get("outcome_by") == "reply" and status.get("outcome") != outcome:
+        values.update(outcome=outcome, outcome_by="reply" if outcome else None)
     return values
 
 

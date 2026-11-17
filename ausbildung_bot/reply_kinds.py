@@ -13,8 +13,9 @@ OUTCOMES = ("", "interview", "rejected", "offer", "accepted", "withdrawn")
 AUTOMATIC_SUBJECT = re.compile(r"automatische antwort|auto(matic)?[ -]?reply|autoreply|abwesenheit|out of office|nicht im büro|eingangsbestätigung|empfangsbestätigung", re.IGNORECASE)
 OUT_OF_OFFICE_TEXT = re.compile(r"abwesen|nicht im büro|out of office|urlaub|ab dem \d|bin ab|wieder erreichbar|ausser haus|außer haus", re.IGNORECASE)
 REJECTION_TEXT = re.compile(
-    r"\babsage\b|leider (?:müssen|haben|können|ist|sind|mitteilen)|nicht berücksichtig|anderweitig|bereits (?:alle |)(?:vergeben|besetzt)"
-    r"|keine (?:weiteren |freien |)ausbildungspl|nicht (?:in die engere|weiter) |entschieden, (?:uns|ihre bewerbung)|nicht für sie entschieden",
+    r"\babsage\b|leider (?:müssen|haben|können|ist|sind|mitteilen|nicht möglich)|nicht (?:möglich, )?.{0,40}berücksichtig|anderweitig|bereits (?:alle |)(?:vergeben|besetzt)"
+    r"|keine (?:weiteren |freien |)ausbildungspl|nicht (?:in die engere|weiter) |entschieden, (?:uns|ihre bewerbung)|nicht für sie entschieden"
+    r"|wir bedauern|keine günstigere nachricht",
     re.IGNORECASE,
 )
 INVITATION_TEXT = re.compile(
@@ -22,6 +23,14 @@ INVITATION_TEXT = re.compile(
     r"|probearbeit|hospitation|laden (?:wir )?sie .{0,40}ein|möchten sie gerne kennenlernen|terminvorschlag",
     re.IGNORECASE,
 )
+NEGATION_BEFORE = re.compile(r"\b(?:kein\w*|nicht)\b[^.!?]{0,30}$", re.IGNORECASE)
+OWN_LETTER = re.compile(r"einladung.{0,40}freuen|über eine einladung", re.IGNORECASE)
+
+
+def _invited(text: str) -> bool:
+    if OWN_LETTER.search(text):
+        return False
+    return any(not NEGATION_BEFORE.search(text[: match.start()]) for match in INVITATION_TEXT.finditer(text))
 ACKNOWLEDGEMENT_TEXT = re.compile(r"eingang ihrer bewerbung|ihre bewerbung (?:ist|wurde) .{0,30}eingegangen|haben ihre bewerbung erhalten|bewerbung (?:erhalten|eingegangen)|eingangsbestätigung", re.IGNORECASE)
 
 
@@ -33,7 +42,7 @@ def classify(subject: str, text: str = "", automatic: bool = False) -> str:
     combined = f"{subject}\n{text}"
     if REJECTION_TEXT.search(combined):
         return REJECTION
-    if INVITATION_TEXT.search(combined) and not re.search(r"einladung.{0,40}freuen|über eine einladung", combined, re.IGNORECASE):
+    if _invited(combined):
         return INVITATION
     if automatic or ACKNOWLEDGEMENT_TEXT.search(combined):
         return ACKNOWLEDGEMENT

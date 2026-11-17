@@ -25,6 +25,10 @@ RAW = b"From: personal@klinik.de\r\nTo: maria@example.org\r\nSubject: Einladung\
     ("Re: Bewerbung", "Ich bin bis zum 20.11. nicht im Büro und ab dem 21.11. wieder erreichbar.", True, "out_of_office"),
     ("AW: Bewerbung", "Bitte senden Sie uns noch Ihr Zeugnis.", False, "other"),
     ("AW: Bewerbung", "Über eine Einladung zu einem Online-Gespräch würde ich mich sehr freuen.", False, "other"),
+    ("AW: Bewerbung", "wir bestätigen Ihnen den Eingang Ihrer Bewerbung. Auswahlverfahren erfordern eine Anwesenheit vor Ort. Wir führen leider keine Bewerbungsgespräche über Skype durch.", False, "acknowledgement"),
+    ("AW: Bewerbung", "Es ist uns leider nicht möglich, Ihre Bewerbung zu berücksichtigen. Wir bedauern, Ihnen keine günstigere Nachricht übermitteln zu können.", False, "rejection"),
+    ("AW: Bewerbung", "Bewerbungen sind ausschließlich über unser Online-Bewerbermanagement möglich.", False, "other"),
+    ("AW: Bewerbung", "Wir führen keine Gespräche per Video, laden Sie aber gerne zu einem Vorstellungsgespräch vor Ort ein.", False, "invitation"),
 ])
 def test_classify(subject, text, automatic, expected):
     assert classify(subject, text, automatic) == expected
@@ -122,3 +126,9 @@ def test_a_rejection_after_an_acknowledgement_wins_but_a_manual_outcome_stays(re
     assert status_values(status | {"outcome": "offer"}, "2026-10-25T09:00", "x@klinik.de", "Absage", "rejection") == {"reply_kind": "rejection"}
     assert status_values({"reply_at": "x", "reply_kind": "invitation", "outcome": "interview"}, "y", "z", "Eingangsbestätigung", "acknowledgement") == {}
     assert status_values({"reply_at": "x", "reply_kind": "invitation"}, "y", "z", "Eingangsbestätigung", "acknowledgement") == {"outcome": "interview", "outcome_by": "reply"}
+    invited = {"reply_at": "x", "reply_kind": "invitation", "outcome": "interview", "outcome_by": "reply"}
+    assert status_values(invited, "y", "z", "Absage", "rejection") == {"reply_kind": "rejection", "outcome": "rejected", "outcome_by": "reply"}
+    reclassified = {k: v for k, v in invited.items() if k != "reply_kind"}
+    assert status_values(reclassified, "x", "z", "AW: Bewerbung", "acknowledgement") == {"reply_kind": "acknowledgement", "outcome": None, "outcome_by": None}
+    by_hand = invited | {"outcome_by": "Regis"}
+    assert status_values({k: v for k, v in by_hand.items() if k != "reply_kind"}, "x", "z", "AW", "acknowledgement") == {"reply_kind": "acknowledgement"}
