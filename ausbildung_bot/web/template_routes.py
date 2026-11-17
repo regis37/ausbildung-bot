@@ -46,5 +46,7 @@ def save_or_preview(request: Request, candidate_id: str, text: str = Form(""), a
             lt.save(path, text)
             audit.record(auth.connection(), user.id, "template_saved", candidate_id)
             return RedirectResponse(f"/candidates/{candidate_id}/template?saved=1", status_code=303)
-    result = lt.preview(template, candidate, samples[refnr]) if template is not None and refnr in samples else None
+    result = None
+    if template is not None and refnr in samples:
+        result = lt.preview(template, candidate, samples[refnr], lt.history_start(store().connection, candidate_id, refnr))
     return editor(request, candidate_id, text, path.exists(), errors, result, refnr)

@@ -1,5 +1,8 @@
+import json
 import re
+import sqlite3
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 import yaml
@@ -58,9 +61,15 @@ def sample_offers(letters_dir: Path, candidate_id: str, limit: int = SAMPLE_LIMI
     return [p.parent for p in sorted(offers, key=lambda p: p.stat().st_mtime, reverse=True)[:limit]]
 
 
-def preview(template: dict, candidate: Candidate, folder: Path) -> Preview:
+def history_start(connection: sqlite3.Connection, candidate_id: str, refnr: str) -> str:
+    row = connection.execute("SELECT entry FROM history WHERE key = ?", (f"{candidate_id}:{refnr}",)).fetchone()
+    start = json.loads(row[0]).get("start") if row else None
+    return date.fromisoformat(start).strftime("%d.%m.%Y") if start else ""
+
+
+def preview(template: dict, candidate: Candidate, folder: Path, start: str = "") -> Preview:
     offer_text = (folder / "offer.md").read_text(encoding="utf-8")
-    details = parse_offer(folder / "offer.md")
+    details = parse_offer(folder / "offer.md") | ({"start": start} if start else {})
     result = Preview(folder.name, details.get("title", ""), details.get("employer", ""))
     try:
         letter = build_letter(template, candidate, details, offer_text)
