@@ -82,7 +82,7 @@ Explications pour apprendre et pour les entretiens : `docs/etape-4-candidats.pdf
 - [x] 4d : modèle de lettre éditable avec aperçu ; l'aperçu reproduit au caractère près les 52 lettres envoyées avec le modèle actuel
 - [x] 206 tests ; essai dans le navigateur sur une copie des vraies données
 - [x] Déployé le 17.11 à 14:03 avec ton accord : clé maître créée, mots de passe importés et chiffrés (déchiffrement identique au `.env` vérifié sans les afficher), **lignes `MAIL_PASSWORD_` retirées du `.env` du serveur**, `check-mail` OK pour les deux boîtes depuis la base chiffrée seule
-- [ ] Vérifier le passage de 15:30 (premier passage serveur, et premier avec les mots de passe chiffrés) : `ausbildung-bot` sur le serveur, ou la page du candidat
+- [x] Passage de 15:30 vérifié (premier sur le serveur, premier avec les mots de passe chiffrés) : 4 envois, 0 erreur ; quota de 10 par candidate atteint pour la journée
 
 ## Journal
 
