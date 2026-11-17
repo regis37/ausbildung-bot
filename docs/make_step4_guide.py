@@ -132,7 +132,9 @@ table(header_row([
 h1("6. Mise en production")
 bullets([
     "Le script de déploiement crée la clé maître une seule fois (/etc/ausbildung-bot/master.key), installe une commande <b>ausbildung-bot</b> qui lance le bot sous son compte avec la bonne configuration, et <b>refuse de déployer pendant un passage d'envoi</b>.",
-    "Ensuite : import des mots de passe du .env dans la base chiffrée (ausbildung-bot import-mail-passwords), test des deux boîtes (check-mail), puis suppression des lignes MAIL_PASSWORD_ du .env : plus aucun mot de passe en clair sur le serveur.",
+    "Ensuite : import des mots de passe du .env dans la base chiffrée (ausbildung-bot import-mail-passwords), puis un petit script qui compare la version déchiffrée à celle du .env et n'affiche que « identical » ou « DIFFERENT », jamais les valeurs. Les deux étaient identiques et la base ne contenait que du texte chiffré.",
+    "Seulement après : suppression des lignes MAIL_PASSWORD_ du .env, puis nouveau check-mail. Les deux boîtes fonctionnent avec la base chiffrée seule : <b>plus aucun mot de passe en clair sur le serveur</b>.",
+    "Ordre volontaire : ajouter la nouvelle source, prouver qu'elle est équivalente, et seulement ensuite retirer l'ancienne. À aucun moment le bot n'a été sans mot de passe valide.",
 ])
 
 h1("7. Questions d'entretien probables")

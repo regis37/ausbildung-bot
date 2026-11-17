@@ -8,7 +8,7 @@ Architecture : [ARCHITECTURE.md](ARCHITECTURE.md). Chaque étape a sa branche `s
 | 1 | SQLite et import des données existantes | `step-1-sqlite` | ✅ fusionnée |
 | 2 | Comptes, validation par l'admin, droits, tableau de bord en lecture | `step-2-web-auth` | ✅ fusionnée |
 | 3 | Serveur : HTTPS, le worker remplace le Task Scheduler | `step-3-deploy` | ✅ en production |
-| 4 | Gestion des candidats : boîte mail chiffrée, upload des documents, adresse de transfert | `step-4-candidates` | 🔄 code fusionné, déploiement à valider |
+| 4 | Gestion des candidats : boîte mail chiffrée, upload des documents, adresse de transfert | `step-4-candidates` | ✅ en production |
 | 5 | Transfert des réponses et suivi des statuts | `step-5-replies` | ⏳ à faire |
 
 Reporté : IA pour les lettres, React, Postgres, paiement.
@@ -81,7 +81,8 @@ Explications pour apprendre et pour les entretiens : `docs/etape-4-candidats.pdf
 - [x] 4c : documents téléversés vérifiés (PDF, 10 Mo), renommés selon la convention (`01_…`, `02a_…`/`02b_…`), ordre, remplacement, suppression, photo du CV
 - [x] 4d : modèle de lettre éditable avec aperçu ; l'aperçu reproduit au caractère près les 52 lettres envoyées avec le modèle actuel
 - [x] 206 tests ; essai dans le navigateur sur une copie des vraies données
-- [ ] Déployer (le système d'autorisations demande ton accord pour toucher au serveur de production), puis `ausbildung-bot import-mail-passwords`, `check-mail`, retrait des `MAIL_PASSWORD_` du `.env` du serveur
+- [x] Déployé le 17.11 à 14:03 avec ton accord : clé maître créée, mots de passe importés et chiffrés (déchiffrement identique au `.env` vérifié sans les afficher), **lignes `MAIL_PASSWORD_` retirées du `.env` du serveur**, `check-mail` OK pour les deux boîtes depuis la base chiffrée seule
+- [ ] Vérifier le passage de 15:30 (premier passage serveur, et premier avec les mots de passe chiffrés) : `ausbildung-bot` sur le serveur, ou la page du candidat
 
 ## Journal
 
@@ -90,3 +91,4 @@ Explications pour apprendre et pour les entretiens : `docs/etape-4-candidats.pdf
 - **2026-11-16** : étape 1 fusionnée dans `main`. Migration des vraies données faite le soir même : le bot tourne sur `data/bot.db`.
 - **2026-11-16** : étape 2 fusionnée dans `main`. L'app tourne en local ; pas encore de compte créé sur la vraie base.
 - **2026-11-17** : premier vrai passage sur SQLite à 08:30 (8 envois, 0 erreur). Compte admin créé. Serveur préparé et app installée. Bascule à 13:10 : **le serveur envoie, le PC est en pause pour de bon.**
+- **2026-11-17** : étape 4 en production à 14:03. Plus aucun mot de passe en clair sur le serveur.
