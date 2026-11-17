@@ -9,7 +9,7 @@ Architecture : [ARCHITECTURE.md](ARCHITECTURE.md). Chaque étape a sa branche `s
 | 2 | Comptes, validation par l'admin, droits, tableau de bord en lecture | `step-2-web-auth` | ✅ fusionnée |
 | 3 | Serveur : HTTPS, le worker remplace le Task Scheduler | `step-3-deploy` | ✅ en production |
 | 4 | Gestion des candidats : boîte mail chiffrée, upload des documents, adresse de transfert | `step-4-candidates` | ✅ en production |
-| 5 | Transfert des réponses et suivi des statuts | `step-5-replies` | ⏳ à faire |
+| 5 | Transfert des réponses et suivi des statuts | `step-5-replies` | 🔄 code fusionné, déploiement à valider |
 
 Reporté : IA pour les lettres, React, Postgres, paiement.
 
@@ -83,6 +83,18 @@ Explications pour apprendre et pour les entretiens : `docs/etape-4-candidats.pdf
 - [x] 206 tests ; essai dans le navigateur sur une copie des vraies données
 - [x] Déployé le 17.11 à 14:03 avec ton accord : clé maître créée, mots de passe importés et chiffrés (déchiffrement identique au `.env` vérifié sans les afficher), **lignes `MAIL_PASSWORD_` retirées du `.env` du serveur**, `check-mail` OK pour les deux boîtes depuis la base chiffrée seule
 - [x] Passage de 15:30 vérifié (premier sur le serveur, premier avec les mots de passe chiffrés) : 4 envois, 0 erreur ; quota de 10 par candidate atteint pour la journée
+
+## Étape 5 : réponses des employeurs
+
+Explications pour apprendre et pour les entretiens : `docs/etape-5-reponses.pdf`.
+
+- [x] 5a : classification par règles (invitation, refus, accusé de réception, absence, autre) d'après l'objet, le texte sans la citation de notre lettre, et les en-têtes de réponse automatique ; journal de toutes les réponses
+- [x] 5b : chaque réponse utile est transférée une seule fois (original en pièce jointe) vers l'adresse de transfert du candidat et notifiée à `ALERT_TO`, même après une panne ; les absences sont seulement enregistrées
+- [x] 5c : issue de chaque candidature (entretien, refus, offre, acceptée, retirée) proposée d'après les réponses, modifiable à la main ; les réponses automatiques ne comptent plus ; colonnes type et issue dans l'Excel
+- [x] `classify-replies` (et `--fetch`, lecture seule des boîtes) pour classer les 15 réponses reçues avant ; essai sur une copie des vraies données : Tracy passe de 11 « réponses » à 6 vraies réponses
+- [x] 237 tests
+- [ ] Déployer (ton accord), puis `ausbildung-bot classify-replies --fetch` sur le serveur
+- [ ] **À faire par l'équipe** : renseigner l'adresse de transfert de chaque candidat (page candidat → edit)
 
 ## Journal
 

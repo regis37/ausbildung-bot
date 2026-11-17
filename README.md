@@ -40,6 +40,8 @@ On the server, `ausbildung-bot <command>` runs any command of the Usage table as
 
 On a candidate page: **edit** the profile, set and **test** the mailbox app password (stored encrypted, never shown again; the key is `/etc/ausbildung-bot/master.key`, outside the data folder and its backups), upload the **documents** (PDF, 10 MB max; renamed to `01_Lebenslauf.pdf`, `02a_…`/`02b_…` for a translation, in the attachment order), the CV **photo**, edit the **letter template** with a preview on real offers, and turn **automatic sending** on (only once mailbox, password, documents and template are ready). New candidates start with sending off. Admins can delete a candidate and all its data.
 
+Replies: every reply found in a candidate's inbox is classified (invitation, rejection, acknowledgement, out of office, other) from its subject, its text without the quoted application, and the auto-reply headers. Real replies are forwarded once, with the original e-mail attached, to the candidate's **forward address**, and notified to `ALERT_TO`; out-of-office messages are only logged. Each application has an **outcome** (interview, rejected, offer, accepted, withdrawn), suggested from the replies and changeable on the candidate page; a choice made by hand is never overwritten.
+
 ### Automatic sending: on and off
 
 | I want to… | Do this |
@@ -159,6 +161,7 @@ On Linux/macOS use `source .venv/bin/activate` instead of `.venv\Scripts\activat
 | `python -m ausbildung_bot set-status --candidate <id> --refnr <ref> state=sent` | Changes the state of one application (any `key=value`), e.g. to mark a draft as sent by hand |
 | `python -m ausbildung_bot create-admin --email <e-mail> --name <name>` | Creates an administrator account for the web app (asks for the password) |
 | `python -m ausbildung_bot web` | Starts the web app on <http://127.0.0.1:8000> (`--host`, `--port`) |
+| `python -m ausbildung_bot classify-replies [--fetch]` | Classifies the replies received before reply types existed and suggests the outcomes; `--fetch` reads them again in the mailboxes (read-only) to classify them by their text. Safe to run again |
 | `python -m ausbildung_bot import-mail-passwords` | Encrypts the `MAIL_PASSWORD_…` values of `.env` into the database (then remove them from `.env`) |
 | `python -m ausbildung_bot backup` | Copies `data/bot.db` to `backups/bot-YYYY-MM-DD.db` (consistent even while the bot runs), keeps the last 14 |
 | `python -m ausbildung_bot check-mail` | Tests the SMTP login of every candidate mailbox; sends nothing |

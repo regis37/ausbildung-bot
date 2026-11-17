@@ -55,6 +55,10 @@ The business logic never reads or writes state files directly: it asks `storage.
 
 Upload in the app: choose the type (Lebenslauf, Abiturzeugnis, Übersetzung, …), the server renames the file to the current convention (`01_Lebenslauf.pdf`, `02a_Abiturzeugnis.pdf`, `02b_…`) in `documents/<id>/`. The number sets the order in the application PDF. PDF and JPG only (content checked), 10 MB max, the uploaded name is never used as a path.
 
+## Replies (step 5)
+
+Rule-based classification (`reply_kinds.py`), a `replies` table keyed by (candidate, Message-ID) with one timestamp per delivery (forward, notification) so a retried run never delivers twice, and an outcome per application suggested from the replies and editable by hand.
+
 ## Deliberately postponed
 
 AI letter writing, React, Postgres, payments, mobile app.
