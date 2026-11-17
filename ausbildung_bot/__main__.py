@@ -389,8 +389,7 @@ def run_classify_replies(args: argparse.Namespace) -> int:
             snippet, automatic = texts.get(refnr, ("", False))
             kind = classify(status["reply_subject"], snippet, automatic) if refnr in texts else status.get("reply_kind") or classify(status["reply_subject"])
             kinds[kind] += 1
-            base = {k: v for k, v in status.items() if k != "reply_kind"} if refnr in texts else status
-            values = status_values(base, status["reply_at"], status.get("reply_from", ""), status["reply_subject"], kind)
+            values = status_values(status, status["reply_at"], status.get("reply_from", ""), status["reply_subject"], kind, replace=refnr in texts)
             if values:
                 store.update_status(candidate.id, refnr, **values)
             if reply_log:

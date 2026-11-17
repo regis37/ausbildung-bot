@@ -64,12 +64,12 @@ class ReplyLog:
         return [LoggedReply(*row) for row in rows]
 
 
-def status_values(status: dict, received: str, sender: str, subject: str, kind: str) -> dict:
+def status_values(status: dict, received: str, sender: str, subject: str, kind: str, replace: bool = False) -> dict:
     values = {}
     if not status.get("reply_at"):
         values.update(reply_at=received, reply_from=sender, reply_subject=subject)
     current = status.get("reply_kind") or (classify(status["reply_subject"]) if status.get("reply_subject") else None)
-    if current is None or KIND_PRIORITY.get(kind, 0) > KIND_PRIORITY.get(current, 0):
+    if replace or current is None or KIND_PRIORITY.get(kind, 0) > KIND_PRIORITY.get(current, 0):
         values["reply_kind"] = kind
     elif current != status.get("reply_kind"):
         values["reply_kind"] = current
