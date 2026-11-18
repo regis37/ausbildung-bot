@@ -10,7 +10,7 @@ Architecture : [ARCHITECTURE.md](ARCHITECTURE.md). Chaque étape a sa branche `s
 | 3 | Serveur : HTTPS, le worker remplace le Task Scheduler | `step-3-deploy` | ✅ en production |
 | 4 | Gestion des candidats : boîte mail chiffrée, upload des documents, adresse de transfert | `step-4-candidates` | ✅ en production |
 | 5 | Transfert des réponses et suivi des statuts | `step-5-replies` | ✅ en production |
-| 6 | Liste prioritaire relue avant l'envoi, lettres plus soignées | `step-6-priority` | 🔧 prête, en attente de ton accord pour déployer |
+| 6 | Liste prioritaire relue avant l'envoi, lettres plus soignées | `step-6-priority` | ✅ en production |
 
 Reporté : IA pour les lettres, React, Postgres, paiement.
 
@@ -111,7 +111,8 @@ But : des employeurs choisis à la main (où d'autres Camerounais ont été pris
 - [x] Lettres plus soignées pour tous : lettre de candidature spontanée (sans « Referenznummer »), phrase propre à chaque employeur, mail court avec la lettre en PDF (au lieu de la lettre entière dans le mail), heures de passage décalées au hasard jusqu'à 20 minutes
 - [x] Essai sur une copie des données : 11 employeurs importés pour Tracy, 11 lettres valides, essai à blanc : 2 prioritaires d'abord puis 2 offres normales, aucun envoi
 - [x] 262 tests
-- [ ] Déployer (ton accord), installer les nouveaux modèles de Tracy et Ela-Vanique, importer la liste
+- [x] Déployé le 18.11 au soir (ton accord) ; nouveaux modèles de Tracy et Ela-Vanique installés après un essai sur leurs 12 dernières offres réelles (ancienne version gardée en `.yaml.bak`) ; liste importée : 10 brouillons + Koblenz (portail) ; prochain passage décalé au hasard (08:42 le 19.11)
+- [x] Les commandes lancées à la main sur le serveur créent maintenant des fichiers privés, comme les services (umask 027)
 - [ ] Toi : relire et approuver les 10 brouillons dans l'app ; postuler à la main sur le portail de Koblenz avec le PDF
 - [ ] PDF d'explication de l'étape 6
 
