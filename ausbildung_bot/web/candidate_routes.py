@@ -58,6 +58,9 @@ async def create_candidate(request: Request, user: User = Depends(auth.require_u
     form, csrf = await read_form(request)
     auth.check_csrf(request, csrf)
     errors = profiles.validate(form, list(load_domains()), creating=True)
+    existing = profiles.new_candidate_id(form)
+    if not errors and existing and profiles.profile_path(store(), existing).exists() and auth.access().can_access(user, existing):
+        return RedirectResponse(f"/candidates/{existing}?notice=already_created", status_code=303)
     if not errors:
         try:
             candidate_id = profiles.create_profile(store(), form)

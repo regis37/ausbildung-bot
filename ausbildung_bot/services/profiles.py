@@ -83,9 +83,12 @@ def validate(form: ProfileForm, domains: list[str], creating: bool) -> list[str]
         if value and not EMAIL.fullmatch(value.strip()):
             errors.append(f"invalid {label}")
     try:
-        form.start_date()
+        start = form.start_date()
     except ValueError:
         errors.append("invalid earliest start date")
+    else:
+        if start and start <= date.today():
+            errors.append("the earliest start must be a future date (the visa takes about 5 months)")
     for value in (form.first_name, form.last_name, form.full_name, form.phone, form.city, form.excluded_keywords):
         if len(value) > MAX_TEXT:
             errors.append("a field is too long")
@@ -162,6 +165,10 @@ def write_atomic(path: Path, text: str) -> None:
 
 def save_profile(store: SqliteStorage, candidate_id: str, profile: dict) -> None:
     write_atomic(profile_path(store, candidate_id), yaml.safe_dump(profile, sort_keys=False, allow_unicode=True))
+
+
+def new_candidate_id(form: ProfileForm) -> str:
+    return NewCandidate(form.first_name.strip(), form.last_name.strip(), form.domain, form.german_level).id
 
 
 def create_profile(store: SqliteStorage, form: ProfileForm) -> str:

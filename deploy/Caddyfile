@@ -1,3 +1,10 @@
+{
+	servers {
+		# HTTP/3 runs over UDP 443, which the firewalls do not open: browsers that tried it waited ~15 s
+		protocols h1 h2
+	}
+}
+
 candidatures.regisafack.duckdns.org {
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:8000
@@ -7,6 +14,8 @@ candidatures.regisafack.duckdns.org {
 		X-Frame-Options "DENY"
 		Referrer-Policy "same-origin"
 		-Server
+		# makes browsers forget the HTTP/3 offer they cached before
+		Alt-Svc "clear"
 	}
 	log {
 		output file /var/log/caddy/candidatures.log

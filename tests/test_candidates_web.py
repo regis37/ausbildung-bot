@@ -54,7 +54,7 @@ def test_member_creates_and_owns_a_candidate(setup):
     assert ownership.owner_id == me.id and ownership.created_by == me.id
     page = member.get("/candidates/doe-jane").text
     assert "✗ mailbox password" in page and "created by member" in page
-    assert "already exists" in create(member, csrf).text
+    assert create(member, csrf).headers["location"] == "/candidates/doe-jane?notice=already_created"
 
 
 def test_invalid_forms_and_csrf(setup):
@@ -154,3 +154,20 @@ def test_import_mail_passwords_from_env(setup, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("ausbildung_bot.auto.LOG_FILE", tmp_path / "auto.log")
     assert run_import_mail_passwords(Namespace()) == 0
     assert MailSecrets(store).password("doe-jane") == "abcdefghijklmnop"
+
+
+def test_sending_the_creation_form_twice_opens_the_existing_profile(setup):
+    app, users, store = setup
+    member, csrf = login(app, users, "member@example.org")
+    assert create(member, csrf).headers["location"] == "/candidates/doe-jane"
+    again = create(member, csrf)
+    assert again.status_code == 303 and again.headers["location"] == "/candidates/doe-jane?notice=already_created"
+    stranger, other_csrf = login(app, users, "stranger@example.org")
+    assert "already exists" in create(stranger, other_csrf).text
+
+
+def test_start_date_in_the_past_is_refused(setup):
+    from datetime import date
+    app, users, store = setup
+    member, csrf = login(app, users, "member@example.org")
+    assert "must be a future date" in create(member, csrf, earliest_start=date.today().isoformat()).text
