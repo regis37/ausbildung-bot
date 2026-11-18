@@ -9,7 +9,7 @@ import yaml
 
 from ..applications import parse_offer
 from ..config import CODE_DIR, Candidate
-from ..templates import SKIP_PREFIX, build_letter
+from ..templates import SKIP_PREFIX, build_letter, build_mail
 from ..writer import letter_problems
 from .profiles import write_atomic
 
@@ -24,6 +24,7 @@ class Preview:
     title: str
     employer: str
     letter: str = ""
+    mail: str = ""
     skipped: str = ""
     problems: list[str] = field(default_factory=list)
     error: str = ""
@@ -85,6 +86,10 @@ def preview(template: dict, candidate: Candidate, folder: Path, start: str = "")
         result.skipped = letter[len(SKIP_PREFIX):].strip()
     else:
         result.letter = letter
+        try:
+            result.mail = build_mail(template, candidate, details, offer_text) or ""
+        except (KeyError, ValueError, TypeError, IndexError) as error:
+            result.error = f"e-mail section: {type(error).__name__}: {error}"
         result.problems = letter_problems(letter, candidate)
     return result
 

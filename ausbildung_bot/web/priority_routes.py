@@ -27,8 +27,9 @@ def target_of(user: User, candidate_id: str, target_id: int) -> Target:
 
 
 def back(candidate_id: str, target_id: int | None = None, notice: str = "") -> RedirectResponse:
-    url = f"/candidates/{candidate_id}/priority/{target_id}" if target_id else f"/candidates/{candidate_id}#priority"
-    return RedirectResponse(url + (f"?notice={notice}" if notice else ""), status_code=303)
+    query = f"?notice={notice}" if notice else ""
+    url = f"/candidates/{candidate_id}/priority/{target_id}{query}" if target_id else f"/candidates/{candidate_id}{query}#priority"
+    return RedirectResponse(url, status_code=303)
 
 
 async def read_fields(request: Request) -> tuple[dict, str]:

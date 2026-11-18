@@ -32,6 +32,8 @@
   {% else %}
     {% if result.problems %}{% for problem in result.problems %}<p class="error">{{ problem }}</p>{% endfor %}{% else %}<p class="ok">The letter passes all checks.</p>{% endif %}
     <pre class="letter">{{ result.letter }}</pre>
+    <h3>E-mail</h3>
+    {% if result.mail %}<pre class="letter">{{ result.mail }}</pre><p class="muted">The address and phone are added below it; the letter is the first page of the PDF.</p>{% else %}<p class="muted">No <code>email</code> section: the whole letter is the text of the e-mail.</p>{% endif %}
   {% endif %}
 </div>
 {% endif %}

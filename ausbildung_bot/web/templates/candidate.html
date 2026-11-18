@@ -58,6 +58,44 @@
   </div>
 </div>
 
+<h2 id="priority">Priority list</h2>
+<div class="card">
+  <p class="muted">Employers chosen by hand. Each letter is a draft until someone reads and approves it; approved ones are sent first at the next run, within the 10 a day. When nothing is approved, the bot works as before.</p>
+  {% if priority %}
+  <table>
+    <tr><th>#</th><th>Employer</th><th>Occupation</th><th>Send to</th><th>State</th><th></th></tr>
+    {% for target in priority %}
+    <tr>
+      <td>
+        <form class="inline" method="post" action="/candidates/{{ summary.candidate.id }}/priority/{{ target.id }}/move"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="step" value="-1"><button class="small" type="submit"{% if loop.first %} disabled{% endif %}>↑</button></form>
+        <form class="inline" method="post" action="/candidates/{{ summary.candidate.id }}/priority/{{ target.id }}/move"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="step" value="1"><button class="small" type="submit"{% if loop.last %} disabled{% endif %}>↓</button></form>
+      </td>
+      <td><a href="/candidates/{{ summary.candidate.id }}/priority/{{ target.id }}">{{ target.employer }}</a><div class="muted">{{ target.address }}</div></td>
+      <td>{{ target.occupation }}</td>
+      <td>{% if target.email %}{{ target.email }}{% elif target.link %}<a href="{{ target.link }}" target="_blank" rel="noopener noreferrer">their website</a>{% endif %}</td>
+      <td><span class="kind {{ target.state }}">{{ target.label }}</span>{% if target.note %}<div class="muted">{{ target.note }}</div>{% endif %}{% if target.sent_at %}<div class="muted">{{ when(target.sent_at) }}</div>{% endif %}</td>
+      <td><a href="/candidates/{{ summary.candidate.id }}/priority/{{ target.id }}">{{ "review" if target.editable else "open" }}</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">Empty.</p>{% endif %}
+  <details style="margin-top:12px">
+    <summary>Add an employer</summary>
+    <form method="post" action="/candidates/{{ summary.candidate.id }}/priority">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label for="p_employer">Employer</label><input id="p_employer" name="employer" maxlength="150" required>
+      <label for="p_occupation">Occupation (as in the letter template, e.g. Pflegefachfrau)</label><input id="p_occupation" name="occupation" maxlength="80" required>
+      <label for="p_email">E-mail address (leave empty if they only take applications on their website)</label><input id="p_email" name="email" type="email" maxlength="150">
+      <label for="p_link">Link to their website</label><input id="p_link" name="link" type="url" maxlength="500">
+      <label for="p_address">Address (street, postcode city)</label><input id="p_address" name="address" maxlength="200">
+      <label for="p_salutation">Salutation, if a contact person is known (e.g. Sehr geehrte Frau Muster,)</label><input id="p_salutation" name="salutation" maxlength="120">
+      <label for="p_about">What kind of place it is (used to choose the paragraphs, e.g. Seniorenheim, Klinik, Demenz)</label><textarea id="p_about" name="about" rows="2" maxlength="1500"></textarea>
+      <label for="p_personal">A sentence of the letter written for this employer (optional)</label><textarea id="p_personal" name="personal" rows="2" maxlength="1500"></textarea>
+      <button class="primary" type="submit" style="margin-top:8px">Add and write the draft</button>
+    </form>
+  </details>
+</div>
+
 <h2>Letter template</h2>
 <div class="card">
   {% if ready["letter template"] %}<p class="ok">A template exists.</p>{% else %}<p class="bad">No template yet: automatic sending needs one.</p>{% endif %}
@@ -120,44 +158,6 @@
     <input class="file" type="file" name="file" accept="image/jpeg,image/png" required>
     <button class="small" type="submit">{{ "Replace" if photo else "Upload" }} photo</button>
   </form>
-</div>
-
-<h2 id="priority">Priority list</h2>
-<div class="card">
-  <p class="muted">Employers chosen by hand. Each letter is a draft until someone reads and approves it; approved ones are sent first at the next run, within the 10 a day. When nothing is approved, the bot works as before.</p>
-  {% if priority %}
-  <table>
-    <tr><th>#</th><th>Employer</th><th>Occupation</th><th>Send to</th><th>State</th><th></th></tr>
-    {% for target in priority %}
-    <tr>
-      <td>
-        <form class="inline" method="post" action="/candidates/{{ summary.candidate.id }}/priority/{{ target.id }}/move"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="step" value="-1"><button class="small" type="submit"{% if loop.first %} disabled{% endif %}>↑</button></form>
-        <form class="inline" method="post" action="/candidates/{{ summary.candidate.id }}/priority/{{ target.id }}/move"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="step" value="1"><button class="small" type="submit"{% if loop.last %} disabled{% endif %}>↓</button></form>
-      </td>
-      <td><a href="/candidates/{{ summary.candidate.id }}/priority/{{ target.id }}">{{ target.employer }}</a><div class="muted">{{ target.address }}</div></td>
-      <td>{{ target.occupation }}</td>
-      <td>{% if target.email %}{{ target.email }}{% elif target.link %}<a href="{{ target.link }}" target="_blank" rel="noopener noreferrer">their website</a>{% endif %}</td>
-      <td><span class="kind {{ target.state }}">{{ target.label }}</span>{% if target.note %}<div class="muted">{{ target.note }}</div>{% endif %}{% if target.sent_at %}<div class="muted">{{ when(target.sent_at) }}</div>{% endif %}</td>
-      <td><a href="/candidates/{{ summary.candidate.id }}/priority/{{ target.id }}">{{ "review" if target.editable else "open" }}</a></td>
-    </tr>
-    {% endfor %}
-  </table>
-  {% else %}<p class="muted">Empty.</p>{% endif %}
-  <details style="margin-top:12px">
-    <summary>Add an employer</summary>
-    <form method="post" action="/candidates/{{ summary.candidate.id }}/priority">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <label for="p_employer">Employer</label><input id="p_employer" name="employer" maxlength="150" required>
-      <label for="p_occupation">Occupation (as in the letter template, e.g. Pflegefachfrau)</label><input id="p_occupation" name="occupation" maxlength="80" required>
-      <label for="p_email">E-mail address (leave empty if they only take applications on their website)</label><input id="p_email" name="email" type="email" maxlength="150">
-      <label for="p_link">Link to their website</label><input id="p_link" name="link" type="url" maxlength="500">
-      <label for="p_address">Address (street, postcode city)</label><input id="p_address" name="address" maxlength="200">
-      <label for="p_salutation">Salutation, if a contact person is known (e.g. Sehr geehrte Frau Muster,)</label><input id="p_salutation" name="salutation" maxlength="120">
-      <label for="p_about">What kind of place it is (used to choose the paragraphs, e.g. Seniorenheim, Klinik, Demenz)</label><textarea id="p_about" name="about" rows="2" maxlength="1500"></textarea>
-      <label for="p_personal">A sentence of the letter written for this employer (optional)</label><textarea id="p_personal" name="personal" rows="2" maxlength="1500"></textarea>
-      <button class="primary" type="submit" style="margin-top:8px">Add and write the draft</button>
-    </form>
-  </details>
 </div>
 
 <h2>Replies</h2>

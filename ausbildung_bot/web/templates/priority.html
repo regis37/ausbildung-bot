@@ -12,7 +12,7 @@
 
 <div class="card">
   <p><span class="kind {{ target.state }}">{{ target.label }}</span>{% if target.note %} <span class="muted">{{ target.note }}</span>{% endif %}</p>
-  <p>{% if target.email %}Sent to <strong>{{ target.email }}</strong> from {{ (candidate.mailbox or {}).address }}{% else %}No e-mail address: apply on their website with the PDF below.{% endif %}
+  <p>{% if target.email %}{{ "Sent" if target.state == "sent" else "To be sent" }} to <strong>{{ target.email }}</strong> from {{ (candidate.mailbox or {}).address }}{% else %}No e-mail address: apply on their website with the PDF below.{% endif %}
   {% if target.link %} · <a href="{{ target.link }}" target="_blank" rel="noopener noreferrer">their website</a>{% endif %}</p>
   {% if letter %}<p><a href="/candidates/{{ candidate.id }}/priority/{{ target.id }}/pdf" target="_blank" rel="noopener">Open the PDF</a> <span class="muted">(cover letter + documents, as it will be attached)</span></p>{% endif %}
   <div>
