@@ -117,8 +117,9 @@ But : des employeurs choisis à la main (où d'autres Camerounais ont été pris
 - [x] PDF d'explication : `docs/etape-6-priorite.pdf`
 - [x] 18.11 : création de Nelie dans l'app (vrai test). Lenteur de 15 s puis « unreachable » : Caddy proposait HTTP/3 (UDP 443) que les pare-feux bloquent ; HTTP/3 désactivé (`Alt-Svc: clear`). Formulaire envoyé deux fois : ouvre le profil existant. Date de début obligatoirement future. Déployé (ton accord)
 - [x] Modèle de lettre de Nelie installé (tiré de son CV, testé sur 12 vraies offres)
-- [ ] Nelie : corriger la date (2027-08-01), le téléphone et la ville ; téléverser ses documents ; boîte mail à créer
-- [ ] Nelie : importer sa liste prioritaire (mêmes maisons que Tracy, sans Koblenz) une fois la date corrigée
+- [x] Nelie : date (2027-08-01), ville et documents (CV, Abitur + 3 attestations de stage traduites, B2) ; modèle de lettre complété avec les faits de ses attestations ; lettre et PDF (8 pages) vérifiés
+- [ ] Nelie : vérifier le numéro de téléphone du profil ; boîte mail à créer (mot de passe d'application), puis test et « Turn on »
+- [x] Nelie : liste prioritaire importée (10 brouillons, mêmes maisons que Tracy sans Koblenz)
 
 ## Journal
 
