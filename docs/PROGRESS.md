@@ -96,6 +96,7 @@ Explications pour apprendre et pour les entretiens : `docs/etape-5-reponses.pdf`
 - [x] Déployé le 17.11 (ton accord) ; `classify-replies --fetch` sur les 15 réponses réelles. La vérification à la main a révélé 2 erreurs puis 1 régression, corrigées et testées avant le dernier déploiement : **7 refus, 6 accusés de réception, 2 à traiter à la main** (Würzburg : postuler via le portail en ligne ; Krefeld : pièces manquantes), aucune invitation pour l'instant
 - [x] Adresse de transfert renseignée pour les deux candidates (adresse Yahoo de Régis), le 17.11
 - [x] Passage de 20:00 vérifié le 17.11 (premier avec le transfert actif) : quota atteint pour les deux, donc aucun envoi ; relève des réponses sans erreur, aucune nouvelle réponse ; service terminé avec succès ; site, Caddy et portfolio actifs
+- [x] Journée du 18.11 vérifiée : 20 envois (10 par candidate), 0 erreur ; premier transfert réel (accusé de réception Meiser pour Ela-Vanique) transféré et notifié une seule fois ; sauvegarde de 03:15 faite
 
 ## Journal
 
