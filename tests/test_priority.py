@@ -1,0 +1,252 @@
+import smtplib
+from datetime import date
+
+import pytest
+import yaml
+from fastapi.testclient import TestClient
+
+from ausbildung_bot import auto, storage
+from ausbildung_bot.services.access import Access
+from ausbildung_bot.services.priority import APPROVED, DRAFT, ERROR, MANUAL, SENDING, SENT, PriorityList, clean_fields
+from ausbildung_bot.services.secrets import KEY_FILE_VARIABLE
+from ausbildung_bot.services.users import Users
+from ausbildung_bot.templates import build_letter, build_mail
+from ausbildung_bot.web import create_app
+from ausbildung_bot.web.routes import login_limiter
+
+from test_auto import JOBS, SETTINGS, TEMPLATE, TODAY, WRITER, make_candidate, make_history
+
+FILLER = "Ich bringe Erfahrung aus meinem Praktikum in der Pflege mit und arbeite gerne im Team. " * 12
+PRIORITY_TEMPLATE = TEMPLATE | {
+    "email": "anbei sende ich Ihnen meine Bewerbung um einen Ausbildungsplatz {occupation} ab {start}.",
+    "spontaneous": {
+        "subject": "Initiativbewerbung um einen Ausbildungsplatz {occupation} ab {start}",
+        "paragraphs": [
+            "hiermit bewerbe ich mich initiativ um einen Ausbildungsplatz {occupation} bei {employer} zum {start}.",
+            [{"first": [{"match": "Senioren", "text": "Die Arbeit mit älteren Menschen liegt mir am Herzen."}], "default": "Ihre Ausbildung spricht mich an."}],
+            "{personal}",
+            FILLER,
+        ],
+    },
+}
+ENTRY = {"employer": "Haus Sonne", "occupation": "Pflegefachfrau", "email": "info@haus-sonne.de", "link": "https://haus-sonne.de", "address": "Weg 1, 90762 Fürth",
+         "salutation": "Sehr geehrte Frau Sommer,", "about": "Seniorenheim mit Demenzbereich", "personal": "Ihr Demenzbereich interessiert mich besonders."}
+ENV = {"MAIL_PASSWORD_TEST_MARIA": "x"}
+
+
+def maria():
+    candidate = make_candidate()
+    candidate.earliest_start = date(2027, 4, 1)
+    return candidate
+
+
+@pytest.fixture
+def priorities(temporary_storage, tmp_path, monkeypatch):
+    if not isinstance(temporary_storage, storage.SqliteStorage):
+        pytest.skip("the priority list needs SQLite")
+    templates = temporary_storage.root / "templates"
+    templates.mkdir(parents=True, exist_ok=True)
+    (templates / "test-maria.yaml").write_text(yaml.safe_dump(PRIORITY_TEMPLATE, allow_unicode=True), encoding="utf-8")
+    monkeypatch.setattr(auto, "LOG_FILE", tmp_path / "auto.log")
+    monkeypatch.setattr(auto, "build_pdf", fake_pdf)
+    monkeypatch.setattr(auto.time, "sleep", lambda seconds: None)
+    return PriorityList(temporary_storage)
+
+
+def fake_pdf(application):
+    path = application.folder / "Bewerbung.pdf"
+    path.write_bytes(b"%PDF-1.4")
+    return path
+
+
+def add(priorities, **changes):
+    values, errors = clean_fields(ENTRY | changes)
+    assert errors == []
+    return priorities.add(maria(), values, None)
+
+
+def test_clean_fields_rejects_bad_input():
+    values, errors = clean_fields({"employer": " Haus   Sonne ", "occupation": "Pflegefachfrau", "email": "info@haus-sonne.de"})
+    assert values["employer"] == "Haus Sonne" and errors == []
+    _, errors = clean_fields({"employer": "", "occupation": "", "email": "not an address", "link": "javascript:alert(1)", "salutation": "Hallo"})
+    assert len(errors) == 5
+    _, errors = clean_fields({"employer": "A", "occupation": "B"})
+    assert errors == ["give an e-mail address, or the link to their application page"]
+
+
+def test_spontaneous_letter_and_short_mail():
+    candidate = maria()
+    offer = {"title": "Initiativbewerbung Pflegefachfrau", "employer": "Haus Sonne", "salutation": "Sehr geehrte Frau Sommer,", "personal": "Ihr Demenzbereich interessiert mich."}
+    letter = build_letter(PRIORITY_TEMPLATE, candidate, offer, "Seniorenheim", spontaneous=True)
+    assert letter.startswith("Betreff: Initiativbewerbung um einen Ausbildungsplatz zur Pflegefachfrau ab ")
+    assert "Sehr geehrte Frau Sommer," in letter and "bei Haus Sonne" in letter and "älteren Menschen" in letter and "Ihr Demenzbereich interessiert mich." in letter
+    mail = build_mail(PRIORITY_TEMPLATE, candidate, offer, "Seniorenheim", spontaneous=True)
+    assert mail.startswith("Sehr geehrte Frau Sommer,\n\nanbei sende ich") and mail.endswith("Mit freundlichen Grüßen\nMaria Anna Test")
+    assert build_letter(TEMPLATE, candidate, offer, "", spontaneous=True).startswith("SKIP:")
+    assert build_mail(TEMPLATE, candidate, offer, "") is None
+
+
+def test_added_employer_becomes_a_draft_with_a_letter(priorities):
+    target = add(priorities)
+    assert target.state == DRAFT and target.refnr == f"prio-{target.id}"
+    letter, mail = priorities.letter(target)
+    assert "Sehr geehrte Frau Sommer," in letter and "Demenzbereich" in letter
+    assert mail.startswith("Sehr geehrte Frau Sommer,")
+    manual = add(priorities, employer="Klinik Portal", email="", link="https://klinik.de/karriere")
+    assert manual.state == MANUAL
+
+
+def test_template_without_spontaneous_section_leaves_a_note(priorities):
+    (priorities.store.root / "templates" / "test-maria.yaml").write_text(yaml.safe_dump(TEMPLATE, allow_unicode=True), encoding="utf-8")
+    target = add(priorities)
+    assert "no 'spontaneous' section" in priorities.get("test-maria", target.id).note
+    assert priorities.approve(maria(), priorities.get("test-maria", target.id), None) == ["no letter yet"]
+
+
+def test_editing_an_approved_letter_needs_a_new_approval(priorities):
+    candidate = maria()
+    target = add(priorities)
+    assert priorities.approve(candidate, target, None) == []
+    target = priorities.get("test-maria", target.id)
+    assert target.state == APPROVED
+    letter, mail = priorities.letter(target)
+    assert priorities.save_texts(candidate, target, letter.replace("Haus Sonne", "dem Haus Sonne"), mail) == []
+    assert priorities.get("test-maria", target.id).state == DRAFT
+    assert "words" in " ".join(priorities.save_texts(candidate, target, "Betreff: x\n\nSehr geehrte Damen und Herren,\n\nkurz.\n\nMit freundlichen Grüßen\n\nMaria Anna Test", ""))
+
+
+def test_approved_priority_is_sent_first_then_the_job_board(priorities, tmp_path, monkeypatch):
+    candidate = maria()
+    first, second, draft = add(priorities), add(priorities, employer="Haus Mond", email="info@haus-mond.de"), add(priorities, employer="Haus Stern", email="info@haus-stern.de")
+    for target in (second, first):
+        priorities.approve(candidate, target, None)
+    priorities.move(priorities.get("test-maria", second.id), -1)
+    history = make_history(tmp_path, *({"refnr": f"r{n}", "employer": f"E{n}", "email": f"e{n}@x.de"} for n in range(5)), {"refnr": "same", "employer": "Haus Stern Ad", "email": "info@haus-stern.de", "score": 99})
+    sent, applied = [], []
+    monkeypatch.setattr(auto, "send_message", lambda message, *args: sent.append(message))
+    monkeypatch.setattr(auto, "apply_to", lambda entry, *args: (applied.append(entry["refnr"]) or True, "sent"))
+    problems = auto.process_candidate(candidate, history, WRITER, JOBS(), SETTINGS | {"max_per_run": 4}, ENV, False, TODAY)
+    assert problems == []
+    assert [m["To"] for m in sent] == ["info@haus-mond.de", "info@haus-sonne.de"]
+    assert sent[1]["Subject"].startswith("Initiativbewerbung") and "anbei sende ich" in sent[1].get_body().get_content()
+    assert len(applied) == 2 and "same" not in applied
+    assert priorities.get("test-maria", first.id).state == SENT and priorities.get("test-maria", draft.id).state == DRAFT
+    status = storage.current().status("test-maria", first.refnr)
+    assert status["state"] == "sent" and status["recipient"] == "info@haus-sonne.de"
+    assert history.entries[f"test-maria:{first.refnr}"]["status"] == "applied"
+    assert "info@haus-sonne.de" in history.taken_emails()
+
+
+def test_daily_limit_counts_priority_sends(priorities, tmp_path, monkeypatch):
+    candidate = maria()
+    for n in range(3):
+        priorities.approve(candidate, add(priorities, employer=f"Haus {n}", email=f"h{n}@x.de"), None)
+    monkeypatch.setattr(auto, "send_message", lambda message, *args: None)
+    history = make_history(tmp_path, {"refnr": "r1"})
+    auto.process_candidate(candidate, history, WRITER, JOBS(), SETTINGS | {"daily_limit": 2, "max_per_run": 4}, ENV, False, TODAY)
+    states = [t.state for t in priorities.for_candidate("test-maria")]
+    assert states == [SENT, SENT, APPROVED]
+    assert auto.sent_today(candidate, date.today()) == 2
+
+
+def test_failed_priority_send_is_not_retried_blindly(priorities, tmp_path, monkeypatch):
+    candidate = maria()
+    refused, broken = add(priorities), add(priorities, employer="Haus Mond", email="info@haus-mond.de")
+    for target in (refused, broken):
+        priorities.approve(candidate, target, None)
+
+    def send(message, *args):
+        if message["To"] == "info@haus-sonne.de":
+            raise smtplib.SMTPRecipientsRefused({"info@haus-sonne.de": (550, b"no such user")})
+        raise OSError("network down")
+
+    monkeypatch.setattr(auto, "send_message", send)
+    monkeypatch.setattr(auto, "apply_to", lambda *args: (False, "none"))
+    problems = auto.process_candidate(candidate, make_history(tmp_path), WRITER, JOBS(), SETTINGS, ENV, False, TODAY)
+    assert len(problems) == 1 and "network down" in problems[0]
+    assert priorities.get("test-maria", refused.id).state == ERROR and "refused" in priorities.get("test-maria", refused.id).note
+    assert priorities.get("test-maria", broken.id).state == ERROR
+    assert priorities.approved("test-maria") == []
+    assert storage.current().status("test-maria", broken.refnr)["state"] == "error"
+
+
+def test_interrupted_sending_stays_out_of_the_queue(priorities):
+    target = add(priorities)
+    priorities.approve(maria(), target, None)
+    priorities.set_state(priorities.get("test-maria", target.id), SENDING)
+    assert priorities.approved("test-maria") == []
+    assert priorities.reserved_emails() == {"info@haus-sonne.de"}
+
+
+def test_dry_run_sends_nothing(priorities, tmp_path, monkeypatch):
+    candidate = maria()
+    target = add(priorities)
+    priorities.approve(candidate, target, None)
+    monkeypatch.setattr(auto, "send_message", lambda *args: pytest.fail("sent during a dry run"))
+    monkeypatch.setattr(auto, "apply_to", lambda *args: (False, "dry run: x"))
+    auto.process_candidate(candidate, make_history(tmp_path), WRITER, JOBS(), SETTINGS, {}, True, TODAY)
+    assert priorities.get("test-maria", target.id).state == APPROVED
+    assert (priorities.folder(target) / "draft.eml").exists()
+
+
+def test_duplicates_are_reported(priorities, tmp_path):
+    add(priorities)
+    history = make_history(tmp_path, {"refnr": "r1", "employer": "Klinik Muster", "email": "jobs@klinik.de"})
+    history.set_status("test-maria", "r1", "applied")
+    warnings = priorities.duplicates({"employer": "Klinik Muster", "email": "info@haus-sonne.de"}, history)
+    assert any("already sent to Klinik Muster" in w for w in warnings) and any("priority list" in w for w in warnings)
+
+
+# Web app
+
+PASSWORD = "correct-horse-battery"
+
+
+@pytest.fixture
+def web(priorities, tmp_path, monkeypatch):
+    monkeypatch.delenv(KEY_FILE_VARIABLE, raising=False)
+    monkeypatch.setattr("ausbildung_bot.mail.ENV_FILE", tmp_path / ".env")
+    login_limiter.hits.clear()
+    store = priorities.store
+    (store.candidates_dir).mkdir(parents=True, exist_ok=True)
+    profile = {"id": "test-maria", "name": "Maria Test", "full_name": "Maria Anna Test", "domain": "nursing", "status": "active", "german_level": "B2", "earliest_start": "2027-04-01",
+               "mailbox": {"provider": "gmail", "address": "maria@example.org"}}
+    (store.candidates_dir / "test-maria.yaml").write_text(yaml.safe_dump(profile, allow_unicode=True), encoding="utf-8")
+    users = Users(store.connection)
+    return create_app(), users, priorities
+
+
+def login(app, users, email):
+    users.create(email, email.split("@")[0], PASSWORD, status="active")
+    client = TestClient(app, follow_redirects=False)
+    client.post("/login", data={"email": email, "password": PASSWORD})
+    csrf = client.get("/candidates/new").text.split('name="csrf" value="')[1].split('"')[0]
+    return client, csrf
+
+
+def test_review_and_approve_in_the_app(web):
+    app, users, priorities = web
+    owner, csrf = login(app, users, "owner@example.org")
+    Access(priorities.connection).set_owner("test-maria", users.by_email("owner@example.org").id, users.by_email("owner@example.org"))
+    response = owner.post("/candidates/test-maria/priority", data=ENTRY | {"csrf": csrf})
+    assert response.status_code == 303
+    target = priorities.for_candidate("test-maria")[0]
+    page = owner.get(f"/candidates/test-maria/priority/{target.id}").text
+    assert "Sehr geehrte Frau Sommer," in page and "Save and approve" in page
+    assert "Haus Sonne" in owner.get("/candidates/test-maria").text
+    letter, mail = priorities.letter(target)
+    assert owner.post(f"/candidates/test-maria/priority/{target.id}/texts", data={"letter": letter, "mail": mail, "action": "approve", "csrf": "forged"}).status_code == 403
+    response = owner.post(f"/candidates/test-maria/priority/{target.id}/texts", data={"letter": letter, "mail": mail, "action": "approve", "csrf": csrf})
+    assert response.status_code == 303 and priorities.get("test-maria", target.id).state == APPROVED
+    assert owner.post(f"/candidates/test-maria/priority/{target.id}/state", data={"state": "draft", "csrf": csrf}).status_code == 303
+    assert priorities.get("test-maria", target.id).state == DRAFT
+    assert owner.post(f"/candidates/test-maria/priority/{target.id}/state", data={"state": "sent", "csrf": csrf}).status_code == 400
+
+
+def test_other_members_cannot_see_the_priority_list(web):
+    app, users, priorities = web
+    target = add(priorities)
+    stranger, csrf = login(app, users, "stranger@example.org")
+    assert stranger.get(f"/candidates/test-maria/priority/{target.id}").status_code == 404
+    assert stranger.post(f"/candidates/test-maria/priority/{target.id}/state", data={"state": "removed", "csrf": csrf}).status_code == 404
+    assert stranger.get(f"/candidates/test-maria/priority/{target.id}/pdf").status_code == 404

@@ -72,7 +72,7 @@ def _paragraph(paragraph, ad_text: str, focus: str) -> str:
     return " ".join(text for text in (_part(p, ad_text, focus).strip() for p in parts) if text)
 
 
-def build_letter(template: dict, candidate: Candidate, offer: dict[str, str], ad_text: str) -> str:
+def _values(template: dict, candidate: Candidate, offer: dict[str, str], ad_text: str) -> dict | str:
     title = offer.get("title", "")
     focus = f"{title} {offer.get('employer', '')} {offer.get('occupation', '')}"
     occupation = next((o["text"] for o in template.get("occupations", []) if _matches(o["match"], focus)), None)
@@ -84,14 +84,36 @@ def build_letter(template: dict, candidate: Candidate, offer: dict[str, str], ad
         start = candidate.earliest_start.strftime("%d.%m.%Y") if candidate.earliest_start else ""
     if not start:
         return f"{SKIP_PREFIX} no start date in the offer or the profile"
-    values = {"occupation": occupation, "start": start, "city": offer.get("city", ""), "refnr": offer.get("reference", "")}
+    return {
+        "occupation": occupation, "start": start, "city": offer.get("city", ""), "refnr": offer.get("reference", ""),
+        "employer": offer.get("employer", ""), "personal": offer.get("personal", ""), "focus": focus,
+        "salutation": offer.get("salutation") or salutation(ad_text),
+    }
+
+
+def _variant(template: dict, spontaneous: bool) -> dict | str:
+    if not spontaneous:
+        return template
+    variant = template.get("spontaneous")
+    if not isinstance(variant, dict) or not variant.get("subject") or not variant.get("paragraphs"):
+        return f"{SKIP_PREFIX} the letter template has no 'spontaneous' section for applications without an ad"
+    return template | variant
+
+
+def build_letter(template: dict, candidate: Candidate, offer: dict[str, str], ad_text: str, spontaneous: bool = False) -> str:
+    template = _variant(template, spontaneous)
+    if isinstance(template, str):
+        return template
+    values = _values(template, candidate, offer, ad_text)
+    if isinstance(values, str):
+        return values
     text = _clean(ad_text)
-    body = [_paragraph(p, text, focus).format_map(values) for p in template["paragraphs"]]
+    body = [_paragraph(p, text, values["focus"]).format_map(values) for p in template["paragraphs"]]
     full_name = candidate.profile.get("full_name") or candidate.name
     lines = [
         "Betreff: " + template["subject"].format_map(values),
         "",
-        salutation(ad_text),
+        values["salutation"],
         "",
         "\n\n".join(p for p in body if p),
         "",
@@ -100,3 +122,15 @@ def build_letter(template: dict, candidate: Candidate, offer: dict[str, str], ad
         full_name,
     ]
     return "\n".join(lines)
+
+
+def build_mail(template: dict, candidate: Candidate, offer: dict[str, str], ad_text: str, spontaneous: bool = False) -> str | None:
+    """Short e-mail text sent with the PDF, from the template's optional 'email' section; None keeps the full letter as the e-mail."""
+    template = _variant(template, spontaneous)
+    if isinstance(template, str) or not isinstance(template.get("email"), str) or not template["email"].strip():
+        return None
+    values = _values(template, candidate, offer, ad_text)
+    if isinstance(values, str):
+        return None
+    full_name = candidate.profile.get("full_name") or candidate.name
+    return "\n".join([values["salutation"], "", template["email"].strip().format_map(values), "", "Mit freundlichen Grüßen", full_name])

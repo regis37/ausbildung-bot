@@ -9,7 +9,7 @@ import yaml
 
 from . import storage
 from .api import JobSearchClient
-from .applications import Application, build_pdf, candidate_documents, email_body, first_email, parse_offer, split_letter
+from .applications import Application, build_pdf, candidate_documents, first_email, message_body, parse_offer, split_letter
 from .config import CONFIG_DIR, DATA_DIR, Candidate
 from .history import History, employer_key
 from .letters import SelectedOffer, prepare_letters
@@ -17,11 +17,12 @@ from .mail import build_forward, build_message, build_text_message, password_key
 from .pdf import display_name
 from .replies import fetch_replies, forward_intro, notification, record_reply, sync_sent_drafts
 from .reply_kinds import OUT_OF_OFFICE
+from .services.priority import ERROR, SENDING, SENT, PriorityList, Target
 from .services.reply_log import ReplyLog
 from .services.secrets import runtime_env
 from .replies import applications as reply_applications
 from .sent import sent_applications, write_sent_list
-from .templates import build_letter, load_template, template_path
+from .templates import build_letter, build_mail, load_template, template_path
 from .writer import DEFAULT_API_MODEL, SKIP_PREFIX, ApiWriter, generate_letter, letter_problems
 
 AUTOMATION_FILE = CONFIG_DIR / "automation.yaml"
@@ -83,7 +84,7 @@ def sent_today(candidate: Candidate, today: date) -> int:
     return count
 
 
-def pick_offers(history: History, candidate: Candidate, settings: dict, today: date) -> list[dict]:
+def pick_offers(history: History, candidate: Candidate, settings: dict, today: date, reserved_emails: set[str] = frozenset()) -> list[dict]:
     earliest = today + timedelta(days=round(settings["visa_lead_months"] * 30.44))
     if candidate.earliest_start and candidate.earliest_start > earliest:
         earliest = candidate.earliest_start
@@ -103,7 +104,7 @@ def pick_offers(history: History, candidate: Candidate, settings: dict, today: d
             continue
         if entry.get("published") and date.fromisoformat(entry["published"]) < oldest:
             continue
-        if employer in taken_employers | employers or email in taken_emails | emails:
+        if employer in taken_employers | employers or email in taken_emails | emails or email.lower() in reserved_emails:
             continue
         picked.append(entry)
         employers.add(employer)
@@ -156,7 +157,11 @@ def apply_to(
     if not application.letter_path.exists():
         if writer is None:
             details = parse_offer(offer.folder / "offer.md") | ({"start": start} if start else {})
-            letter = build_letter(load_template(candidate), candidate, details, offer_text)
+            template = load_template(candidate)
+            letter = build_letter(template, candidate, details, offer_text)
+            mail = build_mail(template, candidate, details, offer_text)
+            if mail and not letter.startswith(SKIP_PREFIX):
+                (offer.folder / "email.txt").write_text(mail + "\n", encoding="utf-8")
         else:
             letter = generate_letter(writer, candidate, offer_text, candidate_documents(candidate), _examples(candidate))
         if letter.startswith(SKIP_PREFIX):
@@ -171,8 +176,8 @@ def apply_to(
     sender = (candidate.mailbox or {}).get("address")
     provider = (candidate.mailbox or {}).get("provider") or ""
     attachment = build_pdf(application)
-    subject, body = split_letter(application.letter_path.read_text(encoding="utf-8"))
-    message = build_message(display_name(candidate.profile), sender, recipient, subject, email_body(body, candidate.profile), attachment, draft=dry_run)
+    subject, _ = split_letter(application.letter_path.read_text(encoding="utf-8"))
+    message = build_message(display_name(candidate.profile), sender, recipient, subject, message_body(application), attachment, draft=dry_run)
     if dry_run:
         save_eml(message, offer.folder / "draft.eml")
         application.save_status(state="dry_run", recipient=recipient, attachment=attachment.name)
@@ -194,6 +199,43 @@ def apply_to(
     save_eml(message, offer.folder / "sent.eml")
     application.save_status(state="sent", sent_at=now)
     history.set_status(candidate.id, entry["refnr"], "applied")
+    history.save()
+    return True, f"sent to {recipient}"
+
+
+def send_priority(target: Target, candidate: Candidate, history: History, priority: PriorityList, env: dict[str, str], dry_run: bool = False) -> tuple[bool, str]:
+    """Sends an approved priority application. The text was reviewed by a person, so it is sent as it is."""
+    application = Application(candidate, priority.folder(target))
+    if not application.letter_path.exists():
+        priority.set_state(target, ERROR, "the letter is missing")
+        return False, "not sent: the letter is missing"
+    recipient = target.email
+    sender = (candidate.mailbox or {}).get("address")
+    provider = (candidate.mailbox or {}).get("provider") or ""
+    attachment = build_pdf(application)
+    subject, _ = split_letter(application.letter_path.read_text(encoding="utf-8"))
+    message = build_message(display_name(candidate.profile), sender, recipient, subject, message_body(application), attachment, draft=dry_run)
+    if dry_run:
+        save_eml(message, application.folder / "draft.eml")
+        return False, f"dry run: {application.folder / 'draft.eml'} for {recipient}"
+
+    now = datetime.now().isoformat(timespec="seconds")
+    application.save_status(state="sending", recipient=recipient, attachment=attachment.name, sent_at=now)
+    priority.set_state(target, SENDING)
+    try:
+        send_message(message, provider, sender, env[password_key(candidate.id)])
+    except Exception as error:
+        application.save_status(state="error", error=f"{type(error).__name__}: {error}", sent_at=None)
+        refused = isinstance(error, smtplib.SMTPRecipientsRefused)
+        priority.set_state(target, ERROR, f"address refused by the mail server" if refused else f"{type(error).__name__}: {error}")
+        if refused:
+            return False, f"not sent: address {recipient} refused by the mail server"
+        raise
+    save_eml(message, application.folder / "sent.eml")
+    application.save_status(state="sent", sent_at=now)
+    priority.set_state(target, SENT)
+    history.record(candidate.id, target.refnr, target.employer, 0, email=recipient, title=f"Initiativbewerbung {target.occupation}", priority=True)
+    history.set_status(candidate.id, target.refnr, "applied")
     history.save()
     return True, f"sent to {recipient}"
 
@@ -308,9 +350,32 @@ def process_candidate(candidate: Candidate, history: History, writer, jobs: JobS
         return []
     to_send = min(left_today, settings["max_per_run"])
     problems = []
-    offers = pick_offers(history, candidate, settings, today)[: to_send + settings["max_attempts_per_candidate"]]
-    log(f"auto: {candidate.id}: {to_send} to send in this run ({left_today} left today), {len(offers)} offer(s) eligible")
     done = 0
+    priority = PriorityList.of(storage.current())
+    if priority:
+        approved = priority.approved(candidate.id)
+        if approved:
+            log(f"auto: {candidate.id}: {len(approved)} approved priority application(s), sent first")
+        for target in approved[:to_send]:
+            label = f"auto: {candidate.id} | priority | {target.employer}"
+            if done:
+                time.sleep(random.uniform(*settings["pause_between_sends_seconds"]))
+            try:
+                sent, message = send_priority(target, candidate, history, priority, env, dry_run)
+            except Exception as error:
+                problems.append(f"{target.employer}: {type(error).__name__}: {error}")
+                log(f"{label}: ERROR {type(error).__name__}: {error}")
+                continue
+            log(f"{label}: {message}")
+            if sent or dry_run and message.startswith("dry run"):
+                done += 1
+    if done >= to_send:
+        return problems
+    reserved = priority.reserved_emails() if priority else set()
+    offers = pick_offers(history, candidate, settings, today, reserved)[: to_send - done + settings["max_attempts_per_candidate"]]
+    log(f"auto: {candidate.id}: {to_send - done} to send in this run ({left_today - done} left today), {len(offers)} offer(s) eligible")
+    if done and offers and not dry_run:
+        time.sleep(random.uniform(*settings["pause_between_sends_seconds"]))
     for entry in offers:
         if done >= to_send:
             break

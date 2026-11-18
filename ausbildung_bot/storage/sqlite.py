@@ -72,6 +72,27 @@ CREATE TABLE IF NOT EXISTS replies (
     notified_at TEXT,
     PRIMARY KEY (candidate, message_id)
 );
+CREATE TABLE IF NOT EXISTS priority_targets (
+    id INTEGER PRIMARY KEY,
+    candidate TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    employer TEXT NOT NULL,
+    occupation TEXT NOT NULL,
+    email TEXT,
+    link TEXT NOT NULL DEFAULT '',
+    address TEXT NOT NULL DEFAULT '',
+    salutation TEXT NOT NULL DEFAULT '',
+    about TEXT NOT NULL DEFAULT '',
+    personal TEXT NOT NULL DEFAULT '',
+    state TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    created_by INTEGER,
+    approved_at TEXT,
+    approved_by INTEGER,
+    sent_at TEXT
+);
+CREATE INDEX IF NOT EXISTS priority_candidate_state ON priority_targets (candidate, state);
 CREATE TABLE IF NOT EXISTS audit_log (
     id INTEGER PRIMARY KEY,
     at TEXT NOT NULL,

@@ -6,6 +6,7 @@ from ..storage import SqliteStorage
 from . import auth
 from .candidate_routes import router as candidate_router
 from .document_routes import router as document_router
+from .priority_routes import router as priority_router
 from .template_routes import router as template_router
 from .routes import router
 
@@ -16,6 +17,7 @@ def create_app() -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.include_router(candidate_router)
     app.include_router(document_router)
+    app.include_router(priority_router)
     app.include_router(template_router)
     app.include_router(router)
 

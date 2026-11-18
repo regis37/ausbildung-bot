@@ -1,11 +1,12 @@
 [Unit]
-Description=ausbildung-bot automatic runs, 4 times a day (Berlin time)
+Description=ausbildung-bot automatic runs, 4 times a day (Berlin time, up to 20 minutes later so the sending times vary)
 
 [Timer]
 OnCalendar=*-*-* 08:30:00 Europe/Berlin
 OnCalendar=*-*-* 11:30:00 Europe/Berlin
 OnCalendar=*-*-* 15:30:00 Europe/Berlin
 OnCalendar=*-*-* 20:00:00 Europe/Berlin
+RandomizedDelaySec=20min
 Persistent=true
 
 [Install]

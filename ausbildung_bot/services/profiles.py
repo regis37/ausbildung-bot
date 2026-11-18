@@ -16,7 +16,7 @@ MAX_TEXT = 200
 MAX_ADDRESS = 400
 MAX_KEYWORDS = 30
 NUMBERED_PDF = re.compile(r"^\d+[a-z]?[_\- ].*\.pdf$", re.IGNORECASE)
-CANDIDATE_TABLES = ("history", "application_status", "alerts", "seen_replies")
+CANDIDATE_TABLES = ("history", "application_status", "alerts", "seen_replies", "replies", "priority_targets")
 
 
 @dataclass

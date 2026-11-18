@@ -48,6 +48,11 @@ def parse_template(text: str) -> tuple[dict | None, list[str]]:
         errors.append("'occupations' must be a list of {match, text}")
     if not isinstance(data.get("paragraphs"), list) or not data["paragraphs"]:
         errors.append("'paragraphs' must be a non-empty list")
+    if "email" in data and (not isinstance(data["email"], str) or not data["email"].strip()):
+        errors.append("'email' must be a text (the short e-mail sent with the PDF)")
+    spontaneous = data.get("spontaneous")
+    if spontaneous is not None and (not isinstance(spontaneous, dict) or not isinstance(spontaneous.get("subject"), str) or not isinstance(spontaneous.get("paragraphs"), list) or not spontaneous["paragraphs"]):
+        errors.append("'spontaneous' must have a 'subject' text and a non-empty 'paragraphs' list")
     for rule in (occupations or []) if isinstance(occupations, list) else []:
         try:
             re.compile(str(rule.get("match", "")) if isinstance(rule, dict) else "")
@@ -57,7 +62,7 @@ def parse_template(text: str) -> tuple[dict | None, list[str]]:
 
 
 def sample_offers(letters_dir: Path, candidate_id: str, limit: int = SAMPLE_LIMIT) -> list[Path]:
-    offers = [p for p in (letters_dir / candidate_id).glob("*/offer.md") if "(description not available)" not in p.read_text(encoding="utf-8")]
+    offers = [p for p in (letters_dir / candidate_id).glob("*/offer.md") if not p.parent.name.startswith("prio-") and "(description not available)" not in p.read_text(encoding="utf-8")]
     return [p.parent for p in sorted(offers, key=lambda p: p.stat().st_mtime, reverse=True)[:limit]]
 
 

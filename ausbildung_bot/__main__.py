@@ -485,6 +485,36 @@ def run_cv(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_import_priority(args: argparse.Namespace) -> int:
+    import yaml
+
+    from .services.priority import PriorityList, clean_fields
+
+    store = storage.current()
+    priorities = PriorityList.of(store)
+    candidate = next((c for c in store.candidates() if c.id == args.candidate), None)
+    if priorities is None or candidate is None:
+        print("Needs the SQLite database and an existing candidate id.")
+        return 1
+    entries = yaml.safe_load(args.file.read_text(encoding="utf-8")) or []
+    checked, history = [], store.history()
+    for number, entry in enumerate(entries, start=1):
+        values, errors = clean_fields(entry)
+        warnings = priorities.duplicates(values, history)
+        if errors or (warnings and not args.force):
+            print(f"{number}. {values['employer'] or '?'}: " + "; ".join(errors + warnings))
+        checked.append((values, errors, warnings))
+    if any(errors or (warnings and not args.force) for _, errors, warnings in checked):
+        print("Nothing imported (fix the file, or --force to accept the warnings).")
+        return 1
+    for values, _, _ in checked:
+        target = priorities.add(candidate, values, None)
+        problem = priorities.get(candidate.id, target.id).note
+        print(f"{target.position}. {target.employer}: {target.label}{' - ' + problem if problem else ''}")
+    log(f"import-priority: {candidate.id}: {len(checked)} employer(s) added as drafts")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="ausbildung_bot")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -526,6 +556,10 @@ def main() -> int:
     classify_replies = sub.add_parser("classify-replies", help="classify the replies received before reply types existed and suggest the outcomes (safe to run again)")
     classify_replies.add_argument("--fetch", action="store_true", help="read the replies again in the mailboxes (read-only) to classify them by their text")
     sub.add_parser("import-mail-passwords", help="encrypt the MAIL_PASSWORD_ values of .env into the database (once)")
+    import_priority = sub.add_parser("import-priority", help="add employers from a YAML list to a candidate's priority list, as drafts to review in the web app")
+    import_priority.add_argument("--candidate", required=True)
+    import_priority.add_argument("--force", action="store_true", help="import even when someone already applied there")
+    import_priority.add_argument("file", type=Path)
     backup = sub.add_parser("backup", help="copy data/bot.db to backups/bot-YYYY-MM-DD.db (safe while the bot runs) and keep the last 14")
     backup.add_argument("--dir", type=Path, help="backup folder (default: backups/ next to data/)")
     backup.add_argument("--keep", type=int, default=14, help="number of daily backups kept")
@@ -564,6 +598,8 @@ def main() -> int:
         return run_classify_replies(args)
     if args.command == "import-mail-passwords":
         return run_import_mail_passwords(args)
+    if args.command == "import-priority":
+        return run_import_priority(args)
     if args.command == "check-mail":
         return run_check_mail(args)
     if args.command == "auto":

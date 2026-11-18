@@ -39,6 +39,7 @@ def sent_applications(candidate: Candidate) -> list[dict]:
             "reply_kind": reply_kind(status) or "",
             "outcome": status.get("outcome", ""),
             "refnr": refnr,
+            "link": offer.get("link") or JOB_PAGE_URL.format(refnr=refnr),
         })
     return sorted(rows, key=lambda row: row["sent"])
 
@@ -57,7 +58,7 @@ def write_sent_list(candidate: Candidate, rows: list[dict], output_dir: Path = S
     for number, row in enumerate(rows, start=1):
         sheet.append([number, _when(row["sent"]), row["employer"], row["position"], row["email"], _when(row["reply"]), row["reply_from"], row["reply_subject"], row["reply_kind"], row["outcome"], row["refnr"], "open"])
         link = sheet.cell(row=number + 1, column=len(COLUMNS))
-        link.hyperlink = JOB_PAGE_URL.format(refnr=row["refnr"])
+        link.hyperlink = row.get("link") or JOB_PAGE_URL.format(refnr=row["refnr"])
         link.font = Font(color="0563C1", underline="single")
         if row["reply"]:
             for cell in sheet[number + 1]:

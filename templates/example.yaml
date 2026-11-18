@@ -27,3 +27,16 @@ paragraphs:
   - "List of the attached documents."
 
   - "Über eine Einladung zu einem Online-Gespräch würde ich mich sehr freuen."
+
+# Optional: short text of the e-mail. The letter is then only in the PDF, as a person would send it.
+email: "anbei sende ich Ihnen meine Bewerbung um einen Ausbildungsplatz {occupation} ab {start}. Mein Anschreiben, meinen Lebenslauf und meine Zeugnisse finden Sie in der angehängten PDF-Datei.\n\nÜber eine Rückmeldung freue ich mich sehr."
+
+# Optional: letters for the priority list (employers chosen by hand, no job ad).
+spontaneous:
+  subject: "Initiativbewerbung um einen Ausbildungsplatz {occupation} ab {start}"
+  paragraphs:
+    - "hiermit bewerbe ich mich initiativ um einen Ausbildungsplatz {occupation} in Ihrem Haus zum {start}."
+    - "{personal}"
+    - "School degree, internship and what you learned there (only true facts from the CV)."
+    - "German level and personal qualities."
+    - "Über eine Einladung zu einem Online-Gespräch würde ich mich sehr freuen."

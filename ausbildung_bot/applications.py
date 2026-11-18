@@ -110,6 +110,15 @@ def email_body(letter_body: str, profile: dict | None = None) -> str:
     return "\n".join([letter_body.strip(), *signature]) + "\n"
 
 
+def message_body(application: Application) -> str:
+    """The e-mail text: the short email.txt when the template has one, otherwise the whole letter."""
+    mail = application.folder / "email.txt"
+    if mail.exists():
+        return email_body(mail.read_text(encoding="utf-8"), application.candidate.profile)
+    _, body = split_letter(application.letter_path.read_text(encoding="utf-8"))
+    return email_body(body, application.candidate.profile)
+
+
 def first_email(value: str) -> str | None:
     match = re.search(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", value or "")
     return match.group(0) if match else None
@@ -128,7 +137,7 @@ def create_draft(application: Application, env: dict[str, str] | None = None, re
         return "skipped: no mailbox address in the candidate profile"
     attachment = build_pdf(application)
     subject, body = split_letter(application.letter_path.read_text(encoding="utf-8"))
-    message = build_message(display_name(candidate.profile), sender, recipient, subject, email_body(body, candidate.profile), attachment)
+    message = build_message(display_name(candidate.profile), sender, recipient, subject, message_body(application), attachment)
     password = env.get(password_key(candidate.id))
     now = datetime.now().isoformat(timespec="seconds")
     if password:

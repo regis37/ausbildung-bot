@@ -8,7 +8,7 @@
 <form method="post" action="/candidates/{{ candidate.id }}/template">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <div class="card">
-    <p class="muted">Placeholders: <code>{occupation}</code>, <code>{start}</code>, <code>{city}</code>, <code>{refnr}</code>. The salutation, the closing and the full name are added automatically. See the README section "Letter templates".</p>
+    <p class="muted">Placeholders: <code>{occupation}</code>, <code>{start}</code>, <code>{city}</code>, <code>{refnr}</code>, <code>{employer}</code>, and <code>{personal}</code> (the sentence written for a priority employer). Optional sections: <code>email</code> (short e-mail sent with the PDF) and <code>spontaneous</code> (subject and paragraphs for priority employers, without a job ad). The salutation, the closing and the full name are added automatically. See the README section "Letter templates".</p>
     <textarea name="text" rows="26" spellcheck="false" class="code">{{ text }}</textarea>
   </div>
   <div class="card">
