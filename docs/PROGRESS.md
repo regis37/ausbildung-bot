@@ -114,7 +114,7 @@ But : des employeurs choisis à la main (où d'autres Camerounais ont été pris
 - [x] Déployé le 18.11 au soir (ton accord) ; nouveaux modèles de Tracy et Ela-Vanique installés après un essai sur leurs 12 dernières offres réelles (ancienne version gardée en `.yaml.bak`) ; liste importée : 10 brouillons + Koblenz (portail) ; prochain passage décalé au hasard (08:42 le 19.11)
 - [x] Les commandes lancées à la main sur le serveur créent maintenant des fichiers privés, comme les services (umask 027)
 - [ ] Toi : relire et approuver les 10 brouillons dans l'app ; postuler à la main sur le portail de Koblenz avec le PDF
-- [ ] PDF d'explication de l'étape 6
+- [x] PDF d'explication : `docs/etape-6-priorite.pdf`
 
 ## Journal
 
