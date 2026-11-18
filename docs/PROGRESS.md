@@ -115,6 +115,10 @@ But : des employeurs choisis à la main (où d'autres Camerounais ont été pris
 - [x] Les commandes lancées à la main sur le serveur créent maintenant des fichiers privés, comme les services (umask 027)
 - [ ] Toi : relire et approuver les 10 brouillons dans l'app ; postuler à la main sur le portail de Koblenz avec le PDF
 - [x] PDF d'explication : `docs/etape-6-priorite.pdf`
+- [x] 18.11 : création de Nelie dans l'app (vrai test). Lenteur de 15 s puis « unreachable » : Caddy proposait HTTP/3 (UDP 443) que les pare-feux bloquent ; HTTP/3 désactivé (`Alt-Svc: clear`). Formulaire envoyé deux fois : ouvre le profil existant. Date de début obligatoirement future. Déployé (ton accord)
+- [x] Modèle de lettre de Nelie installé (tiré de son CV, testé sur 12 vraies offres)
+- [ ] Nelie : corriger la date (2027-08-01), le téléphone et la ville ; téléverser ses documents ; boîte mail à créer
+- [ ] Nelie : importer sa liste prioritaire (mêmes maisons que Tracy, sans Koblenz) une fois la date corrigée
 
 ## Journal
 
