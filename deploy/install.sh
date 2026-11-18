@@ -56,6 +56,8 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now ausbildung-backup.timer >/dev/null
 sudo systemctl enable ausbildung-web.service >/dev/null
 sudo systemctl restart ausbildung-web.service
+# an enabled timer picks up a changed schedule only when restarted
+if systemctl is-enabled --quiet ausbildung-auto.timer 2>/dev/null; then sudo systemctl restart ausbildung-auto.timer; fi
 
 echo "== Caddy"
 sudo install -m 644 "$APP/deploy/Caddyfile" /etc/caddy/Caddyfile

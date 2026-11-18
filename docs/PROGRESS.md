@@ -10,6 +10,7 @@ Architecture : [ARCHITECTURE.md](ARCHITECTURE.md). Chaque étape a sa branche `s
 | 3 | Serveur : HTTPS, le worker remplace le Task Scheduler | `step-3-deploy` | ✅ en production |
 | 4 | Gestion des candidats : boîte mail chiffrée, upload des documents, adresse de transfert | `step-4-candidates` | ✅ en production |
 | 5 | Transfert des réponses et suivi des statuts | `step-5-replies` | ✅ en production |
+| 6 | Liste prioritaire relue avant l'envoi, lettres plus soignées | `step-6-priority` | 🔧 prête, en attente de ton accord pour déployer |
 
 Reporté : IA pour les lettres, React, Postgres, paiement.
 
@@ -97,6 +98,22 @@ Explications pour apprendre et pour les entretiens : `docs/etape-5-reponses.pdf`
 - [x] Adresse de transfert renseignée pour les deux candidates (adresse Yahoo de Régis), le 17.11
 - [x] Passage de 20:00 vérifié le 17.11 (premier avec le transfert actif) : quota atteint pour les deux, donc aucun envoi ; relève des réponses sans erreur, aucune nouvelle réponse ; service terminé avec succès ; site, Caddy et portfolio actifs
 - [x] Journée du 18.11 vérifiée : 20 envois (10 par candidate), 0 erreur ; premier transfert réel (accusé de réception Meiser pour Ela-Vanique) transféré et notifié une seule fois ; sauvegarde de 03:15 faite
+
+## Étape 6 : liste prioritaire
+
+But : des employeurs choisis à la main (où d'autres Camerounais ont été pris) passent avant les offres de la Jobbörse, avec des lettres relues par un humain avant l'envoi.
+
+- [x] Bloc « Priority list » sur la page du candidat : ajout, ordre (↑ ↓), état de chaque employeur
+- [x] Chaque lettre est un brouillon : page de relecture (lettre + texte du mail modifiables, PDF complet à ouvrir), bouton « Save and approve » ; toute modification remet en brouillon
+- [x] Le bot envoie d'abord les brouillons approuvés, dans l'ordre, puis complète avec les offres normales, dans la limite de 10 par jour ; sans approuvé, rien ne change
+- [x] Employeurs sans adresse mail (portail en ligne) : « apply on their website », PDF prêt à téléverser, bouton « applied by hand »
+- [x] Pas de doublon : avertissement si quelqu'un a déjà postulé à cette adresse ou chez cet employeur ; les adresses de la liste sont réservées (le bot ne les prend pas via une annonce)
+- [x] Lettres plus soignées pour tous : lettre de candidature spontanée (sans « Referenznummer »), phrase propre à chaque employeur, mail court avec la lettre en PDF (au lieu de la lettre entière dans le mail), heures de passage décalées au hasard jusqu'à 20 minutes
+- [x] Essai sur une copie des données : 11 employeurs importés pour Tracy, 11 lettres valides, essai à blanc : 2 prioritaires d'abord puis 2 offres normales, aucun envoi
+- [x] 262 tests
+- [ ] Déployer (ton accord), installer les nouveaux modèles de Tracy et Ela-Vanique, importer la liste
+- [ ] Toi : relire et approuver les 10 brouillons dans l'app ; postuler à la main sur le portail de Koblenz avec le PDF
+- [ ] PDF d'explication de l'étape 6
 
 ## Journal
 
