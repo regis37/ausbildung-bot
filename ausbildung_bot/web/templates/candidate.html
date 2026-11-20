@@ -139,7 +139,8 @@
     {% elif tab == "replies" %}
     {% if replies %}
     <div class="table-box stack">
-      <table style="min-width: 680px">
+      <table class="fixed" style="min-width: 600px">
+        <colgroup><col style="width: 120px"><col style="width: 150px"><col><col style="width: 110px"></colgroup>
         <thead><tr><th scope="col">{{ _("Reçue") }}</th><th scope="col">{{ _("Type") }}</th><th scope="col">{{ _("Message") }}</th><th scope="col">{{ _("Transférée") }}</th></tr></thead>
         <tbody>
         {% for reply in replies %}
