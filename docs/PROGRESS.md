@@ -134,6 +134,7 @@ Maquettes : canevas Claude Design « ausbildung-bot – maquettes » (tableau de
 - [x] Relecture : la lettre affichée comme une page, envoi et bouton d'approbation à droite
 - [x] Toute l'app en français, messages d'erreur compris ; sur téléphone, les tableaux deviennent des cartes
 - [x] 271 tests ; vérifié dans le navigateur sur la copie des données (ordinateur et téléphone)
+- [x] 3 langues : français, anglais, allemand. Bouton FR · EN · DE en haut à droite (choix gardé dans un cookie), sinon la langue du navigateur. Un test vérifie que chaque texte a sa traduction ; 279 tests
 - [ ] Déployer (ton accord)
 - [ ] PDF d'explication de l'étape 7
 
