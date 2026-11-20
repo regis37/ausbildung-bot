@@ -431,7 +431,12 @@ def check_replies(candidates: list[Candidate], settings: dict, env: dict[str, st
                     subject, body = forward_intro(candidate, reply)
                     message = build_forward(mailbox["address"], forward_to, subject, body, reply.raw)
                     delivered &= _deliver(reply_log, candidate, reply, "forwarded_at", message, password, f"forwarded to {forward_to}")
-                if alert_to:
+                forwarded_to_alert = bool(forward_to and reply.raw and alert_to and forward_to.strip().lower() == alert_to.strip().lower())
+                if forwarded_to_alert:
+                    # the forward already reached that address, with the reply type in its subject: a second mail is noise
+                    if reply_log and delivered and not getattr(reply_log.get(candidate.id, reply.message_id), "notified_at", None):
+                        reply_log.mark(candidate.id, reply.message_id, "notified_at")
+                elif alert_to:
                     subject, body = notification(candidate, reply)
                     message = build_text_message(mailbox["address"], alert_to, subject, body)
                     delivered &= _deliver(reply_log, candidate, reply, "notified_at", message, password, "notification")

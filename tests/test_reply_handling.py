@@ -132,3 +132,12 @@ def test_a_rejection_after_an_acknowledgement_wins_but_a_manual_outcome_stays(re
     assert status_values(invited, "x", "z", "AW: Bewerbung", "acknowledgement", replace=True) == {"reply_kind": "acknowledgement", "outcome": None, "outcome_by": None}
     assert status_values(invited | {"outcome_by": "Regis"}, "x", "z", "AW", "acknowledgement", replace=True) == {"reply_kind": "acknowledgement"}
     assert status_values({"reply_at": "x", "reply_subject": "AW: Bewerbung"}, "x", "z", "AW: Bewerbung", "acknowledgement", replace=True) == {"reply_kind": "acknowledgement"}
+
+
+def test_no_separate_notification_when_the_forward_goes_to_the_alert_address(replies_setup):
+    store, candidate, reply, sent, failures = replies_setup
+    auto.check_replies([make_candidate(forward_to="Me@Example.org")], auto.DEFAULTS, {"MAIL_PASSWORD_TEST_MARIA": "x", "ALERT_TO": "me@example.org"}, TODAY)
+    assert [m["To"] for m in sent] == ["Me@Example.org"]
+    logged = ReplyLog(store).for_candidate("test-maria")[0]
+    assert logged.forwarded_at and logged.notified_at
+    assert store.seen_replies("test-maria") == {"<m1@klinik.de>"}
