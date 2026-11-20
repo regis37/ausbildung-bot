@@ -11,7 +11,7 @@ Architecture : [ARCHITECTURE.md](ARCHITECTURE.md). Chaque étape a sa branche `s
 | 4 | Gestion des candidats : boîte mail chiffrée, upload des documents, adresse de transfert | `step-4-candidates` | ✅ en production |
 | 5 | Transfert des réponses et suivi des statuts | `step-5-replies` | ✅ en production |
 | 6 | Liste prioritaire relue avant l'envoi, lettres plus soignées | `step-6-priority` | ✅ en production |
-| 7 | Nouveau design (maquettes Claude Design), app en français | `step-7-design` | 🔧 prête, en attente de ton accord pour déployer |
+| 7 | Nouveau design (maquettes Claude Design), app en français | `step-7-design` | ✅ en production |
 
 Reporté : IA pour les lettres, React, Postgres, paiement.
 
@@ -135,7 +135,7 @@ Maquettes : canevas Claude Design « ausbildung-bot – maquettes » (tableau de
 - [x] Toute l'app en français, messages d'erreur compris ; sur téléphone, les tableaux deviennent des cartes
 - [x] 271 tests ; vérifié dans le navigateur sur la copie des données (ordinateur et téléphone)
 - [x] 3 langues : français, anglais, allemand. Bouton FR · EN · DE en haut à droite (choix gardé dans un cookie), sinon la langue du navigateur. Un test vérifie que chaque texte a sa traduction ; 279 tests
-- [ ] Déployer (ton accord)
+- [x] Déployé le 20.11 (ton accord) ; pages rendues sur les vraies données dans les 3 langues avant de valider
 - [ ] PDF d'explication de l'étape 7
 
 ## Journal
