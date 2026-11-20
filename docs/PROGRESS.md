@@ -120,6 +120,8 @@ But : des employeurs choisis à la main (où d'autres Camerounais ont été pris
 - [x] Nelie : date (2027-08-01), ville et documents (CV, Abitur + 3 attestations de stage traduites, B2) ; modèle de lettre complété avec les faits de ses attestations ; lettre et PDF (8 pages) vérifiés
 - [ ] Nelie : vérifier le numéro de téléphone du profil ; boîte mail à créer (mot de passe d'application), puis test et « Turn on »
 - [x] Nelie : liste prioritaire importée (10 brouillons, mêmes maisons que Tracy sans Koblenz)
+- [x] 20.11 : le tableau de bord semblait figé au 18.11 : c'était un onglet restauré depuis le cache du navigateur. Les pages ne sont plus jamais mises en cache, et le tableau de bord affiche l'heure de chargement. Déployé
+- [x] 20.11 : chaque réponse arrivait deux fois (transfert + notification vers la même adresse Yahoo) : un seul mail quand les deux adresses sont identiques. Les accusés de réception automatiques ne sont plus transférés (visibles dans l'app). Déployé, `main` poussé sur GitHub
 
 ## Journal
 
