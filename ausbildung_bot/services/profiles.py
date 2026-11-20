@@ -70,33 +70,33 @@ class ProfileForm:
 def validate(form: ProfileForm, domains: list[str], creating: bool) -> list[str]:
     errors = []
     if creating and (not form.first_name.strip() or not form.last_name.strip()):
-        errors.append("first and last name are required")
+        errors.append("le prénom et le nom sont obligatoires")
     if form.domain not in domains:
-        errors.append("choose a domain")
+        errors.append("choisis un domaine")
     if form.german_level not in LANGUAGE_LEVELS:
-        errors.append("choose a German level")
+        errors.append("choisis un niveau d'allemand")
     if form.status not in ("active", "inactive"):
-        errors.append("invalid status")
+        errors.append("statut invalide")
     if form.mailbox_provider and form.mailbox_provider not in MAIL_PROVIDERS:
-        errors.append("unknown mailbox provider")
-    for label, value in (("mailbox address", form.mailbox_address), ("forward address", form.forward_to)):
+        errors.append("fournisseur de boîte mail inconnu")
+    for label, value in (("adresse de la boîte mail", form.mailbox_address), ("adresse de transfert", form.forward_to)):
         if value and not EMAIL.fullmatch(value.strip()):
-            errors.append(f"invalid {label}")
+            errors.append(f"{label} invalide")
     try:
         start = form.start_date()
     except ValueError:
-        errors.append("invalid earliest start date")
+        errors.append("date de début invalide")
     else:
         if start and start <= date.today():
-            errors.append("the earliest start must be a future date (the visa takes about 5 months)")
+            errors.append("la date de début doit être dans le futur (le visa prend environ 5 mois)")
     for value in (form.first_name, form.last_name, form.full_name, form.phone, form.city, form.excluded_keywords):
         if len(value) > MAX_TEXT:
-            errors.append("a field is too long")
+            errors.append("un champ est trop long")
             break
     if len(form.address) > MAX_ADDRESS:
-        errors.append("address is too long")
+        errors.append("l'adresse est trop longue")
     if any(region not in FEDERAL_STATES for region in form.preferred_regions + form.excluded_regions):
-        errors.append("unknown federal state")
+        errors.append("Land inconnu")
     return errors
 
 
@@ -175,7 +175,7 @@ def create_profile(store: SqliteStorage, form: ProfileForm) -> str:
     new = NewCandidate(form.first_name.strip(), form.last_name.strip(), form.domain, form.german_level)
     candidate_id = new.id
     if not candidate_id or profile_path(store, candidate_id).exists():
-        raise ValueError(f"a candidate with the id '{candidate_id}' already exists")
+        raise ValueError(f"une candidate avec l'identifiant '{candidate_id}' existe déjà")
     profile = apply_form(to_yaml_data(new) | {"auto_apply": False}, form)
     save_profile(store, candidate_id, profile)
     documents_dir(store, candidate_id).mkdir(parents=True, exist_ok=True)

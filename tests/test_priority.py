@@ -71,7 +71,7 @@ def test_clean_fields_rejects_bad_input():
     _, errors = clean_fields({"employer": "", "occupation": "", "email": "not an address", "link": "javascript:alert(1)", "salutation": "Hallo"})
     assert len(errors) == 5
     _, errors = clean_fields({"employer": "A", "occupation": "B"})
-    assert errors == ["give an e-mail address, or the link to their application page"]
+    assert errors == ["donne une adresse mail, ou le lien de leur page de candidature"]
 
 
 def test_spontaneous_letter_and_short_mail():
@@ -100,7 +100,7 @@ def test_template_without_spontaneous_section_leaves_a_note(priorities):
     (priorities.store.root / "templates" / "test-maria.yaml").write_text(yaml.safe_dump(TEMPLATE, allow_unicode=True), encoding="utf-8")
     target = add(priorities)
     assert "no 'spontaneous' section" in priorities.get("test-maria", target.id).note
-    assert priorities.approve(maria(), priorities.get("test-maria", target.id), None) == ["no letter yet"]
+    assert priorities.approve(maria(), priorities.get("test-maria", target.id), None) == ["pas encore de lettre"]
 
 
 def test_editing_an_approved_letter_needs_a_new_approval(priorities):
@@ -164,7 +164,7 @@ def test_failed_priority_send_is_not_retried_blindly(priorities, tmp_path, monke
     monkeypatch.setattr(auto, "apply_to", lambda *args: (False, "none"))
     problems = auto.process_candidate(candidate, make_history(tmp_path), WRITER, JOBS(), SETTINGS, ENV, False, TODAY)
     assert len(problems) == 1 and "network down" in problems[0]
-    assert priorities.get("test-maria", refused.id).state == ERROR and "refused" in priorities.get("test-maria", refused.id).note
+    assert priorities.get("test-maria", refused.id).state == ERROR and "refusée" in priorities.get("test-maria", refused.id).note
     assert priorities.get("test-maria", broken.id).state == ERROR
     assert priorities.approved("test-maria") == []
     assert storage.current().status("test-maria", broken.refnr)["state"] == "error"
@@ -194,7 +194,7 @@ def test_duplicates_are_reported(priorities, tmp_path):
     history = make_history(tmp_path, {"refnr": "r1", "employer": "Klinik Muster", "email": "jobs@klinik.de"})
     history.set_status("test-maria", "r1", "applied")
     warnings = priorities.duplicates({"employer": "Klinik Muster", "email": "info@haus-sonne.de"}, history)
-    assert any("already sent to Klinik Muster" in w for w in warnings) and any("priority list" in w for w in warnings)
+    assert any("déjà partie chez Klinik Muster" in w for w in warnings) and any("liste prioritaire" in w for w in warnings)
 
 
 # Web app
@@ -232,7 +232,7 @@ def test_review_and_approve_in_the_app(web):
     assert response.status_code == 303
     target = priorities.for_candidate("test-maria")[0]
     page = owner.get(f"/candidates/test-maria/priority/{target.id}").text
-    assert "Sehr geehrte Frau Sommer," in page and "Save and approve" in page
+    assert "Sehr geehrte Frau Sommer," in page and "Enregistrer et approuver" in page
     assert "Haus Sonne" in owner.get("/candidates/test-maria").text
     letter, mail = priorities.letter(target)
     assert owner.post(f"/candidates/test-maria/priority/{target.id}/texts", data={"letter": letter, "mail": mail, "action": "approve", "csrf": "forged"}).status_code == 403

@@ -51,15 +51,15 @@ def target_names(ordered: list[list[str]]) -> list[list[str]]:
 def clean_label(label: str) -> str:
     cleaned = safe_name(label.strip())
     if not cleaned:
-        raise DocumentError("give the document a name")
+        raise DocumentError("donne un nom au document")
     return cleaned
 
 
 def check_pdf(content: bytes) -> None:
     if len(content) > MAX_BYTES:
-        raise DocumentError("the file is larger than 10 MB")
+        raise DocumentError("le fichier dépasse 10 Mo")
     if not content.startswith(b"%PDF-"):
-        raise DocumentError("only PDF files can be attached")
+        raise DocumentError("seuls les fichiers PDF peuvent être joints")
 
 
 def _rename(folder: Path, current: list[list[Document]], wanted: list[list[str]]) -> None:
@@ -84,7 +84,7 @@ def add(folder: Path, content: bytes, label: str, translation_of: int | None = N
     ordered = [[d.label for d in group] for group in current]
     if translation_of is not None:
         if not 0 <= translation_of < len(current):
-            raise DocumentError("unknown document")
+            raise DocumentError("document inconnu")
         ordered[translation_of].append(label)
         position = (translation_of, len(ordered[translation_of]) - 1)
     else:
@@ -104,7 +104,7 @@ def _find(current: list[list[Document]], name: str) -> tuple[int, int]:
         for doc_index, document in enumerate(group):
             if document.name == name:
                 return group_index, doc_index
-    raise DocumentError("unknown document")
+    raise DocumentError("document inconnu")
 
 
 def delete(folder: Path, name: str) -> None:
@@ -143,10 +143,10 @@ def photo(folder: Path) -> str | None:
 
 def set_photo(folder: Path, content: bytes) -> str:
     if len(content) > MAX_BYTES:
-        raise DocumentError("the file is larger than 10 MB")
+        raise DocumentError("le fichier dépasse 10 Mo")
     suffix = next((s for magic, s in PHOTO_TYPES.items() if content.startswith(magic)), None)
     if suffix is None:
-        raise DocumentError("the photo must be a JPEG or PNG image")
+        raise DocumentError("la photo doit être une image JPEG ou PNG")
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob("photo.*"):
         old.unlink()

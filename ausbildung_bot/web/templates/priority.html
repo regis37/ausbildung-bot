@@ -1,70 +1,117 @@
 {% extends "base.html" %}
 {% block title %}{{ target.employer }} · {{ candidate.name }}{% endblock %}
 {% set messages = {
-  "saved": ("ok", "Saved. It stays a draft until you approve it."),
-  "regenerated": ("ok", "Details saved and the letter written again from the template."),
+  "saved": ("ok", "Enregistré. La lettre reste un brouillon jusqu'à ton approbation."),
+  "regenerated": ("ok", "Informations enregistrées et lettre réécrite à partir de la lettre-type."),
 } %}
 {% block content %}
-<h1>{{ target.employer }} · <a href="/candidates/{{ candidate.id }}#priority">{{ candidate.name }}</a></h1>
-{% if notice in messages %}<div class="card {{ messages[notice][0] }}">{{ messages[notice][1] }}</div>{% endif %}
-{% for warning in warnings %}<div class="card bad">Careful: {{ warning }}.</div>{% endfor %}
-{% for error in errors %}<p class="error">{{ error }}</p>{% endfor %}
+<nav class="breadcrumb" aria-label="Fil d'Ariane"><a href="/">Tableau de bord</a> / <a href="/candidates/{{ candidate.id }}?tab=priority">{{ candidate.name }}</a> / Prioritaires / {{ target.employer }}</nav>
+{% if notice in messages %}<div class="notice {{ messages[notice][0] }}" role="status">{{ messages[notice][1] }}</div>{% endif %}
 
-<div class="card">
-  <p><span class="kind {{ target.state }}">{{ target.label }}</span>{% if target.note %} <span class="muted">{{ target.note }}</span>{% endif %}</p>
-  <p>{% if target.email %}{{ "Sent" if target.state == "sent" else "To be sent" }} to <strong>{{ target.email }}</strong> from {{ (candidate.mailbox or {}).address }}{% else %}No e-mail address: apply on their website with the PDF below.{% endif %}
-  {% if target.link %} · <a href="{{ target.link }}" target="_blank" rel="noopener noreferrer">their website</a>{% endif %}</p>
-  {% if letter %}<p><a href="/candidates/{{ candidate.id }}/priority/{{ target.id }}/pdf" target="_blank" rel="noopener">Open the PDF</a> <span class="muted">(cover letter + documents, as it will be attached)</span></p>{% endif %}
-  <div>
-    {% if target.state == "approved" %}
-    <form class="inline" method="post" action="/candidates/{{ candidate.id }}/priority/{{ target.id }}/state"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="state" value="draft"><button class="small" type="submit">Back to draft (do not send)</button></form>
-    {% elif target.state == "sending" %}
-    <p class="warn">The sending was interrupted. Look in the Sent folder of the mailbox: if the e-mail is there, mark it as applied; otherwise set it back to draft.</p>
-    <form class="inline" method="post" action="/candidates/{{ candidate.id }}/priority/{{ target.id }}/state"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="state" value="draft"><button class="small" type="submit">Not sent: back to draft</button></form>
-    {% endif %}
-    {% if target.state in ("manual", "draft", "error") %}
-    <form class="inline" method="post" action="/candidates/{{ candidate.id }}/priority/{{ target.id }}/state"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="state" value="done_by_hand"><button class="small" type="submit">Mark as applied by hand</button></form>
-    {% endif %}
-    {% if target.state in ("draft", "approved", "manual", "error") %}
-    <form class="inline" method="post" action="/candidates/{{ candidate.id }}/priority/{{ target.id }}/state" onsubmit="return confirm('Remove this employer from the priority list?')"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="state" value="removed"><button class="small danger" type="submit">Remove from the list</button></form>
-    {% endif %}
+<section class="page-head" style="align-items: flex-start">
+  <div style="min-width: 0">
+    <div class="btn-row">
+      <h1>{{ target.employer }}</h1>
+      <span class="kind {{ target.state }}">{{ target.label }}</span>
+    </div>
+    <p>Initiativbewerbung {{ target.occupation }}{% if target.address %} · {{ target.address }}{% endif %}{% if target.link %} · <a href="{{ target.link }}" target="_blank" rel="noopener noreferrer">site web</a>{% endif %}</p>
+    {% if target.note %}<p class="warn">{{ target.note }}</p>{% endif %}
   </div>
-</div>
+  {% if letter %}
+  <a class="btn" href="/candidates/{{ candidate.id }}/priority/{{ target.id }}/pdf" target="_blank" rel="noopener">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>
+    Voir le PDF complet
+  </a>
+  {% endif %}
+</section>
+
+{% for warning in warnings %}<div class="notice warn" role="note">Attention : {{ warning }}.</div>{% endfor %}
+{% for error in errors %}<div class="notice bad" role="alert">{{ error }}</div>{% endfor %}
+{% if target.state == "sending" %}
+<div class="notice warn" role="note">L'envoi a été interrompu. Regarde le dossier « Envoyés » de la boîte mail : si le mail y est, marque-la comme faite ; sinon remets-la en brouillon.</div>
+{% endif %}
 
 {% if target.editable %}
-<h2>Letter and e-mail</h2>
-<form method="post" action="/candidates/{{ candidate.id }}/priority/{{ target.id }}/texts">
+<form method="post" action="/candidates/{{ candidate.id }}/priority/{{ target.id }}/texts" class="split">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <div class="card">
-    <label for="letter">Cover letter (first page of the PDF). Read it as the employer would.</label>
-    <textarea id="letter" name="letter" rows="30" class="letter">{{ letter }}</textarea>
-    <label for="mail">Text of the e-mail (the address and phone are added below it). Empty: the whole letter is the e-mail.</label>
-    <textarea id="mail" name="mail" rows="9" class="letter">{{ mail }}</textarea>
-    <div style="margin-top:12px">
-      <button class="small" type="submit" name="action" value="save">Save the draft</button>
-      {% if target.email %}<button class="primary" type="submit" name="action" value="approve" style="margin-left:8px">Save and approve for sending</button>{% endif %}
+  <section class="wide" aria-labelledby="letter-title">
+    <div class="between" style="align-items: baseline; flex-wrap: wrap">
+      <h2 id="letter-title" style="margin: 0; font-size: 18px">Lettre (1re page du PDF)</h2>
+      <span class="muted small">{{ letter.split() | length }} mots · lis-la comme l'employeur la lira</span>
     </div>
-  </div>
-</form>
+    <label class="visually-hidden" for="letter">Texte de la lettre</label>
+    <textarea id="letter" name="letter" rows="30" class="paper">{{ letter }}</textarea>
+  </section>
 
-<h2>Details</h2>
-<form method="post" action="/candidates/{{ candidate.id }}/priority/{{ target.id }}/details" onsubmit="return confirm('The letter will be written again from the template: changes made by hand above are lost. Continue?')">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <div class="card">
-    <label for="employer">Employer</label><input id="employer" name="employer" value="{{ values.employer }}" maxlength="150" required>
-    <label for="occupation">Occupation</label><input id="occupation" name="occupation" value="{{ values.occupation }}" maxlength="80" required>
-    <label for="email">E-mail address</label><input id="email" name="email" type="email" value="{{ values.email }}" maxlength="150">
-    <label for="link">Link</label><input id="link" name="link" type="url" value="{{ values.link }}" maxlength="500">
-    <label for="address">Address</label><input id="address" name="address" value="{{ values.address }}" maxlength="200">
-    <label for="salutation">Salutation</label><input id="salutation" name="salutation" value="{{ values.salutation }}" maxlength="120">
-    <label for="about">What kind of place it is</label><textarea id="about" name="about" rows="3" maxlength="1500">{{ values.about }}</textarea>
-    <label for="personal">Sentence written for this employer</label><textarea id="personal" name="personal" rows="3" maxlength="1500">{{ values.personal }}</textarea>
-    <button class="small" type="submit" style="margin-top:8px">Save and write the letter again</button>
-  </div>
+  <aside class="side">
+    <section class="card">
+      <h2 style="font-size: 16px">Envoi</h2>
+      <dl class="facts">
+        {% if target.email %}
+        <dt>À</dt><dd>{{ target.email }}</dd>
+        <dt>De</dt><dd>{{ (candidate.mailbox or {}).address or "boîte mail pas encore renseignée" }}</dd>
+        <dt>Quand</dt><dd>au prochain passage après approbation</dd>
+        {% else %}
+        <dt>Comment</dt><dd>pas d'adresse mail : postule sur leur site avec le PDF</dd>
+        {% endif %}
+      </dl>
+    </section>
+
+    <section class="card">
+      <label for="mail" style="margin-top: 0">Texte du mail</label>
+      <p class="muted small">L'adresse et le téléphone sont ajoutés en dessous. Vide : la lettre entière devient le mail.</p>
+      <textarea id="mail" name="mail" rows="10" class="small">{{ mail }}</textarea>
+    </section>
+
+    <div class="btn-col">
+      {% if target.email %}<button class="btn btn-primary" type="submit" name="action" value="approve" style="min-height: 48px; font-size: 16px">Enregistrer et approuver pour l'envoi</button>{% endif %}
+      <button class="btn" type="submit" name="action" value="save">Enregistrer le brouillon</button>
+    </div>
+  </aside>
 </form>
 {% else %}
-<h2>Letter sent</h2>
-<pre class="letter">{{ letter }}</pre>
-{% if mail %}<h2>E-mail</h2><pre class="letter">{{ mail }}</pre>{% endif %}
+<div class="split">
+  <section class="wide">
+    <h2 style="margin: 0; font-size: 18px">Lettre envoyée</h2>
+    <div class="paper"><pre class="letter">{{ letter }}</pre></div>
+  </section>
+  {% if mail %}
+  <aside class="side">
+    <section class="card"><h2 style="font-size: 16px">Mail</h2><pre class="letter small">{{ mail }}</pre></section>
+  </aside>
+  {% endif %}
+</div>
+{% endif %}
+
+<section class="card btn-row" aria-label="Autres actions">
+  {% if target.state == "approved" %}
+  <form class="inline" method="post" action="/candidates/{{ candidate.id }}/priority/{{ target.id }}/state"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="state" value="draft"><button class="btn btn-sm" type="submit">Remettre en brouillon (ne pas envoyer)</button></form>
+  {% elif target.state == "sending" %}
+  <form class="inline" method="post" action="/candidates/{{ candidate.id }}/priority/{{ target.id }}/state"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="state" value="draft"><button class="btn btn-sm" type="submit">Pas partie : remettre en brouillon</button></form>
+  {% endif %}
+  {% if target.state in ("manual", "draft", "error") %}
+  <form class="inline" method="post" action="/candidates/{{ candidate.id }}/priority/{{ target.id }}/state"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="state" value="done_by_hand"><button class="btn btn-sm" type="submit">Marquer comme faite à la main</button></form>
+  {% endif %}
+  {% if target.state in ("draft", "approved", "manual", "error") %}
+  <form class="inline" method="post" action="/candidates/{{ candidate.id }}/priority/{{ target.id }}/state" onsubmit="return confirm('Retirer cet employeur de la liste prioritaire ?')"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="state" value="removed"><button class="btn btn-sm btn-quiet" type="submit">Retirer de la liste</button></form>
+  {% endif %}
+</section>
+
+{% if target.editable %}
+<details class="card">
+  <summary>Modifier les informations de l'employeur</summary>
+  <form method="post" action="/candidates/{{ candidate.id }}/priority/{{ target.id }}/details" onsubmit="return confirm('La lettre va être réécrite à partir de la lettre-type : les modifications faites à la main au-dessus seront perdues. Continuer ?')">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="employer">Employeur</label><input id="employer" name="employer" value="{{ values.employer }}" maxlength="150" required>
+    <label for="occupation">Formation</label><input id="occupation" name="occupation" value="{{ values.occupation }}" maxlength="80" required>
+    <label for="email">Adresse mail</label><input id="email" name="email" type="email" value="{{ values.email }}" maxlength="150">
+    <label for="link">Lien</label><input id="link" name="link" type="url" value="{{ values.link }}" maxlength="500">
+    <label for="address">Adresse</label><input id="address" name="address" value="{{ values.address }}" maxlength="200">
+    <label for="salutation">Formule d'appel</label><input id="salutation" name="salutation" value="{{ values.salutation }}" maxlength="120">
+    <label for="about">Type d'établissement</label><textarea id="about" name="about" rows="3" maxlength="1500">{{ values.about }}</textarea>
+    <label for="personal">Phrase écrite pour cet employeur</label><textarea id="personal" name="personal" rows="3" maxlength="1500">{{ values.personal }}</textarea>
+    <div class="form-actions"><button class="btn btn-sm" type="submit">Enregistrer et réécrire la lettre</button></div>
+  </form>
+</details>
 {% endif %}
 {% endblock %}

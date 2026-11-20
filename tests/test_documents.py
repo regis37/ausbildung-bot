@@ -84,9 +84,9 @@ def test_upload_through_the_app(client):
     response = client.post("/candidates/doe-jane/documents", data={"label": "Lebenslauf", "other": "", "translation_of": "", "csrf": csrf}, files={"file": ("my cv (final).pdf", PDF, "application/pdf")})
     assert response.status_code == 303 and names(folder) == ["01_Lebenslauf.pdf"]
     bad = client.post("/candidates/doe-jane/documents", data={"label": "Lebenslauf", "csrf": csrf}, files={"file": ("x.pdf", b"MZ evil", "application/pdf")})
-    assert "doc_error=only+PDF" in bad.headers["location"] and names(folder) == ["01_Lebenslauf.pdf"]
+    assert "doc_error=seuls+les+fichiers+PDF" in bad.headers["location"] and names(folder) == ["01_Lebenslauf.pdf"]
     assert client.post("/candidates/doe-jane/documents", data={"label": "x", "csrf": "forged"}, files={"file": ("x.pdf", PDF)}).status_code == 403
     assert client.get("/candidates/doe-jane/documents/01_Lebenslauf.pdf").content == PDF
     assert client.get("/candidates/doe-jane/documents/..%2F..%2Fdata%2Fbot.db").status_code == 404
-    page = client.get("/candidates/doe-jane").text
-    assert "01_Lebenslauf.pdf" in page and "✓ documents" in page
+    page = client.get("/candidates/doe-jane?tab=documents").text
+    assert "01_Lebenslauf.pdf" in page and "Documents<span class=\"visually-hidden\"> : fait" in page

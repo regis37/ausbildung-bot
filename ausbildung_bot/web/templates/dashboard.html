@@ -1,28 +1,104 @@
 {% extends "base.html" %}
-{% block title %}Dashboard{% endblock %}
+{% block title %}Tableau de bord{% endblock %}
 {% block content %}
-<h1>Candidates</h1>
-<div class="actions"><a href="/candidates/new">+ New candidate</a></div>
-<div class="card">
-  {% if run.paused %}<strong class="warn">Sending is paused.</strong>{% else %}<strong class="ok">Automatic sending is on.</strong>{% endif %}
-  <span class="muted">Last search: {{ run.last_search }}. Page loaded at {{ run.now }}.</span>
-</div>
-{% if not summaries %}
-<p class="muted">No candidate is assigned to you yet. Ask an administrator.</p>
-{% endif %}
-<div class="grid">
-{% for s in summaries %}
-  <div class="card">
-    <h2 style="margin-top:0"><a href="/candidates/{{ s.candidate.id }}">{{ s.candidate.name }}</a></h2>
-    <div class="muted">{{ s.candidate.domain }} · German {{ s.candidate.german_level }} · {{ s.candidate.status }}{% if s.auto_apply %} · <span class="ok">auto</span>{% endif %}</div>
-    <p><strong>{{ s.sent }}</strong> sent · <strong>{{ s.replies }}</strong> replies · <strong>{{ s.interviews }}</strong> interviews{% if s.errors %} · <span class="bad">{{ s.errors }} error(s)</span>{% endif %}</p>
-    <div class="muted">Last sent: {{ s.last_sent or "never" }}</div>
-    <div class="muted">Managed by {{ s.owner or "nobody" }}{% if s.created_by %} · created by {{ s.created_by }}{% endif %}</div>
+<section class="page-head">
+  <div>
+    <h1>Tableau de bord</h1>
+    <p>Page chargée le {{ run.now }}</p>
   </div>
-{% endfor %}
-</div>
-{% if user.is_admin %}
-<h2>Last runs</h2>
-<pre>{{ run.log | join("\n") or "no log yet" }}</pre>
+  <a class="btn btn-primary" href="/candidates/new">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    Nouvelle candidate
+  </a>
+</section>
+
+<section class="card btn-row" aria-label="État du bot" style="gap: 12px 28px">
+  {% if run.paused %}
+  <span class="btn-row"><span class="dot off" aria-hidden="true"></span><strong class="warn">Envoi en pause</strong></span>
+  {% else %}
+  <span class="btn-row"><span class="dot" aria-hidden="true"></span><strong>Envoi automatique actif</strong></span>
+  {% endif %}
+  <span class="muted">Aujourd'hui : <strong style="color: var(--ink)">{{ summaries | sum(attribute="today") }}</strong> candidature{{ "s" if (summaries | sum(attribute="today")) > 1 }} envoyée{{ "s" if (summaries | sum(attribute="today")) > 1 }}</span>
+  <span class="muted">Passages vers 08:30, 11:30, 15:30 et 20:00</span>
+  <span class="muted">Dernière recherche : {{ run.last_search }}</span>
+</section>
+
+{% if todos %}
+<section class="section" aria-labelledby="todo-title">
+  <h2 id="todo-title">À faire</h2>
+  <div class="grid-small">
+    {% for item in todos %}
+    <a class="card card-link" href="{{ item.href }}">
+      <span class="pill pill-{{ item.tone }}" style="align-self: flex-start">{{ item.label }}</span>
+      <strong>{{ item.title }}</strong>
+      <span class="muted small">{{ item.text }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
 {% endif %}
+
+<section class="section" aria-labelledby="cand-title">
+  <h2 id="cand-title">Candidates</h2>
+  {% if not summaries %}
+  <p class="muted">Aucune candidate ne t'est encore attribuée. Demande à un administrateur.</p>
+  {% endif %}
+  <div class="grid">
+  {% for s in summaries %}
+    <article class="card" style="display: flex; flex-direction: column; gap: 14px">
+      <div class="between" style="align-items: flex-start">
+        <div>
+          <h3><a href="/candidates/{{ s.candidate.id }}" style="color: var(--ink); text-decoration: none">{{ s.candidate.name }}</a></h3>
+          <p class="muted small" style="margin: 2px 0 0">{{ s.domain }} · allemand {{ s.candidate.german_level }}{% if s.start %} · début {{ s.start }}{% endif %}</p>
+        </div>
+        {% if s.candidate.status != "active" %}<span class="pill">Inactive</span>
+        {% elif s.auto_apply %}<span class="pill pill-ok">Auto</span>
+        {% else %}<span class="pill">En préparation</span>{% endif %}
+      </div>
+      {% if s.sent or s.auto_apply %}
+      <div class="minis">
+        <div class="mini"><div class="value">{{ s.sent }}</div><div class="label">envoyées</div></div>
+        <div class="mini"><div class="value">{{ s.replies }}</div><div class="label">réponses</div></div>
+        <div class="mini"><div class="value">{{ s.interviews }}</div><div class="label">entretiens</div></div>
+        <div class="mini"><div class="value">{{ s.rejections }}</div><div class="label">refus</div></div>
+      </div>
+      <div>
+        <div class="between small muted"><span>Aujourd'hui</span><span>{{ s.today }} / {{ s.daily_limit }}</span></div>
+        <div class="bar" role="img" aria-label="{{ s.today }} sur {{ s.daily_limit }} aujourd'hui"><span style="width: {{ [s.today * 100 // s.daily_limit, 100] | min }}%"></span></div>
+      </div>
+      {% endif %}
+      {% if s.missing %}
+      <ul class="checklist">
+        {% for item in s.missing %}<li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Manque : {{ item }}</li>{% endfor %}
+      </ul>
+      {% endif %}
+      <p class="muted small" style="margin: 0">
+        {% if s.priority_total %}{{ s.priority_total }} prioritaire{{ "s" if s.priority_total > 1 }}{% if s.drafts %} : {{ s.drafts }} à relire{% endif %}{% if s.approved %}, {{ s.approved }} approuvée{{ "s" if s.approved > 1 }}{% endif %} · {% endif %}
+        {% if s.last_sent_short %}dernier envoi {{ s.last_sent_short }}{% else %}rien envoyé{% endif %}
+        {% if s.errors %} · <span class="bad">{{ s.errors }} erreur{{ "s" if s.errors > 1 }}</span>{% endif %}
+      </p>
+      <p class="muted small" style="margin: 0">Gérée par {{ s.owner or "personne" }}{% if s.created_by %} · créée par {{ s.created_by }}{% endif %}</p>
+    </article>
+  {% endfor %}
+  </div>
+</section>
+
+<section class="card" aria-labelledby="activity-title">
+  <div class="section-head" style="margin-bottom: 8px">
+    <h2 id="activity-title">Activité récente</h2>
+  </div>
+  {% if activity %}
+  <ol class="activity">
+    {% for item in activity %}
+    <li><time>{{ item.time }}</time><span><span class="pill pill-{{ item.tone }}">{{ item.label }}</span> {% if item.who %}<strong>{{ item.who }}</strong> · {% endif %}{{ item.what }}</span></li>
+    {% endfor %}
+  </ol>
+  {% else %}<p class="muted">Rien pour l'instant.</p>{% endif %}
+  {% if user.is_admin %}
+  <details style="margin-top: 12px">
+    <summary>Journal brut du bot</summary>
+    <pre class="log">{{ run.log | join("\n") or "vide" }}</pre>
+  </details>
+  {% endif %}
+</section>
 {% endblock %}

@@ -1,40 +1,42 @@
 {% extends "base.html" %}
-{% block title %}Letter template · {{ candidate.name }}{% endblock %}
+{% block title %}Lettre-type · {{ candidate.name }}{% endblock %}
 {% block content %}
-<h1>Letter template · <a href="/candidates/{{ candidate.id }}">{{ candidate.name }}</a></h1>
-{% if saved %}<div class="card ok">Template saved. The next automatic run uses it (the previous version is kept as a .bak file).</div>{% endif %}
-{% if not exists %}<div class="card bad">No template yet: this is the example. Replace the placeholder paragraphs with true facts from the CV, preview, then save.</div>{% endif %}
-{% for error in errors %}<p class="error">{{ error }}</p>{% endfor %}
-<form method="post" action="/candidates/{{ candidate.id }}/template">
+<nav class="breadcrumb" aria-label="Fil d'Ariane"><a href="/">Tableau de bord</a> / <a href="/candidates/{{ candidate.id }}">{{ candidate.name }}</a> / Lettre-type</nav>
+<section class="page-head"><div><h1>Lettre-type</h1><p>Le modèle à partir duquel le bot écrit chaque lettre de {{ candidate.name }}.</p></div></section>
+{% if saved %}<div class="notice ok" role="status">Lettre-type enregistrée. Le prochain passage l'utilise (l'ancienne version est gardée dans un fichier .bak).</div>{% endif %}
+{% if not exists %}<div class="notice bad">Pas encore de lettre-type : voici l'exemple. Remplace les paragraphes d'exemple par des faits vrais tirés du CV, prévisualise, puis enregistre.</div>{% endif %}
+{% for error in errors %}<div class="notice bad" role="alert">{{ error }}</div>{% endfor %}
+<form method="post" action="/candidates/{{ candidate.id }}/template" style="display: flex; flex-direction: column; gap: 16px">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <div class="card">
-    <p class="muted">Placeholders: <code>{occupation}</code>, <code>{start}</code>, <code>{city}</code>, <code>{refnr}</code>, <code>{employer}</code>, and <code>{personal}</code> (the sentence written for a priority employer). Optional sections: <code>email</code> (short e-mail sent with the PDF) and <code>spontaneous</code> (subject and paragraphs for priority employers, without a job ad). The salutation, the closing and the full name are added automatically. See the README section "Letter templates".</p>
-    <textarea name="text" rows="26" spellcheck="false" class="code">{{ text }}</textarea>
-  </div>
-  <div class="card">
-    <label for="refnr">Preview on an offer already downloaded</label>
+  <section class="card">
+    <p class="muted small">Variables : <code>{occupation}</code>, <code>{start}</code>, <code>{city}</code>, <code>{refnr}</code>, <code>{employer}</code> et <code>{personal}</code> (la phrase écrite pour un employeur prioritaire). Sections facultatives : <code>email</code> (le mail court envoyé avec le PDF) et <code>spontaneous</code> (objet et paragraphes pour les employeurs prioritaires, sans annonce). La formule d'appel, la formule de politesse et le nom complet sont ajoutés automatiquement.</p>
+    <label class="visually-hidden" for="text">Texte de la lettre-type (YAML)</label>
+    <textarea id="text" name="text" rows="26" spellcheck="false" class="code">{{ text }}</textarea>
+  </section>
+  <section class="card">
+    <label for="refnr" style="margin-top: 0">Prévisualiser sur une offre déjà téléchargée</label>
     {% if choices %}
-    <select id="refnr" name="refnr" style="max-width:100%">
+    <select id="refnr" name="refnr" style="max-width: 100%">
       {% for value, title in choices %}<option value="{{ value }}"{% if value == refnr %} selected{% endif %}>{{ title }} ({{ value }})</option>{% endfor %}
     </select>
-    {% else %}<p class="muted">No downloaded offer yet for this candidate: the preview works after the first search.</p>{% endif %}
-    <div style="margin-top:12px">
-      <button class="primary" type="submit" name="action" value="preview">Preview</button>
-      <button class="primary" type="submit" name="action" value="save" style="margin-left:8px">Save</button>
+    {% else %}<p class="muted">Pas encore d'offre téléchargée pour cette candidate : la prévisualisation marche après la première recherche.</p>{% endif %}
+    <div class="form-actions">
+      <button class="btn" type="submit" name="action" value="preview">Prévisualiser</button>
+      <button class="btn btn-primary" type="submit" name="action" value="save">Enregistrer</button>
     </div>
-  </div>
+  </section>
 </form>
 {% if result %}
-<div class="card">
-  <h2 style="margin-top:0">{{ result.title }} <span class="muted">{{ result.employer }}</span></h2>
-  {% if result.error %}<p class="error">The template fails on this offer: {{ result.error }}</p>
-  {% elif result.skipped %}<p class="warn">This offer would be skipped: {{ result.skipped }}</p>
+<section class="card">
+  <h2>{{ result.title }} <span class="muted small">{{ result.employer }}</span></h2>
+  {% if result.error %}<div class="notice bad">La lettre-type échoue sur cette offre : {{ result.error }}</div>
+  {% elif result.skipped %}<div class="notice warn">Cette offre serait écartée : {{ result.skipped }}</div>
   {% else %}
-    {% if result.problems %}{% for problem in result.problems %}<p class="error">{{ problem }}</p>{% endfor %}{% else %}<p class="ok">The letter passes all checks.</p>{% endif %}
-    <pre class="letter">{{ result.letter }}</pre>
-    <h3>E-mail</h3>
-    {% if result.mail %}<pre class="letter">{{ result.mail }}</pre><p class="muted">The address and phone are added below it; the letter is the first page of the PDF.</p>{% else %}<p class="muted">No <code>email</code> section: the whole letter is the text of the e-mail.</p>{% endif %}
+    {% if result.problems %}{% for problem in result.problems %}<div class="notice bad">{{ problem }}</div>{% endfor %}{% else %}<p class="ok">La lettre passe tous les contrôles.</p>{% endif %}
+    <div class="paper"><pre class="letter">{{ result.letter }}</pre></div>
+    <h3 style="margin-top: 16px">Mail</h3>
+    {% if result.mail %}<pre class="letter">{{ result.mail }}</pre><p class="muted small">L'adresse et le téléphone sont ajoutés en dessous ; la lettre est la première page du PDF.</p>{% else %}<p class="muted">Pas de section <code>email</code> : la lettre entière est le texte du mail.</p>{% endif %}
   {% endif %}
-</div>
+</section>
 {% endif %}
 {% endblock %}

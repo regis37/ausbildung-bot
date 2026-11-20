@@ -22,7 +22,7 @@ def candidate_object(candidate_id: str):
 def editor(request: Request, candidate_id: str, text: str, exists: bool, errors: list[str] = (), result=None, refnr: str = "", saved: bool = False):
     samples = lt.sample_offers(store().letters_dir, candidate_id)
     choices = [(f.name, (f / "offer.md").read_text(encoding="utf-8").splitlines()[0].lstrip("# ")[:90]) for f in samples]
-    return page(request, "template.html", candidate=candidate_object(candidate_id), text=text, exists=exists, errors=list(errors), result=result, refnr=refnr or (choices[0][0] if choices else ""), choices=choices, saved=saved)
+    return page(request, "template.html", nav="home", candidate=candidate_object(candidate_id), text=text, exists=exists, errors=list(errors), result=result, refnr=refnr or (choices[0][0] if choices else ""), choices=choices, saved=saved)
 
 
 @router.get("/candidates/{candidate_id}/template")

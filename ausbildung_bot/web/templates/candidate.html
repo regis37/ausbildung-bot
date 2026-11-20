@@ -1,227 +1,266 @@
 {% extends "base.html" %}
 {% block title %}{{ summary.candidate.name }}{% endblock %}
 {% set messages = {
-  "missing": ("bad", "Automatic sending needs everything in the checklist first."),
-  "password_saved": ("ok", "App password saved (encrypted). Test the connection."),
-  "password_invalid": ("bad", "Invalid password."),
-  "test_ok": ("ok", "Connection to the mailbox works."),
-  "test_failed": ("bad", "The mailbox refused the login: check the address, the provider and the app password."),
-  "test_incomplete": ("bad", "Set the mailbox address, provider and app password first."),
-  "test_limited": ("bad", "Too many tests, try again in 10 minutes."),
-  "delete_confirm": ("bad", "Type the candidate id exactly to delete."),
-  "already_created": ("ok", "This candidate already exists (the form was probably sent twice): here is the profile."),
-  "priority_invalid": ("bad", "Priority entry not added: the employer, the occupation and an e-mail address or a link are needed (salutation like 'Sehr geehrte Frau Name,')."),
-  "approved": ("ok", "Approved: it is sent at the next run, before the job-board offers."),
+  "missing": ("bad", "L'envoi automatique demande d'abord tous les points de « Prête à postuler »."),
+  "password_saved": ("ok", "Mot de passe d'application enregistré (chiffré). Teste la connexion."),
+  "password_invalid": ("bad", "Mot de passe invalide."),
+  "test_ok": ("ok", "La connexion à la boîte mail fonctionne."),
+  "test_failed": ("bad", "La boîte mail a refusé la connexion : vérifie l'adresse, le fournisseur et le mot de passe d'application."),
+  "test_incomplete": ("bad", "Renseigne d'abord l'adresse, le fournisseur et le mot de passe d'application."),
+  "test_limited": ("bad", "Trop de tests, réessaie dans 10 minutes."),
+  "delete_confirm": ("bad", "Tape exactement l'identifiant de la candidate pour la supprimer."),
+  "already_created": ("ok", "Cette candidate existe déjà (le formulaire a sans doute été envoyé deux fois) : voici sa fiche."),
+  "priority_invalid": ("bad", "Employeur non ajouté : il faut le nom, la formation et une adresse mail ou un lien (formule d'appel du type « Sehr geehrte Frau Name, »)."),
+  "approved": ("ok", "Approuvée : elle part au prochain passage, avant les offres normales."),
 } %}
+{% set cid = summary.candidate.id %}
+{% set check = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>' %}
+{% set cross = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>' %}
 {% block content %}
-<h1>{{ summary.candidate.name }} <a class="small-link" href="/candidates/{{ summary.candidate.id }}/edit">edit</a></h1>
-{% if notice in messages %}<div class="card {{ messages[notice][0] }}">{{ messages[notice][1] }}</div>{% endif %}
-<div class="card">
-  <div class="muted">{{ summary.candidate.domain }} · German {{ summary.candidate.german_level }} · {{ summary.candidate.status }}</div>
-  <p><strong>{{ summary.sent }}</strong> sent · <strong>{{ summary.replies }}</strong> replies · <strong>{{ summary.interviews }}</strong> interviews · last sent {{ summary.last_sent or "never" }}</p>
-  <div class="muted">Managed by {{ summary.owner or "nobody" }}{% if summary.created_by %} · created by {{ summary.created_by }}{% endif %}</div>
-  {% if states %}<div class="muted">States: {% for state, count in states %}{{ state }} {{ count }}{% if not loop.last %} · {% endif %}{% endfor %}</div>{% endif %}
-</div>
+<nav class="breadcrumb" aria-label="Fil d'Ariane"><a href="/">Tableau de bord</a> / {{ summary.candidate.name }}</nav>
+{% if notice in messages %}<div class="notice {{ messages[notice][0] }}" role="status">{{ messages[notice][1] }}</div>{% endif %}
 
-<div class="grid">
-  <div class="card">
-    <h2 style="margin-top:0">Automatic sending</h2>
-    <ul class="checklist">
-      {% for item, ok in ready.items() %}<li class="{{ 'ok' if ok else 'bad' }}">{{ "✓" if ok else "✗" }} {{ item }}</li>{% endfor %}
-    </ul>
-    <form method="post" action="/candidates/{{ summary.candidate.id }}/auto">
+<section class="card btn-row" style="gap: 20px; padding: 24px">
+  <div aria-hidden="true" style="width: 64px; height: 64px; border-radius: 50%; background: var(--primary-soft); color: var(--primary-dark); display: flex; align-items: center; justify-content: center; font: 700 24px var(--heading)">{{ summary.candidate.name.split()[0][:1] }}{{ summary.candidate.name.split()[-1][:1] }}</div>
+  <div style="flex: 1 1 320px; min-width: 0">
+    <h1>{{ summary.candidate.name }}</h1>
+    <p class="muted" style="margin: 4px 0 0">{{ summary.domain }} · allemand {{ summary.candidate.german_level }}{% if summary.start %} · début possible {{ summary.start }}{% endif %}{% if summary.candidate.status != "active" %} · <strong>inactive</strong>{% endif %}</p>
+    <p class="muted small" style="margin: 2px 0 0">Gérée par {{ summary.owner or "personne" }}{% if summary.created_by %} · créée par {{ summary.created_by }}{% endif %}{% if profile.forward_to %} · réponses transférées à {{ profile.forward_to }}{% endif %}</p>
+  </div>
+  <div class="btn-row">
+    <form method="post" action="/candidates/{{ cid }}/auto" class="btn-row">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       {% if summary.auto_apply %}
-      <p class="ok"><strong>On</strong>: up to 10 applications a day.</p>
-      <input type="hidden" name="enabled" value="0"><button class="small" type="submit">Turn off</button>
+      <span class="pill pill-ok" style="padding: 8px 12px"><span class="dot" aria-hidden="true"></span> Envoi automatique actif</span>
+      <input type="hidden" name="enabled" value="0"><button class="btn btn-sm btn-danger" type="submit">Arrêter</button>
       {% else %}
-      <p class="muted"><strong>Off</strong>.</p>
-      <input type="hidden" name="enabled" value="1"><button class="small" type="submit">Turn on</button>
+      <span class="pill" style="padding: 8px 12px">Envoi automatique arrêté</span>
+      <input type="hidden" name="enabled" value="1"><button class="btn btn-sm btn-primary" type="submit">Démarrer</button>
       {% endif %}
     </form>
+    <a class="btn btn-sm" href="/candidates/{{ cid }}/edit">Modifier le profil</a>
   </div>
+</section>
 
-  <div class="card">
-    <h2 style="margin-top:0">Mailbox</h2>
-    <p>{{ (profile.mailbox or {}).address or "no address" }} <span class="muted">{{ (profile.mailbox or {}).provider or "" }}</span></p>
-    {% if profile.forward_to %}<p class="muted">Replies forwarded to {{ profile.forward_to }}</p>{% endif %}
-    <p class="muted">App password: {% if secret %}set on {{ secret.updated_at[:10] }}{% if secret_by %} by {{ secret_by }}{% endif %} (encrypted, never shown){% elif ready["mailbox password"] %}in the server .env{% else %}not set{% endif %}</p>
-    <form method="post" action="/candidates/{{ summary.candidate.id }}/password" autocomplete="off">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <label for="password">{{ "Replace" if secret else "Set" }} the app password (16 letters from the 2-step verification settings)</label>
-      <input id="password" name="password" type="password" autocomplete="new-password" maxlength="200" required>
-      <button class="small" type="submit" style="margin-top:8px">Save</button>
-    </form>
-    <form method="post" action="/candidates/{{ summary.candidate.id }}/test-mail" style="margin-top:10px">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button class="small" type="submit">Test the connection</button>
-    </form>
-  </div>
-</div>
+<section class="stats" aria-label="Chiffres">
+  <div class="card stat"><div class="label">Envoyées</div><div class="value">{{ summary.sent }}</div><div class="hint">{{ summary.today }} aujourd'hui</div></div>
+  <div class="card stat"><div class="label">Vraies réponses</div><div class="value">{{ summary.replies }}</div><div class="hint">+ {{ summary.automatic_replies }} automatiques</div></div>
+  <div class="card stat"><div class="label">Entretiens</div><div class="value">{{ summary.interviews }}</div><div class="hint">{{ summary.offers }} offre{{ "s" if summary.offers > 1 }}</div></div>
+  <div class="card stat"><div class="label">Refus</div><div class="value">{{ summary.rejections }}</div><div class="hint">sur {{ summary.sent }}</div></div>
+</section>
 
-<h2 id="priority">Priority list</h2>
-<div class="card">
-  <p class="muted">Employers chosen by hand. Each letter is a draft until someone reads and approves it; approved ones are sent first at the next run, within the 10 a day. When nothing is approved, the bot works as before.</p>
-  {% if priority %}
-  <table>
-    <tr><th>#</th><th>Employer</th><th>Occupation</th><th>Send to</th><th>State</th><th></th></tr>
-    {% for target in priority %}
-    <tr>
-      <td>
-        <form class="inline" method="post" action="/candidates/{{ summary.candidate.id }}/priority/{{ target.id }}/move"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="step" value="-1"><button class="small" type="submit"{% if loop.first %} disabled{% endif %}>↑</button></form>
-        <form class="inline" method="post" action="/candidates/{{ summary.candidate.id }}/priority/{{ target.id }}/move"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="step" value="1"><button class="small" type="submit"{% if loop.last %} disabled{% endif %}>↓</button></form>
-      </td>
-      <td><a href="/candidates/{{ summary.candidate.id }}/priority/{{ target.id }}">{{ target.employer }}</a><div class="muted">{{ target.address }}</div></td>
-      <td>{{ target.occupation }}</td>
-      <td>{% if target.email %}{{ target.email }}{% elif target.link %}<a href="{{ target.link }}" target="_blank" rel="noopener noreferrer">their website</a>{% endif %}</td>
-      <td><span class="kind {{ target.state }}">{{ target.label }}</span>{% if target.note %}<div class="muted">{{ target.note }}</div>{% endif %}{% if target.sent_at %}<div class="muted">{{ when(target.sent_at) }}</div>{% endif %}</td>
-      <td><a href="/candidates/{{ summary.candidate.id }}/priority/{{ target.id }}">{{ "review" if target.editable else "open" }}</a></td>
-    </tr>
-    {% endfor %}
-  </table>
-  {% else %}<p class="muted">Empty.</p>{% endif %}
-  <details style="margin-top:12px">
-    <summary>Add an employer</summary>
-    <form method="post" action="/candidates/{{ summary.candidate.id }}/priority">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <label for="p_employer">Employer</label><input id="p_employer" name="employer" maxlength="150" required>
-      <label for="p_occupation">Occupation (as in the letter template, e.g. Pflegefachfrau)</label><input id="p_occupation" name="occupation" maxlength="80" required>
-      <label for="p_email">E-mail address (leave empty if they only take applications on their website)</label><input id="p_email" name="email" type="email" maxlength="150">
-      <label for="p_link">Link to their website</label><input id="p_link" name="link" type="url" maxlength="500">
-      <label for="p_address">Address (street, postcode city)</label><input id="p_address" name="address" maxlength="200">
-      <label for="p_salutation">Salutation, if a contact person is known (e.g. Sehr geehrte Frau Muster,)</label><input id="p_salutation" name="salutation" maxlength="120">
-      <label for="p_about">What kind of place it is (used to choose the paragraphs, e.g. Seniorenheim, Klinik, Demenz)</label><textarea id="p_about" name="about" rows="2" maxlength="1500"></textarea>
-      <label for="p_personal">A sentence of the letter written for this employer (optional)</label><textarea id="p_personal" name="personal" rows="2" maxlength="1500"></textarea>
-      <button class="primary" type="submit" style="margin-top:8px">Add and write the draft</button>
-    </form>
-  </details>
-</div>
+<div class="split">
+  <div class="wide">
+    <nav class="tabs" aria-label="Sections">
+      <a href="/candidates/{{ cid }}?tab=priority"{% if tab == "priority" %} aria-current="page"{% endif %}>Prioritaires <span class="num">{{ priority | length }}</span></a>
+      <a href="/candidates/{{ cid }}?tab=applications"{% if tab == "applications" %} aria-current="page"{% endif %}>Candidatures <span class="num">{{ rows | length }}</span></a>
+      <a href="/candidates/{{ cid }}?tab=replies"{% if tab == "replies" %} aria-current="page"{% endif %}>Réponses <span class="num">{{ replies | length }}</span></a>
+      <a href="/candidates/{{ cid }}?tab=documents"{% if tab == "documents" %} aria-current="page"{% endif %}>Documents <span class="num">{{ document_groups | map("length") | sum }}</span></a>
+      <a href="/candidates/{{ cid }}/template">Lettre-type</a>
+    </nav>
 
-<h2>Letter template</h2>
-<div class="card">
-  {% if ready["letter template"] %}<p class="ok">A template exists.</p>{% else %}<p class="bad">No template yet: automatic sending needs one.</p>{% endif %}
-  <a href="/candidates/{{ summary.candidate.id }}/template">{{ "Edit and preview" if ready["letter template"] else "Create from the example" }}</a>
-</div>
-
-<h2 id="documents">Documents</h2>
-<div class="card">
-  {% if doc_error %}<p class="error">{{ doc_error }}</p>{% endif %}
-  <p class="muted">Attached to every application, in this order, after the cover letter. Files are renamed automatically (01_Lebenslauf.pdf, 02a_…, 02b_… for a translation).</p>
-  {% if document_groups %}
-  <table>
-    <tr><th>File</th><th>Order</th><th>Replace</th><th></th></tr>
-    {% for group in document_groups %}{% set outer = loop %}
-      {% for doc in group %}
-      <tr>
-        <td><a href="/candidates/{{ summary.candidate.id }}/documents/{{ doc.name }}" target="_blank" rel="noopener">{{ doc.name }}</a></td>
-        <td>
-          {% if loop.first %}
-          <form class="inline" method="post" action="/candidates/{{ summary.candidate.id }}/documents/{{ doc.name }}/move"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="step" value="-1"><button class="small" type="submit"{% if outer.first %} disabled{% endif %}>↑</button></form>
-          <form class="inline" method="post" action="/candidates/{{ summary.candidate.id }}/documents/{{ doc.name }}/move"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="step" value="1"><button class="small" type="submit"{% if outer.last %} disabled{% endif %}>↓</button></form>
-          {% endif %}
-        </td>
-        <td>
-          <form class="inline" method="post" action="/candidates/{{ summary.candidate.id }}/documents/{{ doc.name }}/replace" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf }}"><input class="file" type="file" name="file" accept="application/pdf" required><button class="small" type="submit">Replace</button></form>
-        </td>
-        <td>
-          <form class="inline" method="post" action="/candidates/{{ summary.candidate.id }}/documents/{{ doc.name }}/delete" onsubmit="return confirm('Delete {{ doc.name }}?')"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="small" type="submit">Delete</button></form>
-        </td>
-      </tr>
-      {% endfor %}
-    {% endfor %}
-  </table>
-  {% else %}<p class="muted">No document yet.</p>{% endif %}
-  {% if unattached %}
-  <p class="muted">Not attached (name does not start with a number): {% for name in unattached %}<a href="/candidates/{{ summary.candidate.id }}/documents/{{ name }}" target="_blank" rel="noopener">{{ name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>
-  {% endif %}
-
-  <h3>Add a document (PDF, 10 MB max)</h3>
-  <form method="post" action="/candidates/{{ summary.candidate.id }}/documents" enctype="multipart/form-data">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label for="label">Type</label>
-    <select id="label" name="label">{% for label in labels %}<option>{{ label }}</option>{% endfor %}</select>
-    <label for="other">or another name (e.g. Geburtsurkunde)</label>
-    <input id="other" name="other" maxlength="40">
-    <label for="translation_of">Translation of</label>
-    <select id="translation_of" name="translation_of">
-      <option value="">nothing (new document at the end)</option>
-      {% for group in document_groups %}<option value="{{ loop.index0 }}">{{ group[0].name }}</option>{% endfor %}
-    </select>
-    <label for="file">File</label>
-    <input id="file" class="file" type="file" name="file" accept="application/pdf" required>
-    <button class="primary" type="submit">Upload</button>
-  </form>
-
-  <h3>Photo for the CV</h3>
-  <p class="muted">{% if photo %}<a href="/candidates/{{ summary.candidate.id }}/documents/{{ photo }}" target="_blank" rel="noopener">{{ photo }}</a>{% else %}none{% endif %}</p>
-  <form method="post" action="/candidates/{{ summary.candidate.id }}/photo" enctype="multipart/form-data">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input class="file" type="file" name="file" accept="image/jpeg,image/png" required>
-    <button class="small" type="submit">{{ "Replace" if photo else "Upload" }} photo</button>
-  </form>
-</div>
-
-<h2>Replies</h2>
-{% if replies %}
-<div class="card">
-<table>
-  <tr><th>Received</th><th>Type</th><th>From</th><th>Message</th><th>Forwarded</th></tr>
-  {% for reply in replies %}
-  <tr{% if not reply.automatic %} class="reply"{% endif %}>
-    <td>{{ when(reply.received) }}</td>
-    <td><span class="kind {{ reply.kind }}">{{ reply.kind.replace("_", " ") }}</span></td>
-    <td>{{ reply.sender }}</td>
-    <td><strong>{{ reply.subject }}</strong><div class="muted">{{ reply.snippet }}</div></td>
-    <td class="muted">{% if reply.forwarded_at and reply.forwarded_at.startswith("20") %}{{ when(reply.forwarded_at) }}{% elif reply.automatic %}not needed{% else %}-{% endif %}</td>
-  </tr>
-  {% endfor %}
-</table>
-</div>
-{% else %}<p class="muted">No reply recorded yet.</p>{% endif %}
-
-<h2>Applications sent</h2>
-{% if rows %}
-<div class="card">
-<p class="muted">{{ summary.interviews }} interview(s) · {{ summary.rejections }} rejection(s) · {{ summary.offers }} offer(s). The outcome is suggested from the replies and can be changed by hand.</p>
-<table>
-  <tr><th>Sent</th><th>Employer</th><th>Position</th><th>Reply</th><th>Outcome</th><th>Ad</th></tr>
-  {% for row in rows %}
-  <tr{% if row.reply and row.reply_kind not in ("acknowledgement", "out_of_office") %} class="reply"{% endif %}>
-    <td>{{ row.sent_label }}</td>
-    <td>{{ row.employer }}<div class="muted">{{ row.email }}</div></td>
-    <td>{{ row.position }}</td>
-    <td>{% if row.reply %}<span class="kind {{ row.reply_kind }}">{{ row.reply_kind.replace("_", " ") }}</span> {{ row.reply_label }}<div class="muted">{{ row.reply_from }}<br>{{ row.reply_subject }}</div>{% endif %}</td>
-    <td>
-      <form class="inline" method="post" action="/candidates/{{ summary.candidate.id }}/applications/{{ row.refnr }}/outcome">
+    {% if tab == "priority" %}
+    <div class="section-head">
+      <p class="muted" style="margin: 0; max-width: 560px">Employeurs choisis à la main. Chaque lettre reste un brouillon jusqu'à ton approbation ; les approuvées partent en premier, dans cet ordre, dans la limite de 10 par jour. Sans approbation, le bot postule comme avant.</p>
+    </div>
+    {% if priority %}
+    <div class="table-box">
+      <table style="min-width: 640px">
+        <thead><tr><th scope="col">#</th><th scope="col">Employeur</th><th scope="col">Formation</th><th scope="col">État</th><th scope="col"><span class="visually-hidden">Action</span></th></tr></thead>
+        <tbody>
+        {% for target in priority %}
+        <tr>
+          <td class="muted" style="white-space: nowrap">
+            <form class="inline" method="post" action="/candidates/{{ cid }}/priority/{{ target.id }}/move"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="step" value="-1"><button class="btn btn-sm" type="submit" aria-label="Monter {{ target.employer }}"{% if loop.first %} disabled{% endif %}>↑</button></form>
+            <form class="inline" method="post" action="/candidates/{{ cid }}/priority/{{ target.id }}/move"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="step" value="1"><button class="btn btn-sm" type="submit" aria-label="Descendre {{ target.employer }}"{% if loop.last %} disabled{% endif %}>↓</button></form>
+          </td>
+          <td><strong>{{ target.employer }}</strong><div class="sub">{{ target.address }}{% if target.email %} · {{ target.email }}{% elif target.link %} · portail en ligne{% endif %}</div></td>
+          <td>{{ target.occupation }}</td>
+          <td><span class="kind {{ target.state }}">{{ target.label }}</span>{% if target.note %}<div class="sub">{{ target.note }}</div>{% endif %}{% if target.sent_at %}<div class="sub">{{ when(target.sent_at) }}</div>{% endif %}</td>
+          <td class="right"><a class="btn btn-sm {{ 'btn-soft' if target.editable else '' }}" href="/candidates/{{ cid }}/priority/{{ target.id }}">{{ "Relire" if target.state in ("draft", "error") else "Ouvrir" }}</a></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<p class="muted">Aucun employeur prioritaire pour l'instant.</p>{% endif %}
+    <details class="card">
+      <summary>Ajouter un employeur</summary>
+      <form method="post" action="/candidates/{{ cid }}/priority">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <select class="small" name="outcome" onchange="this.form.submit()">
-          {% for outcome in outcomes %}<option value="{{ outcome }}"{% if row.outcome == outcome %} selected{% endif %}>{{ outcome or "-" }}</option>{% endfor %}
-        </select>
-        <noscript><button class="small" type="submit">Save</button></noscript>
+        <label for="p_employer">Employeur</label><input id="p_employer" name="employer" maxlength="150" required>
+        <label for="p_occupation">Formation (comme dans la lettre-type, ex. Pflegefachfrau)</label><input id="p_occupation" name="occupation" maxlength="80" required>
+        <label for="p_email">Adresse mail (vide s'il faut postuler sur leur site)</label><input id="p_email" name="email" type="email" maxlength="150">
+        <label for="p_link">Lien vers leur site</label><input id="p_link" name="link" type="url" maxlength="500">
+        <label for="p_address">Adresse (rue, code postal ville)</label><input id="p_address" name="address" maxlength="200">
+        <label for="p_salutation">Formule d'appel si un interlocuteur est connu (ex. Sehr geehrte Frau Muster,)</label><input id="p_salutation" name="salutation" maxlength="120">
+        <label for="p_about">Type d'établissement (choisit les paragraphes : Seniorenheim, Klinik, Demenz…)</label><textarea id="p_about" name="about" rows="2" maxlength="1500"></textarea>
+        <label for="p_personal">Une phrase écrite pour cet employeur (facultatif)</label><textarea id="p_personal" name="personal" rows="2" maxlength="1500"></textarea>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Ajouter et écrire le brouillon</button></div>
       </form>
-    </td>
-    <td>{% if row.link %}<a href="{{ row.link }}" target="_blank" rel="noopener noreferrer">open</a>{% endif %}</td>
-  </tr>
-  {% endfor %}
-</table>
-</div>
-{% else %}
-<p class="muted">Nothing sent yet.</p>
-{% endif %}
+    </details>
 
-<h2>Recent log</h2>
-<pre>{{ log | join("\n") or "nothing yet" }}</pre>
+    {% elif tab == "applications" %}
+    {% if rows %}
+    <p class="muted" style="margin: 0">{{ summary.interviews }} entretien{{ "s" if summary.interviews > 1 }} · {{ summary.rejections }} refus · {{ summary.offers }} offre{{ "s" if summary.offers > 1 }}. L'issue est proposée d'après les réponses et se change à la main.</p>
+    <div class="table-box">
+      <table style="min-width: 760px">
+        <thead><tr><th scope="col">Envoyée</th><th scope="col">Employeur</th><th scope="col">Poste</th><th scope="col">Réponse</th><th scope="col">Issue</th><th scope="col">Annonce</th></tr></thead>
+        <tbody>
+        {% for row in rows %}
+        <tr{% if row.reply and row.reply_kind not in ("acknowledgement", "out_of_office") %} class="highlight"{% endif %}>
+          <td style="white-space: nowrap">{{ row.sent_label }}</td>
+          <td>{{ row.employer }}<div class="sub">{{ row.email }}</div></td>
+          <td>{{ row.position }}</td>
+          <td>{% if row.reply %}<span class="kind {{ row.reply_kind }}">{{ row.kind_label }}</span><div class="sub">{{ row.reply_label }}<br>{{ row.reply_subject }}</div>{% endif %}</td>
+          <td>
+            <form class="inline" method="post" action="/candidates/{{ cid }}/applications/{{ row.refnr }}/outcome">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <label class="visually-hidden" for="outcome-{{ loop.index }}">Issue pour {{ row.employer }}</label>
+              <select id="outcome-{{ loop.index }}" class="compact" name="outcome" onchange="this.form.submit()">
+                {% for outcome in outcomes %}<option value="{{ outcome }}"{% if row.outcome == outcome %} selected{% endif %}>{{ outcome_labels.get(outcome, outcome) }}</option>{% endfor %}
+              </select>
+              <noscript><button class="btn btn-sm" type="submit">Enregistrer</button></noscript>
+            </form>
+          </td>
+          <td>{% if row.link %}<a href="{{ row.link }}" target="_blank" rel="noopener noreferrer">ouvrir</a>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<p class="muted">Rien envoyé pour l'instant.</p>{% endif %}
+    {% if states %}<p class="muted small" style="margin: 0">États : {% for state, count in states %}{{ state_labels.get(state, state) }} {{ count }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+    <details>
+      <summary>Journal de cette candidate</summary>
+      <pre class="log">{{ log | join("\n") or "vide" }}</pre>
+    </details>
 
-{% if user.is_admin %}
-<h2>Delete</h2>
-<div class="card">
-  <p>Deletes the profile, the documents, the letters, the mailbox password and the history of this candidate. It cannot be undone (the daily database backups keep the database for 14 days).</p>
-  <form method="post" action="/candidates/{{ summary.candidate.id }}/delete">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label for="confirm">Type <code>{{ summary.candidate.id }}</code> to confirm</label>
-    <input id="confirm" name="confirm" autocomplete="off">
-    <button class="small danger" type="submit" style="margin-top:8px">Delete for good</button>
-  </form>
+    {% elif tab == "replies" %}
+    {% if replies %}
+    <div class="table-box">
+      <table style="min-width: 680px">
+        <thead><tr><th scope="col">Reçue</th><th scope="col">Type</th><th scope="col">Message</th><th scope="col">Transférée</th></tr></thead>
+        <tbody>
+        {% for reply in replies %}
+        <tr{% if not reply.automatic %} class="highlight"{% endif %}>
+          <td style="white-space: nowrap">{{ when(reply.received) }}</td>
+          <td><span class="kind {{ reply.kind }}">{{ kind_labels.get(reply.kind, reply.kind) }}</span></td>
+          <td><strong>{{ reply.subject }}</strong><div class="sub">{{ reply.sender }}</div><div class="sub">{{ reply.snippet }}</div></td>
+          <td class="sub">{% if reply.forwarded_at and reply.forwarded_at.startswith("20") %}{{ when(reply.forwarded_at) }}{% elif reply.automatic %}inutile{% else %}-{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<p class="muted">Aucune réponse pour l'instant.</p>{% endif %}
+
+    {% elif tab == "documents" %}
+    {% if doc_error %}<div class="notice bad" role="alert">{{ doc_error }}</div>{% endif %}
+    <p class="muted" style="margin: 0">Joints à chaque candidature, dans cet ordre, après la lettre. Les fichiers sont renommés automatiquement (01_Lebenslauf.pdf, 02a_…, 02b_… pour une traduction).</p>
+    {% if document_groups %}
+    <div class="table-box">
+      <table style="min-width: 640px">
+        <thead><tr><th scope="col">Fichier</th><th scope="col">Ordre</th><th scope="col">Remplacer</th><th scope="col"><span class="visually-hidden">Supprimer</span></th></tr></thead>
+        <tbody>
+        {% for group in document_groups %}{% set outer = loop %}
+          {% for doc in group %}
+          <tr>
+            <td><a href="/candidates/{{ cid }}/documents/{{ doc.name }}" target="_blank" rel="noopener">{{ doc.name }}</a></td>
+            <td style="white-space: nowrap">
+              {% if loop.first %}
+              <form class="inline" method="post" action="/candidates/{{ cid }}/documents/{{ doc.name }}/move"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="step" value="-1"><button class="btn btn-sm" type="submit" aria-label="Monter {{ doc.name }}"{% if outer.first %} disabled{% endif %}>↑</button></form>
+              <form class="inline" method="post" action="/candidates/{{ cid }}/documents/{{ doc.name }}/move"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="step" value="1"><button class="btn btn-sm" type="submit" aria-label="Descendre {{ doc.name }}"{% if outer.last %} disabled{% endif %}>↓</button></form>
+              {% endif %}
+            </td>
+            <td>
+              <form class="btn-row" method="post" action="/candidates/{{ cid }}/documents/{{ doc.name }}/replace" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf }}"><input class="small" type="file" name="file" accept="application/pdf" required aria-label="Nouveau fichier pour {{ doc.name }}" style="max-width: 220px"><button class="btn btn-sm" type="submit">Remplacer</button></form>
+            </td>
+            <td class="right">
+              <form class="inline" method="post" action="/candidates/{{ cid }}/documents/{{ doc.name }}/delete" onsubmit="return confirm('Supprimer ce document ?')"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-sm btn-quiet" type="submit">Supprimer</button></form>
+            </td>
+          </tr>
+          {% endfor %}
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<p class="muted">Aucun document.</p>{% endif %}
+    {% if unattached %}
+    <p class="muted small" style="margin: 0">Non joints (le nom ne commence pas par un numéro) : {% for name in unattached %}<a href="/candidates/{{ cid }}/documents/{{ name }}" target="_blank" rel="noopener">{{ name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+    {% endif %}
+    <section class="card">
+      <h3>Ajouter un document (PDF, 10 Mo max.)</h3>
+      <form method="post" action="/candidates/{{ cid }}/documents" enctype="multipart/form-data">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label for="label">Type</label>
+        <select id="label" name="label">{% for label in labels %}<option>{{ label }}</option>{% endfor %}</select>
+        <label for="other">ou un autre nom (ex. Geburtsurkunde)</label>
+        <input id="other" name="other" maxlength="40">
+        <label for="translation_of">Traduction de</label>
+        <select id="translation_of" name="translation_of">
+          <option value="">rien (nouveau document à la fin)</option>
+          {% for group in document_groups %}<option value="{{ loop.index0 }}">{{ group[0].name }}</option>{% endfor %}
+        </select>
+        <label for="file">Fichier</label>
+        <input id="file" type="file" name="file" accept="application/pdf" required>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Envoyer</button></div>
+      </form>
+    </section>
+    <section class="card">
+      <h3>Photo du CV</h3>
+      <p class="muted small">{% if photo %}<a href="/candidates/{{ cid }}/documents/{{ photo }}" target="_blank" rel="noopener">{{ photo }}</a>{% else %}aucune{% endif %}</p>
+      <form class="btn-row" method="post" action="/candidates/{{ cid }}/photo" enctype="multipart/form-data">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="file" name="file" accept="image/jpeg,image/png" required aria-label="Photo" style="max-width: 280px">
+        <button class="btn btn-sm" type="submit">{{ "Remplacer" if photo else "Envoyer" }} la photo</button>
+      </form>
+    </section>
+    {% endif %}
+  </div>
+
+  <aside class="side">
+    <section class="card">
+      <h2 style="font-size: 16px">Prête à postuler</h2>
+      <ul class="checklist">
+        {% for item, ok in ready.items() %}<li class="{{ 'ok' if ok else 'bad' }}">{{ (check if ok else cross) | safe }}<span>{{ readiness_labels.get(item, item) | capitalize }}<span class="visually-hidden"> : {{ "fait" if ok else "manquant" }}</span></span></li>{% endfor %}
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2 style="font-size: 16px">Boîte mail</h2>
+      <p class="small" style="margin: 0; overflow-wrap: anywhere">{{ (profile.mailbox or {}).address or "pas d'adresse" }} <span class="muted">{{ (profile.mailbox or {}).provider or "" }}</span></p>
+      <p class="muted small">Mot de passe d'application : {% if secret %}enregistré le {{ secret.updated_at[:10] }}{% if secret_by %} par {{ secret_by }}{% endif %} (chiffré, jamais réaffiché){% elif ready["mailbox password"] %}dans le .env du serveur{% else %}absent{% endif %}</p>
+      <form method="post" action="/candidates/{{ cid }}/password" autocomplete="off">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label for="password">{{ "Remplacer" if secret else "Renseigner" }} le mot de passe d'application (16 lettres, paramètres de validation en deux étapes)</label>
+        <input id="password" name="password" type="password" autocomplete="new-password" maxlength="200" required>
+        <div class="form-actions" style="margin-top: 8px"><button class="btn btn-sm" type="submit">Enregistrer</button></div>
+      </form>
+      <form method="post" action="/candidates/{{ cid }}/test-mail" style="margin-top: 8px">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn btn-sm" type="submit">Tester la connexion</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2 style="font-size: 16px">Lettre-type</h2>
+      <p class="muted small">{% if ready["letter template"] %}Une lettre-type existe.{% else %}Pas encore de lettre-type : l'envoi automatique en a besoin.{% endif %}</p>
+      <a class="btn btn-sm" href="/candidates/{{ cid }}/template">{{ "Modifier et prévisualiser" if ready["letter template"] else "Créer à partir de l'exemple" }}</a>
+    </section>
+
+    {% if user.is_admin %}
+    <details class="card">
+      <summary class="bad">Supprimer la candidate</summary>
+      <p class="small">Supprime le profil, les documents, les lettres, le mot de passe de la boîte et l'historique. C'est définitif (la sauvegarde quotidienne garde la base 14 jours).</p>
+      <form method="post" action="/candidates/{{ cid }}/delete">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label for="confirm">Tape <code>{{ cid }}</code> pour confirmer</label>
+        <input id="confirm" name="confirm" autocomplete="off">
+        <div class="form-actions"><button class="btn btn-sm btn-danger" type="submit">Supprimer définitivement</button></div>
+      </form>
+    </details>
+    {% endif %}
+  </aside>
 </div>
-{% endif %}
 {% endblock %}

@@ -8,7 +8,7 @@ from .. import storage
 from ..services import audit
 from ..services.users import User, validate_signup
 from . import auth
-from .views import candidate_detail, candidate_summary, run_status
+from .views import READINESS_LABELS, activity, candidate_detail, candidate_summary, run_status, todos
 
 router = APIRouter()
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
@@ -32,10 +32,10 @@ def login_form(request: Request):
 @router.post("/login")
 def login(request: Request, email: str = Form(""), password: str = Form("")):
     if not login_limiter.allow(auth.client_key(request)):
-        return page(request, "login.html", error="too many attempts, try again in 15 minutes")
+        return page(request, "login.html", error="trop de tentatives, réessaie dans 15 minutes")
     user = auth.users().authenticate(email, password)
     if user is None or user.status == "disabled":
-        return page(request, "login.html", error="unknown e-mail address or wrong password")
+        return page(request, "login.html", error="adresse mail inconnue ou mot de passe incorrect")
     audit.record(auth.connection(), user.id, "login")
     response = RedirectResponse("/" if user.active else "/pending", status_code=303)
     auth.start_session(response, user)
@@ -50,7 +50,7 @@ def signup_form(request: Request):
 @router.post("/signup")
 def signup(request: Request, email: str = Form(""), name: str = Form(""), password: str = Form("")):
     if not signup_limiter.allow(auth.client_key(request)):
-        return page(request, "signup.html", errors=["too many attempts, try again in 15 minutes"], email=email, name=name)
+        return page(request, "signup.html", errors=["trop de tentatives, réessaie dans 15 minutes"], email=email, name=name)
     errors = validate_signup(email, name, password)
     if errors:
         return page(request, "signup.html", errors=errors, email=email, name=name)
@@ -88,11 +88,20 @@ def dashboard(request: Request, user: User = Depends(auth.require_user)):
     ownerships, names = access.ownerships(), auth.users().names()
     candidates = access.visible(user, store.candidates())
     summaries = [candidate_summary(store, c, ownerships.get(c.id), names) for c in candidates]
-    return page(request, "dashboard.html", summaries=summaries, run=run_status(store))
+    from ..services import profiles
+    from ..services.secrets import has_password
+    missing = {
+        c.id: [READINESS_LABELS.get(item, item) for item, ok in profiles.readiness(store, c.id, c.profile, has_password(store, c.id)).items() if not ok]
+        for c in candidates
+    }
+    for summary in summaries:
+        summary["missing"] = missing[summary["candidate"].id]
+    feed = activity(store, {c.id: c.name for c in candidates}, {c.id for c in candidates})
+    return page(request, "dashboard.html", nav="home", summaries=summaries, run=run_status(store), todos=todos(summaries, missing), activity=feed)
 
 
 @router.get("/candidates/{candidate_id}", response_class=HTMLResponse)
-def candidate(request: Request, candidate_id: str, notice: str = "", doc_error: str = "", user: User = Depends(auth.require_user)):
+def candidate(request: Request, candidate_id: str, notice: str = "", doc_error: str = "", tab: str = "", user: User = Depends(auth.require_user)):
     from ..services import documents, profiles
     from ..services.priority import PriorityList
     from ..services.secrets import MailSecrets, has_password
@@ -106,10 +115,14 @@ def candidate(request: Request, candidate_id: str, notice: str = "", doc_error: 
     secret = MailSecrets(store).info(candidate_id)
     ready = profiles.readiness(store, candidate_id, found.profile, has_password(store, candidate_id))
     folder = profiles.documents_dir(store, candidate_id)
+    priority = PriorityList(store).for_candidate(candidate_id)
+    if tab not in ("priority", "applications", "replies", "documents"):
+        tab = "documents" if doc_error else ("priority" if priority else "applications")
     return page(
-        request, "candidate.html", summary=summary, profile=found.profile, ready=ready, notice=notice, doc_error=doc_error[:200],
+        request, "candidate.html", nav="home", tab=tab, summary=summary, profile=found.profile, ready=ready, notice=notice, doc_error=doc_error[:200],
+        readiness_labels=READINESS_LABELS,
         document_groups=documents.groups(folder), unattached=documents.unattached(folder), photo=documents.photo(folder), labels=documents.LABELS,
-        secret=secret, secret_by=names.get(secret.updated_by, "") if secret else "", priority=PriorityList(store).for_candidate(candidate_id),
+        secret=secret, secret_by=names.get(secret.updated_by, "") if secret else "", priority=priority,
         **candidate_detail(store, found),
     )
 
@@ -122,7 +135,7 @@ def admin(request: Request, user: User = Depends(auth.require_admin)):
     ownerships = auth.access().ownerships()
     candidates = [(c, ownerships.get(c.id)) for c in storage.current().candidates()]
     events = [(e, names.get(e.actor_id, "")) for e in audit.recent(auth.connection())]
-    return page(request, "admin.html", everyone=everyone, candidates=candidates, names=names, events=events)
+    return page(request, "admin.html", nav="admin", everyone=everyone, candidates=candidates, names=names, events=events)
 
 
 @router.post("/admin/users/{user_id}/status")

@@ -1,15 +1,24 @@
+import re
 from collections import Counter
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import date, datetime
 
 from ..config import Candidate
 from ..reply_kinds import AUTOMATIC_KINDS, OUTCOMES
 from ..sent import sent_applications
 from ..services.access import Ownership
+from ..services.priority import PriorityList
 from ..services.reply_log import ReplyLog, reply_kind
 from ..storage import Storage
 
 LOG_TAIL_LINES = 400
 LOG_LINES_SHOWN = 30
+DAILY_LIMIT = 10
+KIND_LABELS = {"invitation": "Invitation", "rejection": "Refus", "acknowledgement": "Accusé de réception", "out_of_office": "Absence", "other": "À lire"}
+OUTCOME_LABELS = {"": "-", "interview": "entretien", "rejected": "refusée", "offer": "offre", "accepted": "acceptée", "withdrawn": "retirée"}
+DOMAIN_LABELS = {"nursing": "Soins", "metal": "Métallurgie"}
+READINESS_LABELS = {"mailbox address": "boîte mail", "mailbox password": "mot de passe d'application", "documents": "documents", "letter template": "lettre-type", "active status": "statut actif"}
+STATE_LABELS = {"sent": "envoyée", "error": "erreur", "skipped": "écartée", "dry_run": "essai", "sending": "en cours", "drafted": "brouillon", "eml": "brouillon"}
 
 
 def when(value: str | None) -> str:
@@ -21,23 +30,122 @@ def when(value: str | None) -> str:
         return value
 
 
+def short_when(value: str | None) -> str:
+    if not value:
+        return ""
+    try:
+        moment = datetime.fromisoformat(value)
+    except ValueError:
+        return value
+    return moment.strftime("%H:%M") if moment.date() == date.today() else moment.strftime("%d.%m, %H:%M")
+
+
 def candidate_summary(store: Storage, candidate: Candidate, ownership: Ownership | None, names: dict[int, str]) -> dict:
     statuses = store.statuses(candidate.id)
     sent = [s for s in statuses.values() if s.get("state") == "sent"]
     last = max((s.get("sent_at") or "" for s in sent), default="")
+    today = date.today().isoformat()
+    priority = PriorityList.of(store)
+    priority_states = Counter(t.state for t in priority.for_candidate(candidate.id)) if priority else Counter()
     return {
         "candidate": candidate,
+        "domain": DOMAIN_LABELS.get(candidate.domain, candidate.domain),
+        "start": candidate.earliest_start.strftime("%d.%m.%Y") if candidate.earliest_start else "",
         "auto_apply": bool(candidate.profile.get("auto_apply")),
         "owner": names.get(ownership.owner_id, "") if ownership and ownership.owner_id else "",
         "created_by": names.get(ownership.created_by, "") if ownership else "",
         "sent": len(sent),
+        "today": sum(1 for s in statuses.values() if s.get("state") in ("sent", "sending") and str(s.get("sent_at", "")).startswith(today)),
+        "daily_limit": DAILY_LIMIT,
         "replies": sum(1 for s in sent if s.get("reply_at") and reply_kind(s) not in AUTOMATIC_KINDS),
+        "automatic_replies": sum(1 for s in sent if s.get("reply_at") and reply_kind(s) in AUTOMATIC_KINDS),
         "interviews": sum(1 for s in sent if s.get("outcome") == "interview"),
         "rejections": sum(1 for s in sent if s.get("outcome") == "rejected"),
         "offers": sum(1 for s in sent if s.get("outcome") in ("offer", "accepted")),
+        "to_handle": sum(1 for s in sent if reply_kind(s) == "other" and not s.get("outcome")),
+        "drafts": priority_states["draft"] + priority_states["error"],
+        "manual": priority_states["manual"],
+        "approved": priority_states["approved"],
+        "priority_total": sum(priority_states[s] for s in priority_states if s != "removed"),
         "last_sent": when(last),
+        "last_sent_short": short_when(last),
         "errors": sum(1 for s in statuses.values() if s.get("state") == "error"),
     }
+
+
+@dataclass
+class Todo:
+    label: str
+    title: str
+    text: str
+    href: str
+    tone: str
+
+
+def todos(summaries: list[dict], missing: dict[str, list[str]]) -> list[Todo]:
+    items = []
+    drafts = [(s["candidate"], s["drafts"]) for s in summaries if s["drafts"]]
+    if drafts:
+        total = sum(n for _, n in drafts)
+        first = drafts[0][0]
+        items.append(Todo(f"{total} brouillon{'s' if total > 1 else ''}", "Lettres prioritaires à relire",
+                          " · ".join(f"{c.name.split()[0]} {n}" for c, n in drafts) + ". Rien ne part avant ton approbation.",
+                          f"/candidates/{first.id}?tab=priority", "review"))
+    for s in summaries:
+        if s["manual"]:
+            items.append(Todo("À la main", f"{s['manual']} candidature{'s' if s['manual'] > 1 else ''} sur un portail en ligne",
+                              f"{s['candidate'].name} · PDF prêt à téléverser.", f"/candidates/{s['candidate'].id}?tab=priority", "action"))
+    to_handle = [(s["candidate"], s["to_handle"]) for s in summaries if s["to_handle"]]
+    if to_handle:
+        total = sum(n for _, n in to_handle)
+        items.append(Todo(f"{total} réponse{'s' if total > 1 else ''}", "Réponses qui demandent une action",
+                          " · ".join(f"{c.name}" for c, _ in to_handle) + " : lis-les et choisis l'issue.",
+                          f"/candidates/{to_handle[0][0].id}?tab=replies", "action"))
+    for s in summaries:
+        gaps = missing.get(s["candidate"].id) or []
+        if gaps and s["candidate"].status == "active":
+            items.append(Todo("Bloquant", f"{s['candidate'].name} : pas prête à postuler", "Manque : " + ", ".join(gaps) + ".",
+                              f"/candidates/{s['candidate'].id}", "bad"))
+    return items
+
+
+ACTIVITY = [
+    (re.compile(r"auto: (?P<cid>[\w-]+) \| priority \| (?P<what>.+?): sent to "), "Prioritaire envoyée", "ok"),
+    (re.compile(r"auto: (?P<cid>[\w-]+) \| (?P<what>.+?) \| [^:]+: sent to "), "Envoyée", "info"),
+    (re.compile(r"(?:auto: )?(?P<cid>[\w-]+)?.*\bERROR\b(?P<what>.*)"), "Erreur", "bad"),
+    (re.compile(r"replies: (?P<cid>[\w-]+): (?P<kind>\w+) from (?P<what>\S+)"), None, None),
+    (re.compile(r"auto: searching new offers"), "Recherche", ""),
+    (re.compile(r"import-priority: (?P<cid>[\w-]+): (?P<what>.+)"), "Liste prioritaire", "review"),
+]
+KIND_TONES = {"invitation": "ok", "rejection": "bad", "other": "action"}
+
+
+def activity(store: Storage, names: dict[str, str], visible: set[str], limit: int = 8) -> list[dict]:
+    path = store.data_dir / "auto.log"
+    if not path.exists():
+        return []
+    items = []
+    for line in reversed(path.read_text(encoding="utf-8", errors="replace").splitlines()[-LOG_TAIL_LINES:]):
+        stamp, _, message = line[:19], line[19:20], line[20:]
+        for pattern, label, tone in ACTIVITY:
+            match = pattern.search(message)
+            if not match:
+                continue
+            fields = match.groupdict()
+            cid = fields.get("cid")
+            if cid and cid not in visible:
+                break
+            if cid is None and label != "Recherche":
+                break
+            if label is None:
+                kind = fields["kind"]
+                label, tone = KIND_LABELS.get(kind, kind), KIND_TONES.get(kind, "")
+            what = (fields.get("what") or "").strip(" :")
+            items.append({"time": short_when(stamp.replace(" ", "T")), "label": label, "tone": tone, "who": names.get(cid, ""), "what": what})
+            break
+        if len(items) >= limit:
+            break
+    return items
 
 
 def log_lines(store: Storage, needle: str = "", limit: int = LOG_LINES_SHOWN) -> list[str]:
@@ -55,11 +163,15 @@ def candidate_detail(store: Storage, candidate: Candidate) -> dict:
     for row in rows:
         row["sent_label"] = when(row["sent"])
         row["reply_label"] = when(row["reply"])
+        row["kind_label"] = KIND_LABELS.get(row["reply_kind"], row["reply_kind"])
     states = Counter(s.get("state", "?") for s in store.statuses(candidate.id).values())
     reply_log = ReplyLog.of(store)
     replies = reply_log.for_candidate(candidate.id) if reply_log else []
-    return {"rows": rows, "states": sorted(states.items()), "log": log_lines(store, candidate.id), "replies": replies, "outcomes": OUTCOMES, "when": when}
+    return {
+        "rows": rows, "states": sorted(states.items()), "log": log_lines(store, candidate.id), "replies": replies,
+        "outcomes": OUTCOMES, "outcome_labels": OUTCOME_LABELS, "kind_labels": KIND_LABELS, "state_labels": STATE_LABELS, "when": when,
+    }
 
 
 def run_status(store: Storage) -> dict:
-    return {"paused": store.is_paused(), "last_search": store.last_search() or "never", "log": log_lines(store, limit=15), "now": datetime.now().strftime("%d.%m.%Y %H:%M")}
+    return {"paused": store.is_paused(), "last_search": store.last_search() or "jamais", "log": log_lines(store, limit=15), "now": datetime.now().strftime("%d.%m.%Y %H:%M")}

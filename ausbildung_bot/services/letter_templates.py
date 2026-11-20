@@ -32,33 +32,33 @@ class Preview:
 
 def parse_template(text: str) -> tuple[dict | None, list[str]]:
     if len(text.encode("utf-8")) > MAX_TEMPLATE_BYTES:
-        return None, ["the template is too long"]
+        return None, ["la lettre-type est trop longue"]
     try:
         data = yaml.safe_load(text)
     except yaml.YAMLError as error:
         mark = getattr(error, "problem_mark", None)
         where = f" (line {mark.line + 1})" if mark else ""
-        return None, [f"YAML syntax error{where}"]
+        return None, [f"erreur de syntaxe YAML{where.replace('line', 'ligne')}"]
     if not isinstance(data, dict):
-        return None, ["the template must be a mapping with subject, occupations and paragraphs"]
+        return None, ["la lettre-type doit contenir subject, occupations et paragraphs"]
     errors = []
     if not isinstance(data.get("subject"), str) or not data["subject"].strip():
-        errors.append("'subject' must be a text")
+        errors.append("'subject' doit être un texte")
     occupations = data.get("occupations")
     if not isinstance(occupations, list) or not occupations or not all(isinstance(o, dict) and "match" in o and "text" in o for o in occupations):
-        errors.append("'occupations' must be a list of {match, text}")
+        errors.append("'occupations' doit être une liste de {match, text}")
     if not isinstance(data.get("paragraphs"), list) or not data["paragraphs"]:
-        errors.append("'paragraphs' must be a non-empty list")
+        errors.append("'paragraphs' doit être une liste non vide")
     if "email" in data and (not isinstance(data["email"], str) or not data["email"].strip()):
-        errors.append("'email' must be a text (the short e-mail sent with the PDF)")
+        errors.append("'email' doit être un texte (le mail court envoyé avec le PDF)")
     spontaneous = data.get("spontaneous")
     if spontaneous is not None and (not isinstance(spontaneous, dict) or not isinstance(spontaneous.get("subject"), str) or not isinstance(spontaneous.get("paragraphs"), list) or not spontaneous["paragraphs"]):
-        errors.append("'spontaneous' must have a 'subject' text and a non-empty 'paragraphs' list")
+        errors.append("'spontaneous' doit avoir un texte 'subject' et une liste 'paragraphs' non vide")
     for rule in (occupations or []) if isinstance(occupations, list) else []:
         try:
             re.compile(str(rule.get("match", "")) if isinstance(rule, dict) else "")
         except re.error:
-            errors.append(f"invalid pattern '{rule.get('match')}'")
+            errors.append(f"motif invalide '{rule.get('match')}'")
     return (None, errors) if errors else (data, [])
 
 

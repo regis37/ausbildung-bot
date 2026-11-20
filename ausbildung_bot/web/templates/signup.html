@@ -1,18 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Sign up{% endblock %}
+{% block title %}Créer un compte{% endblock %}
 {% block content %}
 <div class="card narrow">
-  <h1>Sign up</h1>
-  {% for error in errors %}<p class="error">{{ error }}</p>{% endfor %}
+  <h1>Créer un compte</h1>
+  {% for error in errors %}<p class="error" role="alert">{{ error }}</p>{% endfor %}
   <form method="post" action="/signup">
-    <label for="name">Name</label>
+    <label for="name">Nom</label>
     <input id="name" name="name" value="{{ name }}" maxlength="120" required>
-    <label for="email">E-mail</label>
+    <label for="email">Adresse mail</label>
     <input id="email" name="email" type="email" value="{{ email }}" autocomplete="username" maxlength="120" required>
-    <label for="password">Password (at least 10 characters)</label>
+    <label for="password">Mot de passe (au moins 10 caractères)</label>
     <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" required>
-    <button class="primary" type="submit">Create account</button>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Créer le compte</button></div>
   </form>
-  <p class="muted">Your account stays blocked until an administrator approves it. <a href="/login">Log in</a></p>
+  <p class="muted small" style="margin-top: 16px">Le compte reste bloqué jusqu'à la validation par un administrateur. <a href="/login">Se connecter</a></p>
 </div>
 {% endblock %}

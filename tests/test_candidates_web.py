@@ -53,7 +53,7 @@ def test_member_creates_and_owns_a_candidate(setup):
     me = users.by_email("member@example.org")
     assert ownership.owner_id == me.id and ownership.created_by == me.id
     page = member.get("/candidates/doe-jane").text
-    assert "✗ mailbox password" in page and "created by member" in page
+    assert "application<span class=\"visually-hidden\"> : manquant" in page and "créée par member" in page
     assert create(member, csrf).headers["location"] == "/candidates/doe-jane?notice=already_created"
 
 
@@ -62,7 +62,7 @@ def test_invalid_forms_and_csrf(setup):
     member, csrf = login(app, users, "member@example.org")
     assert create(member, "forged").status_code == 403
     page = create(member, csrf, domain="space", mailbox_address="nope", earliest_start="tomorrow").text
-    assert "choose a domain" in page and "invalid mailbox address" in page and "invalid earliest start date" in page
+    assert "choisis un domaine" in page and "adresse de la boîte mail invalide" in page and "date de début invalide" in page
     assert not (store.candidates_dir / "doe-jane.yaml").exists()
 
 
@@ -100,7 +100,7 @@ def test_password_is_encrypted_and_used_by_the_bot(setup):
     assert "abcdefghijklmnop" not in token
     assert runtime_env()[password_key("doe-jane")] == "abcdefghijklmnop"
     page = member.get("/candidates/doe-jane").text
-    assert "abcdefghijklmnop" not in page and "encrypted, never shown" in page
+    assert "abcdefghijklmnop" not in page and "chiffré, jamais réaffiché" in page
     (store.data_dir / "master.key").unlink()
     with pytest.raises(MissingKey):
         MailSecrets(store).password("doe-jane")
@@ -163,11 +163,11 @@ def test_sending_the_creation_form_twice_opens_the_existing_profile(setup):
     again = create(member, csrf)
     assert again.status_code == 303 and again.headers["location"] == "/candidates/doe-jane?notice=already_created"
     stranger, other_csrf = login(app, users, "stranger@example.org")
-    assert "already exists" in create(stranger, other_csrf).text
+    assert "existe déjà" in create(stranger, other_csrf).text
 
 
 def test_start_date_in_the_past_is_refused(setup):
     from datetime import date
     app, users, store = setup
     member, csrf = login(app, users, "member@example.org")
-    assert "must be a future date" in create(member, csrf, earliest_start=date.today().isoformat()).text
+    assert "doit être dans le futur" in create(member, csrf, earliest_start=date.today().isoformat()).text

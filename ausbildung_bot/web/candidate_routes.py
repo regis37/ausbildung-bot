@@ -42,7 +42,7 @@ async def read_form(request: Request) -> tuple[profiles.ProfileForm, str]:
 def form_page(request: Request, form: profiles.ProfileForm, errors: list[str], candidate_id: str = ""):
     domains = load_domains()
     return page(
-        request, "candidate_form.html", form=form, errors=errors, candidate_id=candidate_id,
+        request, "candidate_form.html", nav="home", form=form, errors=errors, candidate_id=candidate_id,
         domains=[(key, d.label) for key, d in domains.items()], levels=LANGUAGE_LEVELS,
         providers=[p for p in MAIL_PROVIDERS if p != "other"], states=FEDERAL_STATES,
     )
@@ -152,7 +152,7 @@ def set_outcome(request: Request, candidate_id: str, refnr: str, outcome: str = 
         raise HTTPException(400)
     store().update_status(candidate_id, refnr, outcome=outcome or None, outcome_by=user.name)
     audit.record(auth.connection(), user.id, "outcome_set", candidate_id, f"{refnr}: {outcome or 'none'}")
-    return RedirectResponse(f"/candidates/{candidate_id}", status_code=303)
+    return RedirectResponse(f"/candidates/{candidate_id}?tab=applications", status_code=303)
 
 
 @router.post("/candidates/{candidate_id}/delete")

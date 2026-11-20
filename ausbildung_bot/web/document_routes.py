@@ -18,17 +18,17 @@ def folder(candidate_id: str):
 async def read_upload(upload: UploadFile) -> bytes:
     content = await upload.read(docs.MAX_BYTES + 1)
     if len(content) > docs.MAX_BYTES:
-        raise docs.DocumentError("the file is larger than 10 MB")
+        raise docs.DocumentError("le fichier dépasse 10 Mo")
     return content
 
 
 def back(candidate_id: str, notice: str = "") -> RedirectResponse:
-    suffix = f"?notice={notice}" if notice else ""
-    return RedirectResponse(f"/candidates/{candidate_id}{suffix}#documents", status_code=303)
+    suffix = f"&notice={notice}" if notice else ""
+    return RedirectResponse(f"/candidates/{candidate_id}?tab=documents{suffix}", status_code=303)
 
 
 def failed(candidate_id: str, error: docs.DocumentError) -> RedirectResponse:
-    return RedirectResponse(f"/candidates/{candidate_id}?doc_error={str(error).replace(' ', '+')}#documents", status_code=303)
+    return RedirectResponse(f"/candidates/{candidate_id}?tab=documents&doc_error={str(error).replace(' ', '+')}", status_code=303)
 
 
 @router.post("/candidates/{candidate_id}/documents")

@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Waiting for approval{% endblock %}
+{% block title %}En attente de validation{% endblock %}
 {% block content %}
 <div class="card narrow">
-  <h1>{% if user.status == "disabled" %}Account disabled{% else %}Waiting for approval{% endif %}</h1>
+  <h1>{% if user.status == "disabled" %}Compte désactivé{% else %}En attente de validation{% endif %}</h1>
   {% if user.status == "disabled" %}
-  <p>Your account was disabled by an administrator.</p>
+  <p>Ton compte a été désactivé par un administrateur.</p>
   {% else %}
-  <p>Thanks, {{ user.name }}. An administrator has to approve your account before you can see anything. Come back later.</p>
+  <p>Merci, {{ user.name }}. Un administrateur doit valider ton compte avant que tu puisses voir quoi que ce soit. Reviens plus tard.</p>
   {% endif %}
 </div>
 {% endblock %}

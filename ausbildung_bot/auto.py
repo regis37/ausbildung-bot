@@ -207,7 +207,7 @@ def send_priority(target: Target, candidate: Candidate, history: History, priori
     """Sends an approved priority application. The text was reviewed by a person, so it is sent as it is."""
     application = Application(candidate, priority.folder(target))
     if not application.letter_path.exists():
-        priority.set_state(target, ERROR, "the letter is missing")
+        priority.set_state(target, ERROR, "la lettre manque")
         return False, "not sent: the letter is missing"
     recipient = target.email
     sender = (candidate.mailbox or {}).get("address")
@@ -227,7 +227,7 @@ def send_priority(target: Target, candidate: Candidate, history: History, priori
     except Exception as error:
         application.save_status(state="error", error=f"{type(error).__name__}: {error}", sent_at=None)
         refused = isinstance(error, smtplib.SMTPRecipientsRefused)
-        priority.set_state(target, ERROR, f"address refused by the mail server" if refused else f"{type(error).__name__}: {error}")
+        priority.set_state(target, ERROR, "adresse refusée par le serveur mail" if refused else f"{type(error).__name__}: {error}")
         if refused:
             return False, f"not sent: address {recipient} refused by the mail server"
         raise

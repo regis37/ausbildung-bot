@@ -27,8 +27,10 @@ def target_of(user: User, candidate_id: str, target_id: int) -> Target:
 
 
 def back(candidate_id: str, target_id: int | None = None, notice: str = "") -> RedirectResponse:
-    query = f"?notice={notice}" if notice else ""
-    url = f"/candidates/{candidate_id}/priority/{target_id}{query}" if target_id else f"/candidates/{candidate_id}{query}#priority"
+    if target_id:
+        url = f"/candidates/{candidate_id}/priority/{target_id}" + (f"?notice={notice}" if notice else "")
+    else:
+        url = f"/candidates/{candidate_id}?tab=priority" + (f"&notice={notice}" if notice else "")
     return RedirectResponse(url, status_code=303)
 
 
@@ -42,7 +44,7 @@ def review_page(request: Request, candidate_id: str, target: Target, errors: lis
     saved_letter, saved_mail = priorities.letter(target)
     history = store().history()
     return page(
-        request, "priority.html", candidate=candidate_object(candidate_id), target=target, errors=list(errors), notice=notice,
+        request, "priority.html", nav="home", candidate=candidate_object(candidate_id), target=target, errors=list(errors), notice=notice,
         letter=saved_letter if letter is None else letter, mail=saved_mail if mail is None else mail,
         values=values or {name: getattr(target, name) or "" for name in FIELDS},
         warnings=priorities.duplicates({"email": target.email, "employer": target.employer}, history, ignore_id=target.id),
@@ -56,7 +58,7 @@ async def add_target(request: Request, candidate_id: str, user: User = Depends(a
     auth.check_csrf(request, csrf)
     values, errors = clean_fields(fields)
     if errors:
-        return RedirectResponse(f"/candidates/{candidate_id}?notice=priority_invalid#priority", status_code=303)
+        return RedirectResponse(f"/candidates/{candidate_id}?tab=priority&notice=priority_invalid", status_code=303)
     target = priority_list().add(candidate_object(candidate_id), values, user.id)
     audit.record(auth.connection(), user.id, "priority_added", candidate_id, target.employer)
     return back(candidate_id, target.id)
@@ -114,7 +116,7 @@ def change_state(request: Request, candidate_id: str, target_id: int, state: str
     }
     if target.state not in allowed.get(state, ()):
         raise HTTPException(400)
-    priority_list().set_state(target, state, "set back to draft after an interrupted sending: check the Sent folder first" if target.state == SENDING else "")
+    priority_list().set_state(target, state, "remise en brouillon après un envoi interrompu : vérifie d'abord les Envoyés" if target.state == SENDING else "")
     audit.record(auth.connection(), user.id, f"priority_{state}", candidate_id, target.employer)
     return back(candidate_id)
 

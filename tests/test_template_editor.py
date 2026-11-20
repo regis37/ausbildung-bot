@@ -22,11 +22,11 @@ paragraphs:
 
 def test_template_validation():
     assert lt.parse_template(TEMPLATE)[1] == []
-    assert lt.parse_template("subject: [unclosed")[1][0].startswith("YAML syntax error")
+    assert lt.parse_template("subject: [unclosed")[1][0].startswith("erreur de syntaxe YAML")
     assert lt.parse_template("- a list")[1]
     errors = lt.parse_template("subject: x\noccupations:\n  - match: '('\n    text: y\nparagraphs: [a]\n")[1]
-    assert errors == ["invalid pattern '('"]
-    assert lt.parse_template("x" * (lt.MAX_TEMPLATE_BYTES + 1))[1] == ["the template is too long"]
+    assert errors == ["motif invalide '('"]
+    assert lt.parse_template("x" * (lt.MAX_TEMPLATE_BYTES + 1))[1] == ["la lettre-type est trop longue"]
 
 
 @pytest.fixture
@@ -48,7 +48,7 @@ def client(temporary_storage):
 def test_preview_does_not_save_and_save_keeps_a_backup(client):
     client, csrf, path = client
     page = client.get("/candidates/test-maria/template").text
-    assert "No template yet" in page and "Ausbildung Pflegefachfrau" in page
+    assert "Pas encore de lettre-type" in page and "Ausbildung Pflegefachfrau" in page
     preview = client.post("/candidates/test-maria/template", data={"text": TEMPLATE, "action": "preview", "refnr": "r1", "csrf": csrf}).text
     assert "Betreff: Bewerbung um einen Ausbildungsplatz zur Pflegefachfrau ab 01.09.2027" in preview
     assert "Sehr geehrte Damen und Herren" in preview and not path.exists()
@@ -62,7 +62,7 @@ def test_preview_does_not_save_and_save_keeps_a_backup(client):
 def test_broken_templates_are_not_saved(client):
     client, csrf, path = client
     page = client.post("/candidates/test-maria/template", data={"text": "subject: [", "action": "save", "refnr": "r1", "csrf": csrf}).text
-    assert "YAML syntax error" in page and not path.exists()
+    assert "erreur de syntaxe YAML" in page and not path.exists()
     broken = TEMPLATE.replace("in {city}", "in {nowhere}")
     page = client.post("/candidates/test-maria/template", data={"text": broken, "action": "save", "refnr": "r1", "csrf": csrf}).text
     assert "KeyError" in page and not path.exists()

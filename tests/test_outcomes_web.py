@@ -43,10 +43,10 @@ def test_outcome_can_be_changed_by_hand_and_counts(setup):
     Users(setup.connection).create("admin@example.org", "Admin", "correct-horse-battery", role="admin", status="active")
     client = TestClient(create_app(), follow_redirects=False)
     client.post("/login", data={"email": "admin@example.org", "password": "correct-horse-battery"})
-    page = client.get("/candidates/doe-jane").text
+    page = client.get("/candidates/doe-jane?tab=applications").text
     csrf = page.split('name="csrf" value="')[1].split('"')[0]
-    assert "<strong>2</strong> replies" in page and "<strong>1</strong> interviews" in page
-    assert '<span class="kind invitation">invitation</span>' in page
+    assert '<div class="label">Vraies réponses</div><div class="value">2</div>' in page and '<div class="label">Entretiens</div><div class="value">1</div>' in page
+    assert '<span class="kind invitation">Invitation</span>' in page
     assert client.post("/candidates/doe-jane/applications/r2/outcome", data={"outcome": "offer", "csrf": csrf}).status_code == 303
     assert setup.status("doe-jane", "r2")["outcome"] == "offer" and setup.status("doe-jane", "r2")["outcome_by"] == "Admin"
     assert client.post("/candidates/doe-jane/applications/r2/outcome", data={"outcome": "hired!", "csrf": csrf}).status_code == 400
@@ -54,7 +54,7 @@ def test_outcome_can_be_changed_by_hand_and_counts(setup):
     assert client.post("/candidates/doe-jane/applications/r2/outcome", data={"outcome": "offer", "csrf": "forged"}).status_code == 403
     run_classify_replies(Namespace(fetch=False))
     assert setup.status("doe-jane", "r2")["outcome"] == "offer"
-    assert "1 offer(s)" in client.get("/candidates/doe-jane").text
+    assert "1 offre" in client.get("/candidates/doe-jane").text
 
 
 def test_fetch_reclassifies_from_the_reply_text(setup, monkeypatch):

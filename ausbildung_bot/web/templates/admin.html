@@ -1,78 +1,93 @@
 {% extends "base.html" %}
-{% block title %}Admin{% endblock %}
+{% block title %}Équipe{% endblock %}
+{% set status_labels = {"pending": "en attente", "active": "actif", "disabled": "désactivé"} %}
+{% set status_tones = {"pending": "pill-review", "active": "pill-ok", "disabled": "pill-bad"} %}
 {% block content %}
-<h1>Administration</h1>
+<section class="page-head"><div><h1>Équipe</h1><p>Comptes, droits et qui gère quelle candidate.</p></div></section>
 
-<h2>Accounts</h2>
-<div class="card">
-<table>
-  <tr><th>Name</th><th>E-mail</th><th>Role</th><th>Status</th><th>Sees all</th><th>Since</th><th></th></tr>
-  {% for u in everyone %}
-  <tr>
-    <td>{{ u.name }}</td>
-    <td>{{ u.email }}</td>
-    <td>{{ u.role }}</td>
-    <td class="{% if u.status == 'pending' %}warn{% elif u.status == 'disabled' %}bad{% else %}ok{% endif %}">{{ u.status }}</td>
-    <td>
-      {% if u.is_admin %}always{% else %}
-      <form class="inline" method="post" action="/admin/users/{{ u.id }}/see-all">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <input type="hidden" name="see_all" value="{{ 0 if u.see_all else 1 }}">
-        <button class="small" type="submit">{{ "yes, revoke" if u.see_all else "no, grant" }}</button>
-      </form>
-      {% endif %}
-    </td>
-    <td class="muted">{{ u.created_at[:10] }}</td>
-    <td>
-      {% if u.id != user.id %}
-      <form class="inline" method="post" action="/admin/users/{{ u.id }}/status">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        {% if u.status == "active" %}
-        <input type="hidden" name="status" value="disabled"><button class="small" type="submit">Disable</button>
-        {% else %}
-        <input type="hidden" name="status" value="active"><button class="small" type="submit">{{ "Approve" if u.status == "pending" else "Enable" }}</button>
+<section class="section">
+  <h2>Comptes</h2>
+  <div class="table-box">
+  <table style="min-width: 760px">
+    <thead><tr><th scope="col">Nom</th><th scope="col">Adresse mail</th><th scope="col">Rôle</th><th scope="col">Statut</th><th scope="col">Voit tout</th><th scope="col">Depuis</th><th scope="col"><span class="visually-hidden">Action</span></th></tr></thead>
+    <tbody>
+    {% for u in everyone %}
+    <tr>
+      <td><strong>{{ u.name }}</strong></td>
+      <td>{{ u.email }}</td>
+      <td>{{ "admin" if u.is_admin else "membre" }}</td>
+      <td><span class="pill {{ status_tones.get(u.status, '') }}">{{ status_labels.get(u.status, u.status) }}</span></td>
+      <td>
+        {% if u.is_admin %}<span class="muted">toujours</span>{% else %}
+        <form class="inline" method="post" action="/admin/users/{{ u.id }}/see-all">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="see_all" value="{{ 0 if u.see_all else 1 }}">
+          <button class="btn btn-sm" type="submit">{{ "oui, retirer" if u.see_all else "non, accorder" }}</button>
+        </form>
         {% endif %}
-      </form>
-      {% endif %}
-    </td>
-  </tr>
-  {% endfor %}
-</table>
-</div>
+      </td>
+      <td class="muted">{{ u.created_at[:10] }}</td>
+      <td class="right">
+        {% if u.id != user.id %}
+        <form class="inline" method="post" action="/admin/users/{{ u.id }}/status">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          {% if u.status == "active" %}
+          <input type="hidden" name="status" value="disabled"><button class="btn btn-sm btn-quiet" type="submit">Désactiver</button>
+          {% else %}
+          <input type="hidden" name="status" value="active"><button class="btn btn-sm btn-primary" type="submit">{{ "Valider" if u.status == "pending" else "Réactiver" }}</button>
+          {% endif %}
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
 
-<h2>Who manages which candidate</h2>
-<div class="card">
-<table>
-  <tr><th>Candidate</th><th>Managed by</th><th>Created by</th><th></th></tr>
-  {% for candidate, ownership in candidates %}
-  <tr>
-    <td><a href="/candidates/{{ candidate.id }}">{{ candidate.name }}</a> <span class="muted">{{ candidate.id }}</span></td>
-    <td>
-      <form class="inline" method="post" action="/admin/candidates/{{ candidate.id }}/owner">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <select class="small" name="owner_id">
-          <option value="">nobody</option>
-          {% for u in everyone if u.active %}
-          <option value="{{ u.id }}"{% if ownership and ownership.owner_id == u.id %} selected{% endif %}>{{ u.name }}</option>
-          {% endfor %}
-        </select>
-        <button class="small" type="submit">Save</button>
-      </form>
-    </td>
-    <td class="muted">{{ names.get(ownership.created_by, "") if ownership else "" }}</td>
-    <td class="muted">{{ ownership.created_at[:10] if ownership else "" }}</td>
-  </tr>
-  {% endfor %}
-</table>
-</div>
+<section class="section">
+  <h2>Qui gère quelle candidate</h2>
+  <div class="table-box">
+  <table style="min-width: 640px">
+    <thead><tr><th scope="col">Candidate</th><th scope="col">Gérée par</th><th scope="col">Créée par</th><th scope="col">Le</th></tr></thead>
+    <tbody>
+    {% for candidate, ownership in candidates %}
+    <tr>
+      <td><a href="/candidates/{{ candidate.id }}">{{ candidate.name }}</a> <span class="sub">{{ candidate.id }}</span></td>
+      <td>
+        <form class="btn-row" method="post" action="/admin/candidates/{{ candidate.id }}/owner">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <label class="visually-hidden" for="owner-{{ loop.index }}">Responsable de {{ candidate.name }}</label>
+          <select id="owner-{{ loop.index }}" class="compact" name="owner_id">
+            <option value="">personne</option>
+            {% for u in everyone if u.active %}
+            <option value="{{ u.id }}"{% if ownership and ownership.owner_id == u.id %} selected{% endif %}>{{ u.name }}</option>
+            {% endfor %}
+          </select>
+          <button class="btn btn-sm" type="submit">Enregistrer</button>
+        </form>
+      </td>
+      <td class="muted">{{ names.get(ownership.created_by, "") if ownership else "" }}</td>
+      <td class="muted">{{ ownership.created_at[:10] if ownership else "" }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
 
-<h2>Recent actions</h2>
-<div class="card">
-<table>
-  <tr><th>When</th><th>Who</th><th>Action</th><th>Target</th><th>Details</th></tr>
-  {% for event, actor in events %}
-  <tr><td class="muted">{{ event.at.replace("T", " ") }}</td><td>{{ actor }}</td><td>{{ event.action }}</td><td>{{ event.target }}</td><td class="muted">{{ event.details }}</td></tr>
-  {% endfor %}
-</table>
-</div>
+<section class="section">
+  <h2>Dernières actions</h2>
+  <div class="table-box">
+  <table style="min-width: 640px">
+    <thead><tr><th scope="col">Quand</th><th scope="col">Qui</th><th scope="col">Action</th><th scope="col">Cible</th><th scope="col">Détails</th></tr></thead>
+    <tbody>
+    {% for event, actor in events %}
+    <tr><td class="muted" style="white-space: nowrap">{{ event.at.replace("T", " ")[:16] }}</td><td>{{ actor or "système" }}</td><td>{{ event.action }}</td><td>{{ event.target }}</td><td class="muted">{{ event.details }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
 {% endblock %}

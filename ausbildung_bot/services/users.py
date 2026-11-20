@@ -62,11 +62,11 @@ DUMMY_HASH = hash_password("timing-equalizer")
 def validate_signup(email: str, name: str, password: str) -> list[str]:
     errors = []
     if not EMAIL.fullmatch(email.strip()) or len(email) > MAX_FIELD_LENGTH:
-        errors.append("invalid e-mail address")
+        errors.append("adresse mail invalide")
     if not name.strip() or len(name) > MAX_FIELD_LENGTH:
-        errors.append("name is required")
+        errors.append("le nom est obligatoire")
     if len(password) < MIN_PASSWORD_LENGTH:
-        errors.append(f"password must have at least {MIN_PASSWORD_LENGTH} characters")
+        errors.append(f"le mot de passe doit faire au moins {MIN_PASSWORD_LENGTH} caractères")
     return errors
 
 
@@ -88,7 +88,7 @@ class Users:
     def create(self, email: str, name: str, password: str, role: str = "member", status: str = "pending") -> User:
         email = email.strip().lower()
         if self.by_email(email):
-            raise ValueError("an account with this e-mail address already exists")
+            raise ValueError("un compte existe déjà avec cette adresse mail")
         with self.connection:
             cursor = self.connection.execute(
                 "INSERT INTO users (email, name, password_hash, role, status, created_at) VALUES (?, ?, ?, ?, ?, ?)",
