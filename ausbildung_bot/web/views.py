@@ -62,4 +62,4 @@ def candidate_detail(store: Storage, candidate: Candidate) -> dict:
 
 
 def run_status(store: Storage) -> dict:
-    return {"paused": store.is_paused(), "last_search": store.last_search() or "never", "log": log_lines(store, limit=15)}
+    return {"paused": store.is_paused(), "last_search": store.last_search() or "never", "log": log_lines(store, limit=15), "now": datetime.now().strftime("%d.%m.%Y %H:%M")}

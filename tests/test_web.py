@@ -147,3 +147,10 @@ def test_admin_actions_need_a_csrf_token_and_cannot_lock_the_admin_out(app, user
 def test_pages_never_leak_password_hashes(app, users):
     admin = client_for(app, users, "admin@example.org", role="admin", status="active")
     assert "scrypt$" not in admin.get("/admin").text
+
+
+def test_pages_are_never_cached(app, users):
+    client = client_for(app, users, "admin@example.org", role="admin", status="active")
+    page = client.get("/")
+    assert page.headers["cache-control"] == "no-store" and "Page loaded at" in page.text
+    assert client.get("/login").headers["cache-control"] == "no-store"

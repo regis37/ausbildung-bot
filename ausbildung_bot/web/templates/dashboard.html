@@ -5,7 +5,7 @@
 <div class="actions"><a href="/candidates/new">+ New candidate</a></div>
 <div class="card">
   {% if run.paused %}<strong class="warn">Sending is paused.</strong>{% else %}<strong class="ok">Automatic sending is on.</strong>{% endif %}
-  <span class="muted">Last search: {{ run.last_search }}.</span>
+  <span class="muted">Last search: {{ run.last_search }}. Page loaded at {{ run.now }}.</span>
 </div>
 {% if not summaries %}
 <p class="muted">No candidate is assigned to you yet. Ask an administrator.</p>

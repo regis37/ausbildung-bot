@@ -21,6 +21,13 @@ def create_app() -> FastAPI:
     app.include_router(template_router)
     app.include_router(router)
 
+    @app.middleware("http")
+    async def never_cache(request: Request, call_next):
+        # Browsers restored old tabs from their cache and showed days-old numbers; private pages and documents are also kept off disk.
+        response = await call_next(request)
+        response.headers.setdefault("Cache-Control", "no-store")
+        return response
+
     @app.exception_handler(auth.NotLoggedIn)
     def not_logged_in(request: Request, error: auth.NotLoggedIn):
         return RedirectResponse("/login", status_code=303)
