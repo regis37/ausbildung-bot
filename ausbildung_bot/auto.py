@@ -16,7 +16,7 @@ from .letters import SelectedOffer, prepare_letters
 from .mail import build_forward, build_message, build_text_message, password_key, save_eml, send_message
 from .pdf import display_name
 from .replies import fetch_replies, forward_intro, notification, record_reply, sync_sent_drafts
-from .reply_kinds import OUT_OF_OFFICE
+from .reply_kinds import AUTOMATIC_KINDS
 from .services.priority import ERROR, SENDING, SENT, PriorityList, Target
 from .services.reply_log import ReplyLog
 from .services.secrets import runtime_env
@@ -426,7 +426,7 @@ def check_replies(candidates: list[Candidate], settings: dict, env: dict[str, st
                 reply_log.record(candidate.id, reply.message_id, refnr, reply.received, reply.sender, reply.subject, reply.kind, reply.snippet)
             log(f"replies: {candidate.id}: {reply.kind or 'reply'} from {reply.sender} ({reply.subject})")
             delivered = True
-            if reply.kind != OUT_OF_OFFICE:
+            if reply.kind not in AUTOMATIC_KINDS:  # acknowledgements and absences stay in the app only
                 if forward_to and reply.raw:
                     subject, body = forward_intro(candidate, reply)
                     message = build_forward(mailbox["address"], forward_to, subject, body, reply.raw)

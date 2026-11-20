@@ -172,7 +172,7 @@
     <td><span class="kind {{ reply.kind }}">{{ reply.kind.replace("_", " ") }}</span></td>
     <td>{{ reply.sender }}</td>
     <td><strong>{{ reply.subject }}</strong><div class="muted">{{ reply.snippet }}</div></td>
-    <td class="muted">{% if reply.forwarded_at and reply.forwarded_at.startswith("20") %}{{ when(reply.forwarded_at) }}{% elif reply.kind == "out_of_office" %}not needed{% else %}-{% endif %}</td>
+    <td class="muted">{% if reply.forwarded_at and reply.forwarded_at.startswith("20") %}{{ when(reply.forwarded_at) }}{% elif reply.automatic %}not needed{% else %}-{% endif %}</td>
   </tr>
   {% endfor %}
 </table>

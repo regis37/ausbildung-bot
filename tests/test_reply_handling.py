@@ -141,3 +141,11 @@ def test_no_separate_notification_when_the_forward_goes_to_the_alert_address(rep
     logged = ReplyLog(store).for_candidate("test-maria")[0]
     assert logged.forwarded_at and logged.notified_at
     assert store.seen_replies("test-maria") == {"<m1@klinik.de>"}
+
+
+def test_acknowledgement_is_logged_but_not_forwarded(replies_setup):
+    store, candidate, reply, sent, failures = replies_setup
+    reply.kind = "acknowledgement"
+    run(candidate)
+    assert sent == [] and store.seen_replies("test-maria") == {"<m1@klinik.de>"}
+    assert ReplyLog(store).for_candidate("test-maria")[0].kind == "acknowledgement"
