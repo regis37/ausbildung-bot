@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Connexion{% endblock %}
+{% block title %}{{ _("Connexion") }}{% endblock %}
 {% block content %}
 <div class="card narrow">
-  <h1>Connexion</h1>
-  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <h1>{{ _("Connexion") }}</h1>
+  {% if error %}<p class="error" role="alert">{{ _(error) }}</p>{% endif %}
   <form method="post" action="/login">
-    <label for="email">Adresse mail</label>
+    <label for="email">{{ _("Adresse mail") }}</label>
     <input id="email" name="email" type="email" autocomplete="username" required>
-    <label for="password">Mot de passe</label>
+    <label for="password">{{ _("Mot de passe") }}</label>
     <input id="password" name="password" type="password" autocomplete="current-password" required>
-    <div class="form-actions"><button class="btn btn-primary" type="submit">Se connecter</button></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{{ _("Se connecter") }}</button></div>
   </form>
-  <p class="muted small" style="margin-top: 16px">Pas encore de compte ? <a href="/signup">En créer un</a> (un administrateur doit le valider).</p>
+  <p class="muted small" style="margin-top: 16px">{{ _("Pas encore de compte ?") }} <a href="/signup">{{ _("En créer un") }}</a> {{ _("(un administrateur doit le valider).") }}</p>
 </div>
 {% endblock %}

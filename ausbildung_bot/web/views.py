@@ -82,30 +82,29 @@ class Todo:
     tone: str
 
 
-def todos(summaries: list[dict], missing: dict[str, list[str]]) -> list[Todo]:
+def todos(summaries: list[dict], missing: dict[str, list[str]], _=lambda text, **values: text.format(**values) if values else text) -> list[Todo]:
     items = []
     drafts = [(s["candidate"], s["drafts"]) for s in summaries if s["drafts"]]
     if drafts:
-        total = sum(n for _, n in drafts)
-        first = drafts[0][0]
-        items.append(Todo(f"{total} brouillon{'s' if total > 1 else ''}", "Lettres prioritaires à relire",
-                          " · ".join(f"{c.name.split()[0]} {n}" for c, n in drafts) + ". Rien ne part avant ton approbation.",
-                          f"/candidates/{first.id}?tab=priority", "review"))
+        total = sum(n for _c, n in drafts)
+        items.append(Todo(_("{n} brouillon(s)", n=total), _("Lettres prioritaires à relire"),
+                          " · ".join(f"{c.name.split()[0]} {n}" for c, n in drafts) + ". " + _("Rien ne part avant ton approbation."),
+                          f"/candidates/{drafts[0][0].id}?tab=priority", "review"))
     for s in summaries:
         if s["manual"]:
-            items.append(Todo("À la main", f"{s['manual']} candidature{'s' if s['manual'] > 1 else ''} sur un portail en ligne",
-                              f"{s['candidate'].name} · PDF prêt à téléverser.", f"/candidates/{s['candidate'].id}?tab=priority", "action"))
+            items.append(Todo(_("À la main"), _("{n} candidature(s) sur un portail en ligne", n=s["manual"]),
+                              _("{name} · PDF prêt à téléverser.", name=s["candidate"].name), f"/candidates/{s['candidate'].id}?tab=priority", "action"))
     to_handle = [(s["candidate"], s["to_handle"]) for s in summaries if s["to_handle"]]
     if to_handle:
-        total = sum(n for _, n in to_handle)
-        items.append(Todo(f"{total} réponse{'s' if total > 1 else ''}", "Réponses qui demandent une action",
-                          " · ".join(f"{c.name}" for c, _ in to_handle) + " : lis-les et choisis l'issue.",
+        total = sum(n for _c, n in to_handle)
+        items.append(Todo(_("{n} réponse(s)", n=total), _("Réponses qui demandent une action"),
+                          _("{names} : lis-les et choisis l'issue.", names=" · ".join(c.name for c, _n in to_handle)),
                           f"/candidates/{to_handle[0][0].id}?tab=replies", "action"))
     for s in summaries:
         gaps = missing.get(s["candidate"].id) or []
         if gaps and s["candidate"].status == "active":
-            items.append(Todo("Bloquant", f"{s['candidate'].name} : pas prête à postuler", "Manque : " + ", ".join(gaps) + ".",
-                              f"/candidates/{s['candidate'].id}", "bad"))
+            items.append(Todo(_("Bloquant"), _("{name} : pas prête à postuler", name=s["candidate"].name),
+                              _("Manque : {what}.", what=", ".join(_(gap) for gap in gaps)), f"/candidates/{s['candidate'].id}", "bad"))
     return items
 
 

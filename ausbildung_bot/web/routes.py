@@ -7,7 +7,7 @@ from fastapi.templating import Jinja2Templates
 from .. import storage
 from ..services import audit
 from ..services.users import User, validate_signup
-from . import auth
+from . import auth, i18n
 from .views import READINESS_LABELS, activity, candidate_detail, candidate_summary, run_status, todos
 
 router = APIRouter()
@@ -19,7 +19,20 @@ signup_limiter = auth.RateLimiter(limit=5)
 def page(request: Request, template: str, **context) -> HTMLResponse:
     user = getattr(request.state, "user", None)
     pending = auth.users().count_pending() if user and user.is_admin else 0
-    return templates.TemplateResponse(request, template, {"user": user, "csrf": getattr(request.state, "csrf", ""), "pending_count": pending, **context})
+    lang = getattr(request.state, "lang", i18n.DEFAULT)
+    here = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+    return templates.TemplateResponse(request, template, {
+        "user": user, "csrf": getattr(request.state, "csrf", ""), "pending_count": pending,
+        "lang": lang, "_": i18n.translator(lang), "languages": i18n.LANGUAGES, "here": here, **context,
+    })
+
+
+@router.get("/lang/{code}")
+def switch_language(code: str, next: str = "/"):
+    response = RedirectResponse(i18n.safe_next(next), status_code=303)
+    if code in i18n.LANGUAGES:
+        response.set_cookie(i18n.COOKIE, code, max_age=i18n.COOKIE_SECONDS, httponly=True, samesite="lax", secure=auth.secure_cookies())
+    return response
 
 
 @router.get("/login", response_class=HTMLResponse)
@@ -97,7 +110,7 @@ def dashboard(request: Request, user: User = Depends(auth.require_user)):
     for summary in summaries:
         summary["missing"] = missing[summary["candidate"].id]
     feed = activity(store, {c.id: c.name for c in candidates}, {c.id for c in candidates})
-    return page(request, "dashboard.html", nav="home", summaries=summaries, run=run_status(store), todos=todos(summaries, missing), activity=feed)
+    return page(request, "dashboard.html", nav="home", summaries=summaries, run=run_status(store), todos=todos(summaries, missing, i18n.translator(getattr(request.state, "lang", i18n.DEFAULT))), activity=feed)
 
 
 @router.get("/candidates/{candidate_id}", response_class=HTMLResponse)

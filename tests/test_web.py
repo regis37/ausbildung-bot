@@ -187,5 +187,5 @@ def test_todos_list_drafts_portals_replies_and_blockers():
     ]
     items = todos(summaries, {"maria": [], "nora": ["boîte mail"]})
     assert [i.tone for i in items] == ["review", "action", "action", "bad"]
-    assert items[0].label == "3 brouillons" and items[0].href == "/candidates/maria?tab=priority"
+    assert items[0].label == "3 brouillon(s)" and items[0].href == "/candidates/maria?tab=priority"
     assert "boîte mail" in items[-1].text

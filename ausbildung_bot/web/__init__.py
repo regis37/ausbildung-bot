@@ -3,7 +3,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from .. import storage
 from ..storage import SqliteStorage
-from . import auth
+from . import auth, i18n
 from .candidate_routes import router as candidate_router
 from .document_routes import router as document_router
 from .priority_routes import router as priority_router
@@ -20,6 +20,11 @@ def create_app() -> FastAPI:
     app.include_router(priority_router)
     app.include_router(template_router)
     app.include_router(router)
+
+    @app.middleware("http")
+    async def language(request: Request, call_next):
+        request.state.lang = i18n.pick(request.cookies.get(i18n.COOKIE), request.headers.get("accept-language"))
+        return await call_next(request)
 
     @app.middleware("http")
     async def never_cache(request: Request, call_next):

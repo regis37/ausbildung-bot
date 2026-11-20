@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="{{ lang }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -35,7 +35,10 @@
   .mainnav a { padding: 10px 14px; border-radius: 8px; color: var(--ink-2); text-decoration: none; }
   .mainnav a[aria-current="page"] { background: var(--primary-soft); color: var(--primary-dark); font-weight: 600; }
   .count { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--review-soft); color: var(--review); font-size: 12px; font-weight: 700; text-align: center; }
-  .account { margin-left: auto; display: flex; align-items: center; gap: 12px; color: var(--ink-2); }
+  .account { display: flex; align-items: center; gap: 12px; color: var(--ink-2); }
+  .langs { margin-left: auto; display: flex; gap: 2px; border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
+  .langs a { min-width: 36px; min-height: 32px; padding: 0 8px; display: flex; align-items: center; justify-content: center; border-radius: 6px; color: var(--ink-2); text-decoration: none; font-size: 13px; font-weight: 600; }
+  .langs a[aria-current="true"] { background: var(--primary); color: #fff; }
 
   main { max-width: 1160px; margin: 0 auto; padding: 28px 24px 64px; display: flex; flex-direction: column; gap: 24px; }
   .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
@@ -145,7 +148,6 @@
   @media (max-width: 640px) {
     .topbar-inner, main { padding-left: 16px; padding-right: 16px; }
     h1 { font-size: 26px; }
-    .account { margin-left: 0; }
     .paper { padding: 20px; }
     .activity li { grid-template-columns: 1fr; gap: 2px; }
     .minis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -165,16 +167,19 @@
   <div class="topbar-inner">
     <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">ab</span><span class="brand-name">ausbildung·bot</span></a>
     {% if user and user.active %}
-    <nav class="mainnav" aria-label="Navigation principale">
-      <a href="/"{% if nav == "home" %} aria-current="page"{% endif %}>Tableau de bord</a>
-      {% if user.is_admin %}<a href="/admin"{% if nav == "admin" %} aria-current="page"{% endif %}>Équipe{% if pending_count %}<span class="badge count">{{ pending_count }}</span>{% endif %}</a>{% endif %}
+    <nav class="mainnav" aria-label="{{ _('Navigation principale') }}">
+      <a href="/"{% if nav == "home" %} aria-current="page"{% endif %}>{{ _("Tableau de bord") }}</a>
+      {% if user.is_admin %}<a href="/admin"{% if nav == "admin" %} aria-current="page"{% endif %}>{{ _("Équipe") }}{% if pending_count %}<span class="badge count">{{ pending_count }}</span>{% endif %}</a>{% endif %}
     </nav>
     {% endif %}
+    <nav class="langs" aria-label="{{ _('Langue') }}">
+      {% for code, name in languages.items() %}<a href="/lang/{{ code }}?next={{ here | urlencode }}" hreflang="{{ code }}" lang="{{ code }}" title="{{ name }}"{% if code == lang %} aria-current="true"{% endif %}>{{ code | upper }}</a>{% endfor %}
+    </nav>
     {% if user %}
     <form class="account" method="post" action="/logout">
       <span>{{ user.name }}{% if user.is_admin %} · admin{% endif %}</span>
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button class="btn btn-sm" type="submit">Se déconnecter</button>
+      <button class="btn btn-sm" type="submit">{{ _("Se déconnecter") }}</button>
     </form>
     {% endif %}
   </div>

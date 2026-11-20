@@ -1,18 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Créer un compte{% endblock %}
+{% block title %}{{ _("Créer un compte") }}{% endblock %}
 {% block content %}
 <div class="card narrow">
-  <h1>Créer un compte</h1>
-  {% for error in errors %}<p class="error" role="alert">{{ error }}</p>{% endfor %}
+  <h1>{{ _("Créer un compte") }}</h1>
+  {% for error in errors %}<p class="error" role="alert">{{ _(error) }}</p>{% endfor %}
   <form method="post" action="/signup">
-    <label for="name">Nom</label>
+    <label for="name">{{ _("Nom") }}</label>
     <input id="name" name="name" value="{{ name }}" maxlength="120" required>
-    <label for="email">Adresse mail</label>
+    <label for="email">{{ _("Adresse mail") }}</label>
     <input id="email" name="email" type="email" value="{{ email }}" autocomplete="username" maxlength="120" required>
-    <label for="password">Mot de passe (au moins 10 caractères)</label>
+    <label for="password">{{ _("Mot de passe (au moins 10 caractères)") }}</label>
     <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" required>
-    <div class="form-actions"><button class="btn btn-primary" type="submit">Créer le compte</button></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{{ _("Créer le compte") }}</button></div>
   </form>
-  <p class="muted small" style="margin-top: 16px">Le compte reste bloqué jusqu'à la validation par un administrateur. <a href="/login">Se connecter</a></p>
+  <p class="muted small" style="margin-top: 16px">{{ _("Le compte reste bloqué jusqu'à la validation par un administrateur.") }} <a href="/login">{{ _("Se connecter") }}</a></p>
 </div>
 {% endblock %}

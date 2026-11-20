@@ -1,78 +1,78 @@
 {% extends "base.html" %}
-{% block title %}{{ "Modifier la candidate" if candidate_id else "Nouvelle candidate" }}{% endblock %}
+{% block title %}{{ _("Modifier la candidate") if candidate_id else _("Nouvelle candidate") }}{% endblock %}
 {% block content %}
-<nav class="breadcrumb" aria-label="Fil d'Ariane"><a href="/">Tableau de bord</a> / {% if candidate_id %}<a href="/candidates/{{ candidate_id }}">{{ candidate_id }}</a> / Modifier{% else %}Nouvelle candidate{% endif %}</nav>
-<section class="page-head"><h1>{{ "Modifier " ~ candidate_id if candidate_id else "Nouvelle candidate" }}</h1></section>
-{% for error in errors %}<div class="notice bad" role="alert">{{ error }}</div>{% endfor %}
+<nav class="breadcrumb" aria-label="{{ _("Fil d'Ariane") }}"><a href="/">{{ _("Tableau de bord") }}</a> / {% if candidate_id %}<a href="/candidates/{{ candidate_id }}">{{ candidate_id }}</a> / {{ _("Modifier") }}{% else %}{{ _("Nouvelle candidate") }}{% endif %}</nav>
+<section class="page-head"><h1>{{ _("Modifier {id}", id=candidate_id) if candidate_id else _("Nouvelle candidate") }}</h1></section>
+{% for error in errors %}<div class="notice bad" role="alert">{{ _(error) }}</div>{% endfor %}
 <form method="post" action="{{ '/candidates/' ~ candidate_id ~ '/edit' if candidate_id else '/candidates/new' }}" style="display: flex; flex-direction: column; gap: 16px">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <section class="card">
-    <h2>Personne</h2>
+    <h2>{{ _("Personne") }}</h2>
     {% if not candidate_id %}
-    <label for="first_name">Prénom(s)</label>
+    <label for="first_name">{{ _("Prénom(s)") }}</label>
     <input id="first_name" name="first_name" value="{{ form.first_name }}" maxlength="200" required>
-    <label for="last_name">Nom(s) de famille</label>
+    <label for="last_name">{{ _("Nom(s) de famille") }}</label>
     <input id="last_name" name="last_name" value="{{ form.last_name }}" maxlength="200" required>
     {% endif %}
-    <label for="full_name">Nom complet sur les lettres (facultatif, ex. avec les deuxièmes prénoms)</label>
+    <label for="full_name">{{ _("Nom complet sur les lettres (facultatif, ex. avec les deuxièmes prénoms)") }}</label>
     <input id="full_name" name="full_name" value="{{ form.full_name }}" maxlength="200">
-    <label for="phone">Téléphone (format international, ex. +237 6…)</label>
+    <label for="phone">{{ _("Téléphone (format international, ex. +237 6…)") }}</label>
     <input id="phone" name="phone" value="{{ form.phone }}" maxlength="200" inputmode="tel">
-    <label for="address">Adresse postale (une ligne par ligne)</label>
+    <label for="address">{{ _("Adresse postale (une ligne par ligne)") }}</label>
     <textarea id="address" name="address" rows="3" maxlength="400" style="max-width: 460px">{{ form.address }}</textarea>
-    <label for="city">Ville (ligne de date de la lettre)</label>
+    <label for="city">{{ _("Ville (ligne de date de la lettre)") }}</label>
     <input id="city" name="city" value="{{ form.city }}" maxlength="200">
   </section>
 
   <section class="card">
-    <h2>Recherche</h2>
-    <label for="domain">Domaine</label>
+    <h2>{{ _("Recherche") }}</h2>
+    <label for="domain">{{ _("Domaine") }}</label>
     <select id="domain" name="domain" required>
-      <option value="">choisir</option>
-      {% for key, label in domains %}<option value="{{ key }}"{% if form.domain == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      <option value="">{{ _("choisir") }}</option>
+      {% for key, label in domains %}<option value="{{ key }}"{% if form.domain == key %} selected{% endif %}>{{ _(label) }}</option>{% endfor %}
     </select>
-    <label for="german_level">Niveau d'allemand</label>
+    <label for="german_level">{{ _("Niveau d'allemand") }}</label>
     <select id="german_level" name="german_level">
       {% for level in levels %}<option{% if form.german_level == level %} selected{% endif %}>{{ level }}</option>{% endfor %}
     </select>
-    <label for="earliest_start">Début possible au plus tôt</label>
+    <label for="earliest_start">{{ _("Début possible au plus tôt") }}</label>
     <input id="earliest_start" name="earliest_start" type="date" value="{{ form.earliest_start }}">
-    <p class="muted small" style="margin-top: 4px">Une date dans le futur : le visa prend environ 5 mois.</p>
+    <p class="muted small" style="margin-top: 4px">{{ _("Une date dans le futur : le visa prend environ 5 mois.") }}</p>
     <fieldset style="border: 0; padding: 0; margin: 12px 0 0">
-      <legend style="font-weight: 600; margin-bottom: 4px">Länder préférés</legend>
+      <legend style="font-weight: 600; margin-bottom: 4px">{{ _("Länder préférés") }}</legend>
       <div class="checks">{% for state in states %}<label class="check"><input type="checkbox" name="preferred_regions" value="{{ state }}"{% if state in form.preferred_regions %} checked{% endif %}> {{ state }}</label>{% endfor %}</div>
     </fieldset>
     <fieldset style="border: 0; padding: 0; margin: 12px 0 0">
-      <legend style="font-weight: 600; margin-bottom: 4px">Länder exclus</legend>
+      <legend style="font-weight: 600; margin-bottom: 4px">{{ _("Länder exclus") }}</legend>
       <div class="checks">{% for state in states %}<label class="check"><input type="checkbox" name="excluded_regions" value="{{ state }}"{% if state in form.excluded_regions %} checked{% endif %}> {{ state }}</label>{% endfor %}</div>
     </fieldset>
-    <label for="excluded_keywords">Mots-clés exclus (séparés par des virgules, ex. Nachtdienst)</label>
+    <label for="excluded_keywords">{{ _("Mots-clés exclus (séparés par des virgules, ex. Nachtdienst)") }}</label>
     <input id="excluded_keywords" name="excluded_keywords" value="{{ form.excluded_keywords }}" maxlength="200">
     {% if candidate_id %}
-    <label for="status">Statut</label>
+    <label for="status">{{ _("Statut") }}</label>
     <select id="status" name="status">
-      <option value="active"{% if form.status == "active" %} selected{% endif %}>active (le bot cherche pour elle)</option>
-      <option value="inactive"{% if form.status == "inactive" %} selected{% endif %}>inactive (ignorée par le bot)</option>
+      <option value="active"{% if form.status == "active" %} selected{% endif %}>{{ _("active (le bot cherche pour elle)") }}</option>
+      <option value="inactive"{% if form.status == "inactive" %} selected{% endif %}>{{ _("inactive (ignorée par le bot)") }}</option>
     </select>
     {% else %}<input type="hidden" name="status" value="active">{% endif %}
   </section>
 
   <section class="card">
-    <h2>Boîte mail</h2>
-    <p class="muted small">Les candidatures partent de cette boîte. Le mot de passe d'application se renseigne sur la fiche de la candidate, après l'enregistrement.</p>
-    <label for="mailbox_provider">Fournisseur</label>
+    <h2>{{ _("Boîte mail") }}</h2>
+    <p class="muted small">{{ _("Les candidatures partent de cette boîte. Le mot de passe d'application se renseigne sur la fiche de la candidate, après l'enregistrement.") }}</p>
+    <label for="mailbox_provider">{{ _("Fournisseur") }}</label>
     <select id="mailbox_provider" name="mailbox_provider">
-      <option value="">pas encore</option>
+      <option value="">{{ _("pas encore") }}</option>
       {% for provider in providers %}<option{% if form.mailbox_provider == provider %} selected{% endif %}>{{ provider }}</option>{% endfor %}
     </select>
-    <label for="mailbox_address">Adresse</label>
+    <label for="mailbox_address">{{ _("Adresse") }}</label>
     <input id="mailbox_address" name="mailbox_address" type="email" value="{{ form.mailbox_address }}" maxlength="200">
-    <label for="forward_to">Transférer les réponses des employeurs à (facultatif)</label>
+    <label for="forward_to">{{ _("Transférer les réponses des employeurs à (facultatif)") }}</label>
     <input id="forward_to" name="forward_to" type="email" value="{{ form.forward_to }}" maxlength="200">
   </section>
   <div class="form-actions" style="margin: 0">
-    <button class="btn btn-primary" type="submit">{{ "Enregistrer" if candidate_id else "Créer la candidate" }}</button>
-    <a class="btn" href="{{ '/candidates/' ~ candidate_id if candidate_id else '/' }}">Annuler</a>
+    <button class="btn btn-primary" type="submit">{{ _("Enregistrer") if candidate_id else _("Créer la candidate") }}</button>
+    <a class="btn" href="{{ '/candidates/' ~ candidate_id if candidate_id else '/' }}">{{ _("Annuler") }}</a>
   </div>
 </form>
 {% endblock %}

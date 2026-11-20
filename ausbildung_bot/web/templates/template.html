@@ -1,41 +1,41 @@
 {% extends "base.html" %}
-{% block title %}Lettre-type · {{ candidate.name }}{% endblock %}
+{% block title %}{{ _("Lettre-type") }} · {{ candidate.name }}{% endblock %}
 {% block content %}
-<nav class="breadcrumb" aria-label="Fil d'Ariane"><a href="/">Tableau de bord</a> / <a href="/candidates/{{ candidate.id }}">{{ candidate.name }}</a> / Lettre-type</nav>
-<section class="page-head"><div><h1>Lettre-type</h1><p>Le modèle à partir duquel le bot écrit chaque lettre de {{ candidate.name }}.</p></div></section>
-{% if saved %}<div class="notice ok" role="status">Lettre-type enregistrée. Le prochain passage l'utilise (l'ancienne version est gardée dans un fichier .bak).</div>{% endif %}
-{% if not exists %}<div class="notice bad">Pas encore de lettre-type : voici l'exemple. Remplace les paragraphes d'exemple par des faits vrais tirés du CV, prévisualise, puis enregistre.</div>{% endif %}
-{% for error in errors %}<div class="notice bad" role="alert">{{ error }}</div>{% endfor %}
+<nav class="breadcrumb" aria-label="{{ _("Fil d'Ariane") }}"><a href="/">{{ _("Tableau de bord") }}</a> / <a href="/candidates/{{ candidate.id }}">{{ candidate.name }}</a> / {{ _("Lettre-type") }}</nav>
+<section class="page-head"><div><h1>{{ _("Lettre-type") }}</h1><p>{{ _("Le modèle à partir duquel le bot écrit chaque lettre de {name}.", name=candidate.name) }}</p></div></section>
+{% if saved %}<div class="notice ok" role="status">{{ _("Lettre-type enregistrée. Le prochain passage l'utilise (l'ancienne version est gardée dans un fichier .bak).") }}</div>{% endif %}
+{% if not exists %}<div class="notice bad">{{ _("Pas encore de lettre-type : voici l'exemple. Remplace les paragraphes d'exemple par des faits vrais tirés du CV, prévisualise, puis enregistre.") }}</div>{% endif %}
+{% for error in errors %}<div class="notice bad" role="alert">{{ _(error) }}</div>{% endfor %}
 <form method="post" action="/candidates/{{ candidate.id }}/template" style="display: flex; flex-direction: column; gap: 16px">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <section class="card">
-    <p class="muted small">Variables : <code>{occupation}</code>, <code>{start}</code>, <code>{city}</code>, <code>{refnr}</code>, <code>{employer}</code> et <code>{personal}</code> (la phrase écrite pour un employeur prioritaire). Sections facultatives : <code>email</code> (le mail court envoyé avec le PDF) et <code>spontaneous</code> (objet et paragraphes pour les employeurs prioritaires, sans annonce). La formule d'appel, la formule de politesse et le nom complet sont ajoutés automatiquement.</p>
-    <label class="visually-hidden" for="text">Texte de la lettre-type (YAML)</label>
+    <p class="muted small">{{ _("Variables : {occupation}, {start}, {city}, {refnr}, {employer} et {personal} (la phrase écrite pour un employeur prioritaire). Sections facultatives : email (le mail court envoyé avec le PDF) et spontaneous (objet et paragraphes pour les employeurs prioritaires, sans annonce). La formule d'appel, la formule de politesse et le nom complet sont ajoutés automatiquement.", occupation="{occupation}", start="{start}", city="{city}", refnr="{refnr}", employer="{employer}", personal="{personal}") }}</p>
+    <label class="visually-hidden" for="text">{{ _("Texte de la lettre-type (YAML)") }}</label>
     <textarea id="text" name="text" rows="26" spellcheck="false" class="code">{{ text }}</textarea>
   </section>
   <section class="card">
-    <label for="refnr" style="margin-top: 0">Prévisualiser sur une offre déjà téléchargée</label>
+    <label for="refnr" style="margin-top: 0">{{ _("Prévisualiser sur une offre déjà téléchargée") }}</label>
     {% if choices %}
     <select id="refnr" name="refnr" style="max-width: 100%">
       {% for value, title in choices %}<option value="{{ value }}"{% if value == refnr %} selected{% endif %}>{{ title }} ({{ value }})</option>{% endfor %}
     </select>
-    {% else %}<p class="muted">Pas encore d'offre téléchargée pour cette candidate : la prévisualisation marche après la première recherche.</p>{% endif %}
+    {% else %}<p class="muted">{{ _("Pas encore d'offre téléchargée pour cette candidate : la prévisualisation marche après la première recherche.") }}</p>{% endif %}
     <div class="form-actions">
-      <button class="btn" type="submit" name="action" value="preview">Prévisualiser</button>
-      <button class="btn btn-primary" type="submit" name="action" value="save">Enregistrer</button>
+      <button class="btn" type="submit" name="action" value="preview">{{ _("Prévisualiser") }}</button>
+      <button class="btn btn-primary" type="submit" name="action" value="save">{{ _("Enregistrer") }}</button>
     </div>
   </section>
 </form>
 {% if result %}
 <section class="card">
   <h2>{{ result.title }} <span class="muted small">{{ result.employer }}</span></h2>
-  {% if result.error %}<div class="notice bad">La lettre-type échoue sur cette offre : {{ result.error }}</div>
-  {% elif result.skipped %}<div class="notice warn">Cette offre serait écartée : {{ result.skipped }}</div>
+  {% if result.error %}<div class="notice bad">{{ _("La lettre-type échoue sur cette offre : {error}", error=result.error) }}</div>
+  {% elif result.skipped %}<div class="notice warn">{{ _("Cette offre serait écartée : {reason}", reason=result.skipped) }}</div>
   {% else %}
-    {% if result.problems %}{% for problem in result.problems %}<div class="notice bad">{{ problem }}</div>{% endfor %}{% else %}<p class="ok">La lettre passe tous les contrôles.</p>{% endif %}
+    {% if result.problems %}{% for problem in result.problems %}<div class="notice bad">{{ problem }}</div>{% endfor %}{% else %}<p class="ok">{{ _("La lettre passe tous les contrôles.") }}</p>{% endif %}
     <div class="paper"><pre class="letter">{{ result.letter }}</pre></div>
-    <h3 style="margin-top: 16px">Mail</h3>
-    {% if result.mail %}<pre class="letter">{{ result.mail }}</pre><p class="muted small">L'adresse et le téléphone sont ajoutés en dessous ; la lettre est la première page du PDF.</p>{% else %}<p class="muted">Pas de section <code>email</code> : la lettre entière est le texte du mail.</p>{% endif %}
+    <h3 style="margin-top: 16px">{{ _("Mail") }}</h3>
+    {% if result.mail %}<pre class="letter">{{ result.mail }}</pre><p class="muted small">{{ _("L'adresse et le téléphone sont ajoutés en dessous ; la lettre est la première page du PDF.") }}</p>{% else %}<p class="muted">{{ _("Pas de section email : la lettre entière est le texte du mail.") }}</p>{% endif %}
   {% endif %}
 </section>
 {% endif %}
