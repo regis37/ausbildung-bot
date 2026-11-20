@@ -136,7 +136,7 @@ Maquettes : canevas Claude Design « ausbildung-bot – maquettes » (tableau de
 - [x] 271 tests ; vérifié dans le navigateur sur la copie des données (ordinateur et téléphone)
 - [x] 3 langues : français, anglais, allemand. Bouton FR · EN · DE en haut à droite (choix gardé dans un cookie), sinon la langue du navigateur. Un test vérifie que chaque texte a sa traduction ; 279 tests
 - [x] Déployé le 20.11 (ton accord) ; pages rendues sur les vraies données dans les 3 langues avant de valider
-- [ ] PDF d'explication de l'étape 7
+- [x] PDF d'explication : `docs/etape-7-design.pdf`
 
 ## Journal
 
