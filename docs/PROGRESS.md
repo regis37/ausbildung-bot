@@ -11,6 +11,7 @@ Architecture : [ARCHITECTURE.md](ARCHITECTURE.md). Chaque étape a sa branche `s
 | 4 | Gestion des candidats : boîte mail chiffrée, upload des documents, adresse de transfert | `step-4-candidates` | ✅ en production |
 | 5 | Transfert des réponses et suivi des statuts | `step-5-replies` | ✅ en production |
 | 6 | Liste prioritaire relue avant l'envoi, lettres plus soignées | `step-6-priority` | ✅ en production |
+| 7 | Nouveau design (maquettes Claude Design), app en français | `step-7-design` | 🔧 prête, en attente de ton accord pour déployer |
 
 Reporté : IA pour les lettres, React, Postgres, paiement.
 
@@ -122,6 +123,19 @@ But : des employeurs choisis à la main (où d'autres Camerounais ont été pris
 - [x] Nelie : liste prioritaire importée (10 brouillons, mêmes maisons que Tracy sans Koblenz)
 - [x] 20.11 : le tableau de bord semblait figé au 18.11 : c'était un onglet restauré depuis le cache du navigateur. Les pages ne sont plus jamais mises en cache, et le tableau de bord affiche l'heure de chargement. Déployé
 - [x] 20.11 : chaque réponse arrivait deux fois (transfert + notification vers la même adresse Yahoo) : un seul mail quand les deux adresses sont identiques. Les accusés de réception automatiques ne sont plus transférés (visibles dans l'app). Déployé, `main` poussé sur GitHub
+
+## Étape 7 : nouveau design
+
+Maquettes : canevas Claude Design « ausbildung-bot – maquettes » (tableau de bord, page candidate, relecture, téléphone), validées le 20.11.
+
+- [x] Style commun : couleurs, boutons, étiquettes d'état (avec un mot, pas seulement une couleur), cartes ; pas de police externe (aucune donnée de visiteur envoyée à Google)
+- [x] Tableau de bord : bloc « À faire » (brouillons, portails, réponses à traiter, candidates bloquées), cartes avec chiffres et barre du jour, activité lisible (seulement les candidates visibles par le membre)
+- [x] Page candidate : en-tête, 4 chiffres, onglets (Prioritaires, Candidatures, Réponses, Documents), panneau « Prête à postuler », boîte mail, lettre-type
+- [x] Relecture : la lettre affichée comme une page, envoi et bouton d'approbation à droite
+- [x] Toute l'app en français, messages d'erreur compris ; sur téléphone, les tableaux deviennent des cartes
+- [x] 271 tests ; vérifié dans le navigateur sur la copie des données (ordinateur et téléphone)
+- [ ] Déployer (ton accord)
+- [ ] PDF d'explication de l'étape 7
 
 ## Journal
 

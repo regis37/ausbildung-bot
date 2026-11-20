@@ -14,8 +14,8 @@ from ..writer import letter_problems
 DRAFT, APPROVED, SENDING, SENT, MANUAL, DONE_BY_HAND, ERROR, REMOVED = "draft", "approved", "sending", "sent", "manual", "done_by_hand", "error", "removed"
 ACTIVE_STATES = (DRAFT, APPROVED, SENDING, MANUAL, ERROR)
 STATE_LABELS = {
-    DRAFT: "à relire", APPROVED: "approuvée, part au prochain passage", SENDING: "envoi interrompu, vérifie les Envoyés",
-    SENT: "envoyée", MANUAL: "à faire sur leur site", DONE_BY_HAND: "faite à la main", ERROR: "non envoyée", REMOVED: "retirée",
+    DRAFT: "à relire", APPROVED: "approuvée", SENDING: "envoi interrompu",
+    SENT: "envoyée", MANUAL: "sur leur site", DONE_BY_HAND: "faite à la main", ERROR: "non envoyée", REMOVED: "retirée",
 }
 COLUMNS = "id, candidate, position, employer, occupation, email, link, address, salutation, about, personal, state, note, created_at, created_by, approved_at, approved_by, sent_at"
 TEXT_LIMITS = {"employer": 150, "occupation": 80, "email": 150, "link": 500, "address": 200, "salutation": 120, "about": 1500, "personal": 1500}
