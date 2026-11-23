@@ -1,5 +1,5 @@
 param(
-    [string]$Server = "ubuntu@regisafack.duckdns.org",
+    [string]$Server = "ubuntu@registsafack.duckdns.org",
     [int]$Port = 2222,
     [string]$Key = "$env:USERPROFILE\.ssh\oracle.key"
 )

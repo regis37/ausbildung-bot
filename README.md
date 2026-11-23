@@ -21,7 +21,7 @@ Team members create their own account on the sign-up page; it stays blocked unti
 
 ### Server (Oracle Cloud VM)
 
-The app runs on `candidatures.regisafack.duckdns.org` (Ubuntu 22.04, 1 GB RAM): code in `/opt/ausbildung-bot`, Python in `/opt/ausbildung-venv`, data in `/srv/ausbildung-bot` (owned by the `ausbildung` service account), Caddy in front for HTTPS. How and why it was set up: `docs/etape-3-deploiement.pdf` (not versioned, generated locally).
+The app runs on `candidatures.registsafack.duckdns.org` (the old `candidatures.regisafack.duckdns.org` redirects to it) (Ubuntu 22.04, 1 GB RAM): code in `/opt/ausbildung-bot`, Python in `/opt/ausbildung-venv`, data in `/srv/ausbildung-bot` (owned by the `ausbildung` service account), Caddy in front for HTTPS. How and why it was set up: `docs/etape-3-deploiement.pdf` (not versioned, generated locally).
 
 | I want to… | Do this |
 |---|---|

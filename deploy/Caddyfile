@@ -5,7 +5,7 @@
 	}
 }
 
-candidatures.regisafack.duckdns.org {
+candidatures.registsafack.duckdns.org {
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:8000
 	header {
@@ -20,4 +20,9 @@ candidatures.regisafack.duckdns.org {
 	log {
 		output file /var/log/caddy/candidatures.log
 	}
+}
+
+# The first DuckDNS name had a typo (regisafack); old links and bookmarks keep working.
+candidatures.regisafack.duckdns.org {
+	redir https://candidatures.registsafack.duckdns.org{uri} permanent
 }

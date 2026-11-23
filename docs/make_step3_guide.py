@@ -12,7 +12,7 @@ bullets([
     "<b>Avant</b> : le bot tournait sur mon PC Windows, lancé 4 fois par jour par le Planificateur de tâches, avec réveil de la veille. Si le PC était éteint, rien ne partait. L'app web n'était joignable que depuis ce PC.",
     "<b>Le serveur</b> : une VM Oracle Cloud « Always Free », Ubuntu 22.04, 2 vCPU, <b>956 Mo de RAM, pas de swap</b>, 45 Go de disque.",
     "<b>Déjà en production dessus</b> : mon portfolio accessible en SSH sur le port 22 (une app Go). Mon propre accès d'administration est sur le port 2222. Les deux devaient rester intacts.",
-    "<b>Domaine</b> : regisafack.duckdns.org (DuckDNS, gratuit). J'utilise le sous-domaine candidatures.regisafack.duckdns.org, que DuckDNS fait pointer automatiquement vers la même IP.",
+    "<b>Domaine</b> : registsafack.duckdns.org (DuckDNS, gratuit). J'utilise le sous-domaine candidatures.registsafack.duckdns.org, que DuckDNS fait pointer automatiquement vers la même IP.",
     "<b>Règle d'or</b> : le bot envoie de vrais e-mails. Il ne doit jamais tourner à deux endroits en même temps, sinon les employeurs reçoivent la candidature en double.",
 ])
 
@@ -69,7 +69,7 @@ systemctl cat portfolio.service  # comment tourne le service existant
 step("3.2", "Se connecter en SSH de façon sûre",
      "Piloter le serveur depuis mon PC, avec une clé (pas de mot de passe), en vérifiant qu'on parle bien au bon serveur.",
      """
-ssh -p 2222 -i ~/.ssh/oracle.key ubuntu@regisafack.duckdns.org
+ssh -p 2222 -i ~/.ssh/oracle.key ubuntu@registsafack.duckdns.org
 # l'empreinte du serveur est vérifiée contre ~/.ssh/known_hosts
 # (StrictHostKeyChecking=yes : si elle change, la connexion est refusée)
 """,
@@ -150,7 +150,7 @@ sudo netfilter-persistent save        # survit au redémarrage
 step("3.8", "Caddy : reverse proxy et HTTPS automatique",
      "Servir l'app en HTTPS avec un vrai certificat, renouvelé tout seul, et ajouter des en-têtes de sécurité.",
      """
-candidatures.regisafack.duckdns.org {
+candidatures.registsafack.duckdns.org {
     encode zstd gzip
     reverse_proxy 127.0.0.1:8000
     header {
