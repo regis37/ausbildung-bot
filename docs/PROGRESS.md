@@ -138,6 +138,10 @@ Maquettes : canevas Claude Design « ausbildung-bot – maquettes » (tableau de
 - [x] Déployé le 20.11 (ton accord) ; pages rendues sur les vraies données dans les 3 langues avant de valider
 - [x] PDF d'explication : `docs/etape-7-design.pdf`
 
+## Maintenance
+
+- [x] 23.11 : l'app passe à **https://candidatures.registsafack.duckdns.org** (nom DuckDNS sans faute de frappe, nouveau certificat Let's Encrypt) ; l'ancienne adresse regisafack redirige vers la nouvelle en gardant la page. Le nom regisafack reste réservé dans DuckDNS. SSH : `ssh -p 2222 -i …\oracle.key ubuntu@registsafack.duckdns.org`
+
 ## Journal
 
 - **2026-11-16** : architecture validée (équipe + validation des comptes par l'admin, VPS, modèles YAML, pas d'IA pour l'instant). Début de l'étape 0.
