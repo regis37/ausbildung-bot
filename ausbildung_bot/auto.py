@@ -35,6 +35,7 @@ DEFAULTS = {
     "max_offer_age_days": 90,
     "visa_lead_months": 5,
     "max_attempts_per_candidate": 8,
+    "max_priority_per_day": 5,
     "writer": "template",
     "model": DEFAULT_API_MODEL,
     "effort": "medium",
@@ -82,6 +83,14 @@ def sent_today(candidate: Candidate, today: date) -> int:
         if status.get("state") in ("sent", "sending") and str(status.get("sent_at", "")).startswith(today.isoformat()):
             count += 1
     return count
+
+
+def priority_sent_today(candidate: Candidate, today: date) -> int:
+    """Priority applications sent (or being sent) today: they live in folders named prio-<id>."""
+    return sum(
+        1 for refnr, status in storage.current().statuses(candidate.id).items()
+        if refnr.startswith("prio-") and status.get("state") in ("sent", "sending") and str(status.get("sent_at", "")).startswith(today.isoformat())
+    )
 
 
 def pick_offers(history: History, candidate: Candidate, settings: dict, today: date, reserved_emails: set[str] = frozenset()) -> list[dict]:
@@ -354,9 +363,10 @@ def process_candidate(candidate: Candidate, history: History, writer, jobs: JobS
     priority = PriorityList.of(storage.current())
     if priority:
         approved = priority.approved(candidate.id)
+        room = max(0, settings["max_priority_per_day"] - priority_sent_today(candidate, today))
         if approved:
-            log(f"auto: {candidate.id}: {len(approved)} approved priority application(s), sent first")
-        for target in approved[:to_send]:
+            log(f"auto: {candidate.id}: {len(approved)} approved priority application(s), up to {min(room, to_send)} sent first in this run")
+        for target in approved[:min(to_send, room)]:
             label = f"auto: {candidate.id} | priority | {target.employer}"
             if done:
                 time.sleep(random.uniform(*settings["pause_between_sends_seconds"]))

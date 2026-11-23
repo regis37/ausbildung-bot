@@ -250,3 +250,36 @@ def test_other_members_cannot_see_the_priority_list(web):
     assert stranger.get(f"/candidates/test-maria/priority/{target.id}").status_code == 404
     assert stranger.post(f"/candidates/test-maria/priority/{target.id}/state", data={"state": "removed", "csrf": csrf}).status_code == 404
     assert stranger.get(f"/candidates/test-maria/priority/{target.id}/pdf").status_code == 404
+
+
+def test_at_most_five_priority_applications_a_day(priorities, tmp_path, monkeypatch):
+    candidate = maria()
+    for n in range(7):
+        priorities.approve(candidate, add(priorities, employer=f"Heim {n}", email=f"heim{n}@x.de"), None)
+    sent, applied = [], []
+    monkeypatch.setattr(auto, "send_message", lambda message, *args: sent.append(message["To"]))
+    monkeypatch.setattr(auto, "apply_to", lambda entry, *args: (applied.append(entry["refnr"]) or True, "sent"))
+    monkeypatch.setattr(auto, "sent_today", lambda candidate, today: len(sent) + len(applied))
+    history = make_history(tmp_path, *({"refnr": f"r{n}", "employer": f"E{n}", "email": f"e{n}@x.de"} for n in range(8)))
+    settings = SETTINGS | {"daily_limit": 10, "max_per_run": 4, "max_priority_per_day": 5}
+    from datetime import date as real_date
+    today = real_date.today()
+    auto.process_candidate(candidate, history, WRITER, JOBS(), settings, ENV, False, today)
+    auto.process_candidate(candidate, history, WRITER, JOBS(), settings, ENV, False, today)
+    assert len(sent) == 5 and len(applied) == 3
+    assert len(priorities.approved("test-maria")) == 2
+
+
+def test_import_can_approve_without_review(priorities, tmp_path, monkeypatch):
+    from argparse import Namespace
+    from ausbildung_bot import __main__ as cli
+    profile = {"id": "test-maria", "name": "Maria Test", "full_name": "Maria Anna Test", "domain": "nursing", "status": "active", "german_level": "B2",
+               "earliest_start": "2027-04-01", "mailbox": {"provider": "gmail", "address": "maria@example.org"}}
+    priorities.store.candidates_dir.mkdir(parents=True, exist_ok=True)
+    (priorities.store.candidates_dir / "test-maria.yaml").write_text(yaml.safe_dump(profile), encoding="utf-8")
+    monkeypatch.setattr(cli, "log", lambda message: None)
+    listing = tmp_path / "list.yaml"
+    listing.write_text(yaml.safe_dump([ENTRY, ENTRY | {"employer": "Portal Klinik", "email": "", "link": "https://portal.de"}], allow_unicode=True), encoding="utf-8")
+    assert cli.run_import_priority(Namespace(candidate="test-maria", file=listing, force=False, approve=True)) == 0
+    states = {t.employer: t.state for t in priorities.for_candidate("test-maria")}
+    assert states == {"Haus Sonne": APPROVED, "Portal Klinik": MANUAL}

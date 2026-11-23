@@ -507,11 +507,16 @@ def run_import_priority(args: argparse.Namespace) -> int:
     if any(errors or (warnings and not args.force) for _, errors, warnings in checked):
         print("Nothing imported (fix the file, or --force to accept the warnings).")
         return 1
+    approved = 0
     for values, _, _ in checked:
         target = priorities.add(candidate, values, None)
-        problem = priorities.get(candidate.id, target.id).note
-        print(f"{target.position}. {target.employer}: {target.label}{' - ' + problem if problem else ''}")
-    log(f"import-priority: {candidate.id}: {len(checked)} employer(s) added as drafts")
+        problems = priorities.approve(candidate, priorities.get(candidate.id, target.id), None) if args.approve and target.email else []
+        target = priorities.get(candidate.id, target.id)
+        approved += target.state == "approved"
+        note = "; ".join(problems) or target.note
+        print(f"{target.position}. {target.employer}: {target.label}{' - ' + note if note else ''}")
+    kind = f"{approved} approved without review, {len(checked) - approved} to check" if args.approve else "added as drafts"
+    log(f"import-priority: {candidate.id}: {len(checked)} employer(s), {kind}")
     return 0
 
 
@@ -559,6 +564,7 @@ def main() -> int:
     import_priority = sub.add_parser("import-priority", help="add employers from a YAML list to a candidate's priority list, as drafts to review in the web app")
     import_priority.add_argument("--candidate", required=True)
     import_priority.add_argument("--force", action="store_true", help="import even when someone already applied there")
+    import_priority.add_argument("--approve", action="store_true", help="approve each letter that passes the checks, so it is sent without review (entries without e-mail stay to do by hand)")
     import_priority.add_argument("file", type=Path)
     backup = sub.add_parser("backup", help="copy data/bot.db to backups/bot-YYYY-MM-DD.db (safe while the bot runs) and keep the last 14")
     backup.add_argument("--dir", type=Path, help="backup folder (default: backups/ next to data/)")
