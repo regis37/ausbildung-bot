@@ -142,6 +142,7 @@ Maquettes : canevas Claude Design « ausbildung-bot – maquettes » (tableau de
 
 - [x] 23.11 : l'app passe à **https://candidatures.registsafack.duckdns.org** (nom DuckDNS sans faute de frappe, nouveau certificat Let's Encrypt) ; l'ancienne adresse regisafack redirige vers la nouvelle en gardant la page. Le nom regisafack reste réservé dans DuckDNS. SSH : `ssh -p 2222 -i …\oracle.key ubuntu@registsafack.duckdns.org`
 - [x] 23.11 : Caritas en Bavière pour Tracy (idée d'un collaborateur). La plupart des Caritas bavaroises ne prennent les candidatures que par portail ou téléphone : 7 contacts par mail vérifiés (Augsburg, Donaustauf, 2 écoles de Caritas München, Dachau, 2 maisons à Würzburg), approuvés sans relecture à ta demande ; 5 portails à faire à la main (München, Regensburg, Eichstätt, Bamberg, Passau). Au plus 5 prioritaires par jour, le reste pour les offres normales. À refaire pour Nelie quand sa boîte mail existera
+- [x] 26.11 : tri des réponses corrigé (invitation ou refus sous condition = « à lire », « anderweitig » seulement dans « anderweitig vergeben/besetzt », échecs de livraison = « à lire »), testé sur les 43 réponses stockées puis déployé ; 4 réponses reclassées (école Caritas München, Krefeld, Cellitinnen, échec Christophorus)
 
 ## Journal
 
