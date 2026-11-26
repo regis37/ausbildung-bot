@@ -13,7 +13,7 @@ OUTCOMES = ("", "interview", "rejected", "offer", "accepted", "withdrawn")
 AUTOMATIC_SUBJECT = re.compile(r"automatische antwort|auto(matic)?[ -]?reply|autoreply|abwesenheit|out of office|nicht im büro|eingangsbestätigung|empfangsbestätigung", re.IGNORECASE)
 OUT_OF_OFFICE_TEXT = re.compile(r"abwesen|nicht im büro|out of office|urlaub|ab dem \d|bin ab|wieder erreichbar|ausser haus|außer haus", re.IGNORECASE)
 REJECTION_TEXT = re.compile(
-    r"\babsage\b|leider (?:müssen|haben|können|ist|sind|mitteilen)|nicht (?:möglich, )?.{0,40}berücksichtig|anderweitig|bereits (?:alle |)(?:vergeben|besetzt)"
+    r"\babsage\b|leider (?:müssen|haben|können|ist|sind|mitteilen)|nicht (?:möglich, )?.{0,40}berücksichtig|anderweitig (?:zu )?(?:besetzt|besetzen|vergeben|entschieden|eingestellt)|keinen ausbildungsplatz anbieten|bereits (?:alle |)(?:vergeben|besetzt)"
     r"|keine (?:weiteren |freien |)ausbildungspl|nicht (?:in die engere|weiter) |entschieden, (?:uns|ihre bewerbung)|nicht für sie entschieden"
     r"|wir bedauern|keine günstigere nachricht",
     re.IGNORECASE,
@@ -27,10 +27,41 @@ NEGATION_BEFORE = re.compile(r"\b(?:kein\w*|nicht)\b[^.!?]{0,30}$", re.IGNORECAS
 OWN_LETTER = re.compile(r"einladung.{0,40}freuen|über eine einladung", re.IGNORECASE)
 
 
+# "Sollte dies nicht der Fall sein, können wir … leider nicht berücksichtigen", "sobald Sie einen Platz haben. Dann laden wir Sie ein":
+# a rejection or an invitation under a condition is neither; a person has to answer.
+CONDITION = re.compile(r"\b(?:sollten?|falls|sofern|sobald|wenn|nachdem)\b", re.IGNORECASE)
+SENTENCE_END = re.compile(r"[.!?\n]")
+NEGATION_AFTER = re.compile(r"\bnicht (?:möglich|statt)|\bausgeschlossen\b", re.IGNORECASE)
+BOUNCE_SUBJECT = re.compile(r"unzustellbar|undeliver|delivery status notification|mail delivery failed|returned mail|failure notice|non remis", re.IGNORECASE)
+
+
+def _sentence_before(text: str, position: int) -> str:
+    """The part of the sentence before position; when the sentence starts with "Dann", the sentence before it too."""
+    ends = [m.end() for m in SENTENCE_END.finditer(text, 0, position)]
+    start = ends[-1] if ends else 0
+    before = text[start:position]
+    if before.strip().lower().startswith("dann") and len(ends) > 1:
+        before = text[ends[-2]:position]
+    return before
+
+
+def _unconditional(pattern: re.Pattern, text: str, negation: bool = False) -> bool:
+    for match in pattern.finditer(text):
+        if CONDITION.search(_sentence_before(text, match.start())):
+            continue
+        if negation and NEGATION_BEFORE.search(text[: match.start()]):
+            continue
+        rest = SENTENCE_END.split(text[match.end():], maxsplit=1)[0]
+        if negation and NEGATION_AFTER.search(rest):
+            continue
+        return True
+    return False
+
+
 def _invited(text: str) -> bool:
     if OWN_LETTER.search(text):
         return False
-    return any(not NEGATION_BEFORE.search(text[: match.start()]) for match in INVITATION_TEXT.finditer(text))
+    return _unconditional(INVITATION_TEXT, text, negation=True)
 ACKNOWLEDGEMENT_TEXT = re.compile(r"eingang ihrer bewerbung|ihre bewerbung (?:ist|wurde) .{0,30}eingegangen|haben ihre bewerbung erhalten|bewerbung (?:erhalten|eingegangen)|eingangsbestätigung", re.IGNORECASE)
 
 
@@ -39,8 +70,10 @@ def classify(subject: str, text: str = "", automatic: bool = False) -> str:
     automatic = automatic or bool(AUTOMATIC_SUBJECT.search(subject))
     if automatic and OUT_OF_OFFICE_TEXT.search(subject + " " + text) and not REJECTION_TEXT.search(text):
         return OUT_OF_OFFICE
+    if BOUNCE_SUBJECT.search(subject):
+        return OTHER
     combined = f"{subject}\n{text}"
-    if REJECTION_TEXT.search(combined):
+    if _unconditional(REJECTION_TEXT, combined):
         return REJECTION
     if _invited(combined):
         return INVITATION

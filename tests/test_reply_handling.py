@@ -30,6 +30,14 @@ RAW = b"From: personal@klinik.de\r\nTo: maria@example.org\r\nSubject: Einladung\
     ("AW: Bewerbung", "Bewerbungen sind ausschließlich über unser Online-Bewerbermanagement möglich.", False, "other"),
     ("Ihre Bewerbung - Fehlende Unterlagen", "Das Auswahlverfahren findet in Präsenz statt, eine Online-Teilnahme ist leider nicht möglich. Bitte reichen Sie die fehlenden Unterlagen nach.", False, "other"),
     ("AW: Bewerbung", "Wir führen keine Gespräche per Video, laden Sie aber gerne zu einem Vorstellungsgespräch vor Ort ein.", False, "invitation"),
+    ("Initiativbewerbung", "Sie benötigen einen Ausbildungsplatz. Bitte reichen Sie uns die Trägerbestätigung ein, sobald Sie einen Platz gefunden haben. Dann laden wir Sie gerne zu einem Online Vorstellungsgespräch ein.", False, "other"),
+    ("Ihre Bewerbung", "Das Auswahlverfahren findet ausschließlich in Präsenz statt. Bitte geben Sie mir Bescheid, ob die Anreise möglich wäre. Sollte dies nicht der Fall sein, können wir Ihre Bewerbung leider nicht berücksichtigen.", False, "other"),
+    ("Automatische Antwort: Bewerbung", "Vielen Dank für Ihre Bewerbung, deren Eingang wir Ihnen hiermit bestätigen. Wenn Sie nicht der Adressat sind, vernichten Sie diese E-Mail. Eine anderweitige Verwendung ist untersagt.", False, "acknowledgement"),
+    ("Unzustellbar: Bewerbung um einen Ausbildungsplatz", "Die eingegebene E-Mail-Adresse konnte nicht gefunden werden.", True, "other"),
+    ("AW: Bewerbung", "Die Stelle wurde bereits anderweitig besetzt.", False, "rejection"),
+    ("AW: Bewerbung", "Nach sorgfältiger Prüfung haben wir uns entschieden, den Ausbildungsplatz anderweitig zu vergeben.", False, "rejection"),
+    ("Ihre Bewerbung", "Die Durchführung eines Online-Vorstellungsgespräches ist daher nicht möglich. Bitte geben Sie mir Bescheid, ob die Anreise möglich wäre.", False, "other"),
+    ("Einladung", "Gerne laden wir Sie zu einem Videogespräch ein. Wenn der Termin nicht passt, melden Sie sich bitte.", False, "invitation"),
 ])
 def test_classify(subject, text, automatic, expected):
     assert classify(subject, text, automatic) == expected
