@@ -250,6 +250,12 @@ _ENTRIES: dict[str, tuple[str, str]] = {
         "Arbeitgeber nicht hinzugefügt: Name, Ausbildung und eine E-Mail-Adresse oder ein Link sind nötig (Anrede wie „Sehr geehrte Frau Name,“)."),
     "Approuvée : elle part au prochain passage, avant les offres normales.": ("Approved: it goes out at the next run, before the normal offers.", "Freigegeben: sie geht beim nächsten Durchlauf raus, vor den normalen Angeboten."),
 
+    "Boîte partagée": ("Shared mailbox", "Geteiltes Postfach"),
+    "avec {names}. Jamais deux candidates de cette boîte chez le même employeur ; au plus {n} envois par jour pour la boîte.": (
+        "with {names}. Two candidates of this mailbox never apply to the same employer; at most {n} sends a day for the mailbox.",
+        "mit {names}. Zwei Kandidatinnen dieses Postfachs bewerben sich nie beim selben Arbeitgeber; höchstens {n} Bewerbungen pro Tag für das Postfach."),
+    "une autre candidate de la même boîte mail a déjà postulé ici": ("another candidate of the same mailbox already applied here", "eine andere Kandidatin desselben Postfachs hat sich hier schon beworben"),
+
     # Profile form
     "Modifier la candidate": ("Edit candidate", "Kandidatin bearbeiten"),
     "Modifier {id}": ("Edit {id}", "{id} bearbeiten"),

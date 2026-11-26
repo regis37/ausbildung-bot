@@ -71,7 +71,7 @@ def replies_setup(temporary_storage, tmp_path, monkeypatch):
             raise OSError("network down")
         sent.append(message)
 
-    monkeypatch.setattr(auto, "fetch_replies", lambda *args: [reply])
+    monkeypatch.setattr(auto, "fetch_replies", lambda *args, **kwargs: [reply])
     monkeypatch.setattr(auto, "sync_sent_drafts", lambda *args: [])
     monkeypatch.setattr(auto, "send_message", send)
     monkeypatch.setattr(auto, "LOG_FILE", tmp_path / "auto.log")
@@ -157,3 +157,24 @@ def test_acknowledgement_is_logged_but_not_forwarded(replies_setup):
     run(candidate)
     assert sent == [] and store.seen_replies("test-maria") == {"<m1@klinik.de>"}
     assert ReplyLog(store).for_candidate("test-maria")[0].kind == "acknowledgement"
+
+
+def test_reply_is_matched_by_the_id_of_the_mail_it_answers(tmp_path):
+    from ausbildung_bot.replies import Application as Sent, by_reference, match_application, sent_message_id
+    folder = tmp_path / "r1"
+    folder.mkdir()
+    (folder / "sent.eml").write_bytes(b"From: maria@example.org\r\nMessage-ID: <abc.123@example.org>\r\nSubject: Bewerbung\r\n\r\nbody Message-ID: <wrong@x>\r\n")
+    assert sent_message_id(folder) == "<abc.123@example.org>"
+    nord = Sent(folder, "jobs@nord.de", "Nord", "2026-11-01", "<abc.123@example.org>")
+    sued = Sent(tmp_path / "r2", "jobs@sued.de", "Süd", "2026-11-01", "<def.456@example.org>")
+    assert match_application("noreply@portal.de", "Ihre Nachricht", "maria@example.org", [nord, sued], "<def.456@example.org>") == (True, sued)
+    assert by_reference("X-Original-Message-ID: <abc.123@example.org>", [nord, sued]) is nord
+    assert match_application("jobs@nord.de", "AW", "maria@example.org", [nord, sued]) == (True, nord)
+
+
+def test_shared_mailbox_keeps_only_replies_that_name_the_candidate():
+    from ausbildung_bot.replies import names_candidate
+    maria = make_candidate()
+    assert names_candidate(maria, "Sehr geehrte Frau Test, vielen Dank für Ihre Bewerbung")
+    assert not names_candidate(maria, "Sehr geehrte Frau Nkouami, vielen Dank für Ihre Bewerbung")
+    assert not names_candidate(maria, "Testergebnis folgt")

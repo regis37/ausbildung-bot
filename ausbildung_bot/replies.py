@@ -28,6 +28,7 @@ class Application:
     email: str
     employer: str
     applied: str
+    sent_id: str = ""
 
 
 @dataclass
@@ -50,6 +51,21 @@ def _base_domain(address: str) -> str:
     return ".".join(_domain(address).split(".")[-2:])
 
 
+def sent_message_id(folder: Path) -> str:
+    """The Message-ID of the e-mail we sent, read from the headers of sent.eml (or the draft) only."""
+    for name in ("sent.eml", "draft.eml"):
+        path = folder / name
+        if not path.exists():
+            continue
+        with path.open("rb") as file:
+            for line in file:
+                if not line.strip():
+                    break
+                if line.lower().startswith(b"message-id:"):
+                    return line.split(b":", 1)[1].strip().decode("ascii", "ignore")
+    return ""
+
+
 def applications(candidate: Candidate) -> list[Application]:
     store = storage.current()
     found = []
@@ -59,12 +75,23 @@ def applications(candidate: Candidate) -> list[Application]:
             employer = ""
             if (folder / "offer.md").exists():
                 employer = next((line[12:].strip() for line in (folder / "offer.md").read_text(encoding="utf-8").splitlines() if line.startswith("- Employer:")), "")
-            found.append(Application(folder, status["recipient"].lower(), employer, status.get("sent_at") or status.get("drafted_at") or ""))
+            found.append(Application(folder, status["recipient"].lower(), employer, status.get("sent_at") or status.get("drafted_at") or "", sent_message_id(folder)))
     return found
 
 
-def match_application(sender: str, subject: str, own_address: str, known: list[Application]) -> tuple[bool, Application | None]:
+def by_reference(text: str, known: list[Application]) -> Application | None:
+    """The application whose sent Message-ID appears in text (In-Reply-To, References, or a bounce quoting our mail)."""
+    for application in known:
+        if application.sent_id and application.sent_id in text:
+            return application
+    return None
+
+
+def match_application(sender: str, subject: str, own_address: str, known: list[Application], references: str = "", shared: bool = False) -> tuple[bool, Application | None]:
     sender = sender.lower()
+    referenced = by_reference(references, known)
+    if referenced:
+        return True, referenced
     if not sender or sender == own_address.lower():
         return False, None
     for application in known:
@@ -75,6 +102,8 @@ def match_application(sender: str, subject: str, own_address: str, known: list[A
         for application in known:
             if _base_domain(application.email) == _base_domain(sender):
                 return True, application
+    # In a mailbox shared by several candidates, a reply that names no application of this candidate may be another's:
+    # it is only kept when the full message, read later, quotes our mail or names her.
     return bool(REPLY_SUBJECT.search(subject or "")), None
 
 
@@ -95,7 +124,12 @@ def _snippet(message: email.message.EmailMessage, limit: int = 700) -> str:
     return text[:limit] + ("…" if len(text) > limit else "")
 
 
-def fetch_replies(candidate: Candidate, password: str, known: list[Application], seen: set[str], today: date) -> list[Reply]:
+def names_candidate(candidate: Candidate, text: str) -> bool:
+    surname = (candidate.profile.get("full_name") or candidate.name).split()[-1]
+    return len(surname) > 2 and re.search(rf"\b{re.escape(surname)}\b", text, re.IGNORECASE) is not None
+
+
+def fetch_replies(candidate: Candidate, password: str, known: list[Application], seen: set[str], today: date, shared: bool = False) -> list[Reply]:
     mailbox = candidate.mailbox or {}
     address, host = mailbox.get("address", ""), IMAP_HOSTS.get(mailbox.get("provider") or "")
     if not known or not address or not host:
@@ -110,7 +144,7 @@ def fetch_replies(candidate: Candidate, password: str, known: list[Application],
         status, data = connection.search(None, "SINCE", since.strftime("%d-%b-%Y"))
         numbers = data[0].split() if status == "OK" and data and data[0] else []
         for number in numbers:
-            status, parts = connection.fetch(number, "(BODY.PEEK[HEADER.FIELDS (FROM SUBJECT MESSAGE-ID DATE)])")
+            status, parts = connection.fetch(number, "(BODY.PEEK[HEADER.FIELDS (FROM SUBJECT MESSAGE-ID DATE IN-REPLY-TO REFERENCES)])")
             if status != "OK" or not parts or not isinstance(parts[0], tuple):
                 continue
             header = email.message_from_bytes(parts[0][1], policy=policy.default)
@@ -119,12 +153,17 @@ def fetch_replies(candidate: Candidate, password: str, known: list[Application],
                 continue
             sender = parseaddr(str(header.get("From", "")))[1]
             subject = str(header.get("Subject", ""))
-            is_reply, application = match_application(sender, subject, address, known)
+            references = f"{header.get('In-Reply-To', '')} {header.get('References', '')}"
+            is_reply, application = match_application(sender, subject, address, known, references)
             if not is_reply:
                 continue
             status, parts = connection.fetch(number, "(BODY.PEEK[])")
             raw = parts[0][1] if status == "OK" and parts and isinstance(parts[0], tuple) else b""
             body = email.message_from_bytes(raw, policy=policy.default) if raw else header
+            if application is None:
+                application = by_reference(raw.decode("utf-8", "ignore"), known)
+            if shared and application is None and not names_candidate(candidate, f"{subject} {_snippet(body, 4000)}"):
+                continue
             try:
                 received = parsedate_to_datetime(str(header.get("Date"))).replace(tzinfo=None).isoformat(timespec="minutes")
             except (TypeError, ValueError):

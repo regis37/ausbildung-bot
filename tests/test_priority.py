@@ -283,3 +283,26 @@ def test_import_can_approve_without_review(priorities, tmp_path, monkeypatch):
     assert cli.run_import_priority(Namespace(candidate="test-maria", file=listing, force=False, approve=True)) == 0
     states = {t.employer: t.state for t in priorities.for_candidate("test-maria")}
     assert states == {"Haus Sonne": APPROVED, "Portal Klinik": MANUAL}
+
+
+def test_shared_mailbox_has_one_daily_cap_and_no_shared_employer(priorities, tmp_path, monkeypatch):
+    candidate = maria()
+    other = make_candidate()
+    other.id = "test-nora"
+    monkeypatch.setattr(auto, "mailbox_group", lambda c: [candidate, other])
+    target = add(priorities)
+    priorities.approve(candidate, target, None)
+    history = make_history(tmp_path, {"refnr": "n1", "candidate": "test-nora", "employer": "Haus Sonne Ad", "email": "info@haus-sonne.de"})
+    history.set_status("test-nora", "n1", "applied")
+    sent = []
+    monkeypatch.setattr(auto, "send_message", lambda message, *args: sent.append(message["To"]))
+    monkeypatch.setattr(auto, "apply_to", lambda *args: (False, "none"))
+    auto.process_candidate(candidate, history, WRITER, JOBS(), SETTINGS, ENV, False, TODAY)
+    assert sent == []
+    target = priorities.get("test-maria", target.id)
+    assert target.state == ERROR and "même boîte" in target.note
+    monkeypatch.setattr(auto, "sent_today", lambda c, today: 15)
+    log = []
+    monkeypatch.setattr(auto, "log", lambda message, *args: log.append(message))
+    assert auto.process_candidate(candidate, history, WRITER, JOBS(), SETTINGS | {"daily_limit": 20}, ENV, False, TODAY) == []
+    assert any("shared mailbox reached" in line for line in log)

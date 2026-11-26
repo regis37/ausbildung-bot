@@ -129,11 +129,13 @@ def candidate(request: Request, candidate_id: str, notice: str = "", doc_error: 
     ready = profiles.readiness(store, candidate_id, found.profile, has_password(store, candidate_id))
     folder = profiles.documents_dir(store, candidate_id)
     priority = PriorityList(store).for_candidate(candidate_id)
+    address = ((found.mailbox or {}).get("address") or "").strip().lower()
+    shared_with = [c.name for c in store.candidates() if c.id != candidate_id and address and ((c.mailbox or {}).get("address") or "").strip().lower() == address]
     if tab not in ("priority", "applications", "replies", "documents"):
         tab = "documents" if doc_error else ("priority" if priority else "applications")
     return page(
         request, "candidate.html", nav="home", tab=tab, summary=summary, profile=found.profile, ready=ready, notice=notice, doc_error=doc_error[:200],
-        readiness_labels=READINESS_LABELS,
+        readiness_labels=READINESS_LABELS, shared_with=shared_with,
         document_groups=documents.groups(folder), unattached=documents.unattached(folder), photo=documents.photo(folder), labels=documents.LABELS,
         secret=secret, secret_by=names.get(secret.updated_by, "") if secret else "", priority=priority,
         **candidate_detail(store, found),

@@ -171,3 +171,12 @@ def test_start_date_in_the_past_is_refused(setup):
     app, users, store = setup
     member, csrf = login(app, users, "member@example.org")
     assert "doit être dans le futur" in create(member, csrf, earliest_start=date.today().isoformat()).text
+
+
+def test_shared_mailbox_is_shown(setup):
+    app, users, store = setup
+    member, csrf = login(app, users, "member@example.org")
+    create(member, csrf, mailbox_address="team@gmail.com")
+    create(member, csrf, first_name="Nora", last_name="Neu", mailbox_address="Team@gmail.com")
+    page = member.get("/candidates/doe-jane").text
+    assert "Boîte partagée" in page and "Nora Neu" in page

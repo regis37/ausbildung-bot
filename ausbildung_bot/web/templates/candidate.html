@@ -231,6 +231,7 @@
     <section class="card">
       <h2 style="font-size: 16px">{{ _("Boîte mail") }}</h2>
       <p class="small" style="margin: 0; overflow-wrap: anywhere">{{ (profile.mailbox or {}).address or _("pas d'adresse") }} <span class="muted">{{ (profile.mailbox or {}).provider or "" }}</span></p>
+      {% if shared_with %}<p class="small" style="margin: 6px 0 0"><span class="pill pill-info">{{ _("Boîte partagée") }}</span> {{ _("avec {names}. Jamais deux candidates de cette boîte chez le même employeur ; au plus {n} envois par jour pour la boîte.", names=", ".join(shared_with), n=30) }}</p>{% endif %}
       <p class="muted small">{{ _("Mot de passe d'application :") }} {% if secret %}{{ _("enregistré le {date}", date=secret.updated_at[:10]) }}{% if secret_by %} {{ _("par {who}", who=secret_by) }}{% endif %} {{ _("(chiffré, jamais réaffiché)") }}{% elif ready["mailbox password"] %}{{ _("dans le .env du serveur") }}{% else %}{{ _("absent") }}{% endif %}</p>
       <form method="post" action="/candidates/{{ cid }}/password" autocomplete="off">
         <input type="hidden" name="csrf" value="{{ csrf }}">

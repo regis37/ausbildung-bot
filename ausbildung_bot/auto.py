@@ -36,6 +36,7 @@ DEFAULTS = {
     "visa_lead_months": 5,
     "max_attempts_per_candidate": 8,
     "max_priority_per_day": 5,
+    "max_per_mailbox_per_day": 30,
     "writer": "template",
     "model": DEFAULT_API_MODEL,
     "effort": "medium",
@@ -83,6 +84,22 @@ def sent_today(candidate: Candidate, today: date) -> int:
         if status.get("state") in ("sent", "sending") and str(status.get("sent_at", "")).startswith(today.isoformat()):
             count += 1
     return count
+
+
+def mailbox_group(candidate: Candidate) -> list[Candidate]:
+    """The candidates (this one included) who send from the same mailbox address."""
+    address = ((candidate.mailbox or {}).get("address") or "").strip().lower()
+    if not address:
+        return [candidate]
+    group = [c for c in storage.current().candidates() if ((c.mailbox or {}).get("address") or "").strip().lower() == address]
+    return group if any(c.id == candidate.id for c in group) else [candidate, *group]
+
+
+def taken_by_group(history: History, group: list[Candidate]) -> tuple[set[str], set[str]]:
+    """Employers and e-mail addresses that another candidate of the same mailbox already applied to."""
+    ids = {c.id for c in group}
+    entries = [e for e in history.entries.values() if e["candidate"] in ids and e.get("status") in ("selected", "applied")]
+    return {employer_key(e.get("employer", "")) for e in entries}, {(e.get("email") or "").lower() for e in entries if e.get("email")}
 
 
 def priority_sent_today(candidate: Candidate, today: date) -> int:
@@ -357,6 +374,13 @@ def process_candidate(candidate: Candidate, history: History, writer, jobs: JobS
     if left_today <= 0:
         log(f"auto: {candidate.id}: daily limit reached")
         return []
+    group = mailbox_group(candidate)
+    if len(group) > 1:
+        mailbox_left = settings["max_per_mailbox_per_day"] - sum(sent_today(c, today) for c in group)
+        if mailbox_left <= 0:
+            log(f"auto: {candidate.id}: daily limit of the shared mailbox reached")
+            return []
+        left_today = min(left_today, mailbox_left)
     to_send = min(left_today, settings["max_per_run"])
     problems = []
     done = 0
@@ -366,6 +390,12 @@ def process_candidate(candidate: Candidate, history: History, writer, jobs: JobS
         room = max(0, settings["max_priority_per_day"] - priority_sent_today(candidate, today))
         if approved:
             log(f"auto: {candidate.id}: {len(approved)} approved priority application(s), up to {min(room, to_send)} sent first in this run")
+        if len(group) > 1:
+            group_employers, group_emails = taken_by_group(history, group)
+            for target in [t for t in approved if (t.email or "").lower() in group_emails or employer_key(t.employer) in group_employers]:
+                priority.set_state(target, ERROR, "une autre candidate de la même boîte mail a déjà postulé ici")
+                log(f"auto: {candidate.id} | priority | {target.employer}: skipped, another candidate of the same mailbox already applied there")
+            approved = priority.approved(candidate.id)
         for target in approved[:min(to_send, room)]:
             label = f"auto: {candidate.id} | priority | {target.employer}"
             if done:
@@ -423,7 +453,7 @@ def check_replies(candidates: list[Candidate], settings: dict, env: dict[str, st
             log(f"replies: {candidate.id}: Sent folder not checked ({type(error).__name__}: {error})")
         known_ids = store.seen_replies(candidate.id)
         try:
-            replies = fetch_replies(candidate, password, reply_applications(candidate), known_ids, today)
+            replies = fetch_replies(candidate, password, reply_applications(candidate), known_ids, today, shared=len(mailbox_group(candidate)) > 1)
         except Exception as error:
             log(f"replies: {candidate.id}: {type(error).__name__}: {error}")
             continue
