@@ -12,6 +12,7 @@ Architecture : [ARCHITECTURE.md](ARCHITECTURE.md). Chaque étape a sa branche `s
 | 5 | Transfert des réponses et suivi des statuts | `step-5-replies` | ✅ en production |
 | 6 | Liste prioritaire relue avant l'envoi, lettres plus soignées | `step-6-priority` | ✅ en production |
 | 7 | Nouveau design (maquettes Claude Design), app en français | `step-7-design` | ✅ en production |
+| 8 | Boîte mail partagée entre plusieurs candidates | `step-8-shared-mailbox` | ✅ en production |
 
 Reporté : IA pour les lettres, React, Postgres, paiement.
 
@@ -143,6 +144,16 @@ Maquettes : canevas Claude Design « ausbildung-bot – maquettes » (tableau de
 - [x] 23.11 : l'app passe à **https://candidatures.registsafack.duckdns.org** (nom DuckDNS sans faute de frappe, nouveau certificat Let's Encrypt) ; l'ancienne adresse regisafack redirige vers la nouvelle en gardant la page. Le nom regisafack reste réservé dans DuckDNS. SSH : `ssh -p 2222 -i …\oracle.key ubuntu@registsafack.duckdns.org`
 - [x] 23.11 : Caritas en Bavière pour Tracy (idée d'un collaborateur). La plupart des Caritas bavaroises ne prennent les candidatures que par portail ou téléphone : 7 contacts par mail vérifiés (Augsburg, Donaustauf, 2 écoles de Caritas München, Dachau, 2 maisons à Würzburg), approuvés sans relecture à ta demande ; 5 portails à faire à la main (München, Regensburg, Eichstätt, Bamberg, Passau). Au plus 5 prioritaires par jour, le reste pour les offres normales. À refaire pour Nelie quand sa boîte mail existera
 - [x] 26.11 : tri des réponses corrigé (invitation ou refus sous condition = « à lire », « anderweitig » seulement dans « anderweitig vergeben/besetzt », échecs de livraison = « à lire »), testé sur les 43 réponses stockées puis déployé ; 4 réponses reclassées (école Caritas München, Krefeld, Cellitinnen, échec Christophorus)
+
+## Étape 8 : boîte mail partagée
+
+Explications : `docs/etape-8-boite-partagee.pdf`.
+
+- [x] Réponses rattachées au mail exact (Message-ID repris dans In-Reply-To / References, ou cité dans un avis d'échec) ; dans une boîte partagée, une réponse non rattachée n'est gardée que si elle nomme la candidate
+- [x] Jamais deux candidates d'une même boîte chez le même employeur (prioritaires bloquées avec une note) ; au plus 30 envois par jour pour la boîte
+- [x] L'app indique « Boîte partagée avec … »
+- [x] 303 tests ; essai à blanc sur les vraies boîtes de Tracy et Ela-Vanique (aucune régression, 2 rattachements corrigés, 4 anciens avis d'échec reconnus) ; déployé le 26.11 (ton accord)
+- [ ] Pour chaque nouvelle candidate : mettre l'adresse commune et le même mot de passe d'application dans sa fiche
 
 ## Journal
 
