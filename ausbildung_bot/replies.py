@@ -255,7 +255,7 @@ def forward_intro(candidate: Candidate, reply: Reply) -> tuple[str, str]:
         f"Application: {about}",
         f"Type: {kind_label(reply.kind)}",
         "",
-        "The original e-mail, with its attachments, is attached. Answer from the candidate's mailbox so the employer sees the right sender.",
+        "The employer's e-mail is below; its files and the full original (.eml) are attached. Answer from the candidate's mailbox so the employer sees the right sender.",
     ])
     return subject, body
 

@@ -1,4 +1,5 @@
 import email
+import html
 import imaplib
 from email import policy
 from email.header import decode_header, make_header
@@ -77,10 +78,53 @@ def build_text_message(sender: str, recipient: str, subject: str, body: str) -> 
     return message
 
 
+def _part_text(part) -> str:
+    try:
+        return part.get_content()
+    except (LookupError, UnicodeDecodeError):
+        return (part.get_payload(decode=True) or b"").decode("utf-8", "replace")
+
+
+def html_to_text(markup: str) -> str:
+    markup = re.sub(r"(?is)<(head|style|script)\b.*?</\1>", "", markup)
+    markup = re.sub(r"(?i)<br\s*/?>|</(p|div|tr|li|h[1-6]|table|blockquote)>", "\n", markup)
+    text = html.unescape(re.sub(r"<[^>]+>", "", markup)).replace("\xa0", " ")
+    lines = [" ".join(line.split()) for line in text.splitlines()]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
+def readable_text(message: email.message.EmailMessage) -> str:
+    """The body of an e-mail as plain, decoded text (the HTML part turned into text when there is no plain part)."""
+    part = message.get_body(preferencelist=("plain", "html"))
+    if part is None:
+        return ""
+    text = _part_text(part)
+    return html_to_text(text) if part.get_content_type() == "text/html" else text.strip()
+
+
+def _files(message: email.message.EmailMessage) -> list[tuple[str, bytes, str]]:
+    """The attached files of an e-mail, without the inline images of its HTML layout."""
+    files = []
+    for part in message.walk():
+        name = part.get_filename()
+        if not name or part.is_multipart() or (part.get_content_maintype() == "image" and part.get("Content-ID")):
+            continue
+        files.append((name, part.get_payload(decode=True) or b"", part.get_content_type()))
+    return files
+
+
 def build_forward(sender: str, recipient: str, subject: str, intro: str, original: bytes) -> EmailMessage:
-    message = build_text_message(sender, recipient, subject, intro)
+    """Forward an employer's reply so any webmail shows it: its decoded text in the body, its files attached as files,
+    and the untouched original as an .eml file (not as an embedded message, which Yahoo shows undecoded)."""
+    parsed = email.message_from_bytes(original, policy=policy.default)
+    header = [f"Subject: {parsed.get('Subject', '')}", f"From: {parsed.get('From', '')}", f"Date: {parsed.get('Date', '')}"]
+    body = "\n".join([intro, "", "-" * 25 + " Original message " + "-" * 25, *header, "", readable_text(parsed) or "(no text: see the attached original)"])
+    message = build_text_message(sender, recipient, subject, body)
     message.policy = policy.default
-    message.add_attachment(email.message_from_bytes(original, policy=policy.default))
+    for name, data, content_type in _files(parsed):
+        maintype, _, subtype = content_type.partition("/")
+        message.add_attachment(data, maintype=maintype or "application", subtype=subtype or "octet-stream", filename=name)
+    message.add_attachment(original, maintype="application", subtype="octet-stream", filename="original-message.eml")
     message.policy = HEADER_POLICY
     return message
 

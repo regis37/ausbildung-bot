@@ -76,3 +76,67 @@ def test_connect_retries_once_on_dns_error(monkeypatch):
     monkeypatch.setattr(mail.smtplib, "SMTP_SSL", lambda *a, **k: (_ for _ in ()).throw(socket.gaierror(11001, "down")))
     with pytest.raises(socket.gaierror):
         mail._connect("smtp.example.org", 465, True, None, pause_seconds=0)
+
+
+QP_REPLY = (
+    b"From: Ausbildung <ausbildung@klinik.example>\r\n"
+    b"To: tracy@example.org\r\n"
+    b"Subject: AW: Bewerbung\r\n"
+    b"Date: Mon, 30 Nov 2026 16:39:00 +0100\r\n"
+    b"MIME-Version: 1.0\r\n"
+    b'Content-Type: multipart/mixed; boundary="b1"\r\n\r\n'
+    b"--b1\r\n"
+    b'Content-Type: text/plain; charset="utf-8"\r\n'
+    b"Content-Transfer-Encoding: quoted-printable\r\n\r\n"
+    b"vielen Dank f=C3=BCr Ihre Bewerbung und das damit zum Ausdruck gebrachte=20\r\n"
+    b"Interesse an einem Ausbildungsplatz zur Pflegefachfrau /zum Pflegefachman=\r\n"
+    b"n.\r\n\r\n"
+    b"--b1\r\n"
+    b'Content-Type: application/pdf; name="Einladung.pdf"\r\n'
+    b'Content-Disposition: attachment; filename="Einladung.pdf"\r\n'
+    b"Content-Transfer-Encoding: base64\r\n\r\n"
+    b"JVBERi0xLjQK\r\n"
+    b"--b1--\r\n"
+)
+
+HTML_REPLY = (
+    b"From: jobs@firma.example\r\nTo: ela@example.org\r\nSubject: Absage\r\nMIME-Version: 1.0\r\n"
+    b'Content-Type: multipart/related; boundary="b2"\r\n\r\n'
+    b"--b2\r\n"
+    b'Content-Type: text/html; charset="utf-8"\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n'
+    b"<html><head><style>p {width:100%}</style></head><body><p>Hallo Zebaze,</p><p>leider m=C3=BCssen wir=\r\n"
+    b" Ihnen absagen &amp; w=C3=BCnschen<br>alles Gute.</p></body></html>\r\n"
+    b"--b2\r\n"
+    b'Content-Type: image/png; name="logo.png"\r\nContent-ID: <logo>\r\nContent-Disposition: inline; filename="logo.png"\r\n'
+    b"Content-Transfer-Encoding: base64\r\n\r\niVBORw0KGgo=\r\n"
+    b"--b2--\r\n"
+)
+
+
+def _parts(message):
+    import email
+    from email import policy
+    parsed = email.message_from_bytes(bytes(message), policy=policy.default)
+    body = parsed.get_body(preferencelist=("plain",)).get_content()
+    files = {part.get_filename(): part for part in parsed.iter_attachments()}
+    return parsed, body, files
+
+
+def test_forward_shows_the_decoded_text_and_attaches_files():
+    message = mail.build_forward("tracy@example.org", "regis@example.org", "[Rejection] Tracy", "Reply received by Tracy.", QP_REPLY)
+    parsed, body, files = _parts(message)
+    assert "vielen Dank für Ihre Bewerbung und das damit zum Ausdruck gebrachte \nInteresse an einem" in body
+    assert "zum Pflegefachmann." in body and "=C3" not in body and "=20" not in body
+    assert "Subject: AW: Bewerbung" in body and "From: Ausbildung <ausbildung@klinik.example>" in body
+    assert files["Einladung.pdf"].get_content() == b"%PDF-1.4\n"
+    assert files["original-message.eml"].get_content_type() == "application/octet-stream"
+    assert files["original-message.eml"].get_content() == QP_REPLY
+    assert not any(part.get_content_type() == "message/rfc822" for part in parsed.walk())
+
+
+def test_forward_turns_an_html_only_reply_into_text_without_layout_images():
+    message = mail.build_forward("ela@example.org", "regis@example.org", "[Rejection] Ela", "Reply received.", HTML_REPLY)
+    _, body, files = _parts(message)
+    assert "Hallo Zebaze," in body and "leider müssen wir Ihnen absagen & wünschen\nalles Gute." in body
+    assert "width" not in body and "<p>" not in body
+    assert set(files) == {"original-message.eml"}

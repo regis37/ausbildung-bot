@@ -88,9 +88,9 @@ def test_reply_is_forwarded_once_with_the_original_attached(replies_setup):
     run(candidate)
     forward, notice = sent
     assert forward["To"] == "family@example.org" and forward["Subject"] == "[Invitation] Maria Test: Einladung"
-    attached = [part for part in forward.iter_attachments()]
-    assert attached[0].get_content_type() == "message/rfc822"
-    assert attached[0].get_content()["Message-ID"] == "<m1@klinik.de>"
+    attached = {part.get_filename(): part for part in forward.iter_attachments()}
+    assert b"Message-ID: <m1@klinik.de>" in attached["original-message.eml"].get_content()
+    assert "Einladung" in forward.get_body(preferencelist=("plain",)).get_content()
     assert notice["To"] == "me@example.org" and "Invitation" in notice["Subject"]
     status = store.status("test-maria", "r1")
     assert status["reply_kind"] == "invitation" and status["outcome"] == "interview" and status["outcome_by"] == "reply"
