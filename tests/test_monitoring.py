@@ -85,3 +85,11 @@ def test_reply_from_a_subdomain_matches_the_application(tmp_path):
     from ausbildung_bot.replies import Application, match_application
     known = [Application(tmp_path, "gabriele.prinz@krefeld.de", "Stadt Krefeld", "")]
     assert match_application("katrin.holz+x@karriere.krefeld.de", "Fehlende Unterlagen", "me@gmail.com", known) == (True, known[0])
+
+
+def test_dashboard_shows_the_daily_limit_of_the_config():
+    import yaml
+    from ausbildung_bot.config import CONFIG_DIR
+    from ausbildung_bot.web import views
+    configured = yaml.safe_load((CONFIG_DIR / "automation.yaml").read_text(encoding="utf-8"))["daily_limit"]
+    assert views.daily_limit() == configured

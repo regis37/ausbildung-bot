@@ -3,7 +3,9 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from ..config import Candidate
+import yaml
+
+from ..config import CONFIG_DIR, Candidate
 from ..reply_kinds import AUTOMATIC_KINDS, OUTCOMES
 from ..sent import sent_applications
 from ..services.access import Ownership
@@ -13,7 +15,16 @@ from ..storage import Storage
 
 LOG_TAIL_LINES = 400
 LOG_LINES_SHOWN = 30
-DAILY_LIMIT = 10
+DAILY_LIMIT = 10  # used when config/automation.yaml does not set one, as in auto.py
+
+
+def daily_limit() -> int:
+    """The daily limit the bot really applies, read from config/automation.yaml."""
+    try:
+        data = yaml.safe_load((CONFIG_DIR / "automation.yaml").read_text(encoding="utf-8")) or {}
+        return int(data.get("daily_limit") or DAILY_LIMIT)
+    except (OSError, ValueError, TypeError, yaml.YAMLError):
+        return DAILY_LIMIT
 KIND_LABELS = {"invitation": "Invitation", "rejection": "Refus", "acknowledgement": "Accusé de réception", "out_of_office": "Absence", "other": "À lire"}
 OUTCOME_LABELS = {"": "-", "interview": "entretien", "rejected": "refusée", "offer": "offre", "accepted": "acceptée", "withdrawn": "retirée"}
 DOMAIN_LABELS = {"nursing": "Soins", "metal": "Métallurgie"}
@@ -56,7 +67,7 @@ def candidate_summary(store: Storage, candidate: Candidate, ownership: Ownership
         "created_by": names.get(ownership.created_by, "") if ownership else "",
         "sent": len(sent),
         "today": sum(1 for s in statuses.values() if s.get("state") in ("sent", "sending") and str(s.get("sent_at", "")).startswith(today)),
-        "daily_limit": DAILY_LIMIT,
+        "daily_limit": daily_limit(),
         "replies": sum(1 for s in sent if s.get("reply_at") and reply_kind(s) not in AUTOMATIC_KINDS),
         "automatic_replies": sum(1 for s in sent if s.get("reply_at") and reply_kind(s) in AUTOMATIC_KINDS),
         "interviews": sum(1 for s in sent if s.get("outcome") == "interview"),
