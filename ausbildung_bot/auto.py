@@ -360,6 +360,10 @@ def run_auto(candidates: list[Candidate], history: History, dry_run: bool = Fals
     return 1 if failures else 0
 
 
+# Errors that mean the mailbox itself refuses us (wrong app password, blocked account): retrying other offers cannot help.
+MAILBOX_REFUSED = (smtplib.SMTPAuthenticationError, smtplib.SMTPServerDisconnected, smtplib.SMTPConnectError)
+
+
 def process_candidate(candidate: Candidate, history: History, writer, jobs: JobSearchClient, settings: dict, env: dict[str, str], dry_run: bool, today: date) -> list[str]:
     sender = (candidate.mailbox or {}).get("address")
     if not sender or (not dry_run and not env.get(password_key(candidate.id))):
@@ -405,6 +409,9 @@ def process_candidate(candidate: Candidate, history: History, writer, jobs: JobS
             except Exception as error:
                 problems.append(f"{target.employer}: {type(error).__name__}: {error}")
                 log(f"{label}: ERROR {type(error).__name__}: {error}")
+                if isinstance(error, MAILBOX_REFUSED):
+                    log(f"auto: {candidate.id}: the mailbox refused the connection, nothing more tried in this run")
+                    return problems
                 continue
             log(f"{label}: {message}")
             if sent or dry_run and message.startswith("dry run"):
@@ -425,6 +432,10 @@ def process_candidate(candidate: Candidate, history: History, writer, jobs: JobS
         except Exception as error:
             problems.append(f"{entry.get('employer', '')}: {type(error).__name__}: {error}")
             log(f"{label}: ERROR {type(error).__name__}: {error}")
+            if isinstance(error, MAILBOX_REFUSED):
+                # every further offer would fail the same way: stop, so the provider does not see a burst of failed logins
+                log(f"auto: {candidate.id}: the mailbox refused the connection, nothing more tried in this run")
+                return problems
             continue
         finally:
             history.save()

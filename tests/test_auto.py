@@ -233,6 +233,37 @@ def test_one_run_sends_at_most_max_per_run_with_pauses(tmp_path, monkeypatch):
     assert len(pauses) == 3 and all(60 <= p <= 180 for p in pauses)
 
 
+def test_a_refused_mailbox_stops_the_run_after_one_try(tmp_path, monkeypatch):
+    import smtplib
+    history = make_history(tmp_path, *({"refnr": f"r{n}", "employer": f"E{n}", "email": f"e{n}@x.de"} for n in range(8)))
+    tried = []
+
+    def refused(entry, *args):
+        tried.append(entry["refnr"])
+        raise smtplib.SMTPServerDisconnected("Connection unexpectedly closed")
+
+    monkeypatch.setattr(auto, "LOG_FILE", tmp_path / "auto.log")
+    monkeypatch.setattr(auto, "apply_to", refused)
+    monkeypatch.setattr(auto.time, "sleep", lambda seconds: None)
+    problems = auto.process_candidate(make_candidate(), history, WRITER, JOBS(), SETTINGS | {"max_per_run": 4}, {"MAIL_PASSWORD_TEST_MARIA": "x"}, False, TODAY)
+    assert len(tried) == 1 and len(problems) == 1
+    assert "the mailbox refused the connection" in (tmp_path / "auto.log").read_text(encoding="utf-8")
+
+
+def test_other_errors_still_try_the_next_offer(tmp_path, monkeypatch):
+    history = make_history(tmp_path, *({"refnr": f"r{n}", "employer": f"E{n}", "email": f"e{n}@x.de"} for n in range(3)))
+    tried = []
+
+    def bad_offer(entry, *args):
+        tried.append(entry["refnr"])
+        raise ValueError("broken ad")
+
+    monkeypatch.setattr(auto, "LOG_FILE", tmp_path / "auto.log")
+    monkeypatch.setattr(auto, "apply_to", bad_offer)
+    auto.process_candidate(make_candidate(), history, WRITER, JOBS(), SETTINGS | {"max_per_run": 4}, {"MAIL_PASSWORD_TEST_MARIA": "x"}, False, TODAY)
+    assert len(tried) == 3
+
+
 def test_occupation_from_job_board_label_when_title_is_generic():
     from ausbildung_bot.templates import build_letter
     offer = {"title": "Azubi 2027 gesucht: Werde Teil unseres Teams!", "employer": "Residenz", "occupation": "Pflegefachmann/-frau (Ausbildung)", "start": "01.09.2027"}

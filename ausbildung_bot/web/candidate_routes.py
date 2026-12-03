@@ -1,3 +1,5 @@
+import re
+
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
@@ -15,6 +17,7 @@ from .routes import page
 
 router = APIRouter()
 connection_limiter = auth.RateLimiter(limit=5, window_seconds=600)
+APP_PASSWORD_PROVIDERS = ("gmail", "yahoo")
 FORM_FIELDS = ("first_name", "last_name", "full_name", "domain", "german_level", "earliest_start", "status", "phone", "address", "city", "mailbox_provider", "mailbox_address", "forward_to", "excluded_keywords")
 
 
@@ -103,15 +106,35 @@ def toggle_auto(request: Request, candidate_id: str, enabled: str = Form("0"), c
         missing = [name for name, ok in profiles.readiness(store(), candidate_id, profile, has_password(store(), candidate_id)).items() if not ok]
         if missing:
             return RedirectResponse(f"/candidates/{candidate_id}?notice=missing", status_code=303)
+        if not mailbox_tested(candidate_id):
+            return RedirectResponse(f"/candidates/{candidate_id}?notice=test_needed", status_code=303)
     profiles.set_auto_apply(store(), candidate_id, enabled == "1")
     audit.record(auth.connection(), user.id, "auto_on" if enabled == "1" else "auto_off", candidate_id)
     return RedirectResponse(f"/candidates/{candidate_id}", status_code=303)
 
 
+def mailbox_tested(candidate_id: str) -> bool:
+    """False while the mailbox password was changed in the app and no connection test has succeeded since."""
+    row = auth.connection().execute(
+        "SELECT action FROM audit_log WHERE target = ? AND action IN ('mail_password_set', 'mail_test_ok', 'mail_test_failed') ORDER BY id DESC LIMIT 1",
+        (candidate_id,),
+    ).fetchone()
+    return row is None or row[0] == "mail_test_ok"
+
+
+def looks_like_app_password(provider: str, password: str) -> bool:
+    """Gmail and Yahoo app passwords are 16 letters; the account's normal password is refused by their mail servers."""
+    if provider not in APP_PASSWORD_PROVIDERS:
+        return True
+    return re.fullmatch(r"[A-Za-z]{16}", "".join(password.split())) is not None
+
+
 @router.post("/candidates/{candidate_id}/password")
 def set_password(request: Request, candidate_id: str, password: str = Form(""), csrf: str = Form(""), user: User = Depends(auth.require_user)):
-    accessible(user, candidate_id)
+    profile = accessible(user, candidate_id)
     auth.check_csrf(request, csrf)
+    if not looks_like_app_password((profile.get("mailbox") or {}).get("provider") or "", password):
+        return RedirectResponse(f"/candidates/{candidate_id}?notice=password_not_app", status_code=303)
     try:
         MailSecrets(store()).set(candidate_id, password, user.id)
     except ValueError:

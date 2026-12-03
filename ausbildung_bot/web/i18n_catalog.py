@@ -241,6 +241,14 @@ _ENTRIES: dict[str, tuple[str, str]] = {
     "Mot de passe invalide.": ("Invalid password.", "Ungültiges Passwort."),
     "La connexion à la boîte mail fonctionne.": ("The connection to the mailbox works.", "Die Verbindung zum Postfach funktioniert."),
     "La boîte mail a refusé la connexion : vérifie l'adresse, le fournisseur et le mot de passe d'application.": ("The mailbox refused the login: check the address, the provider and the app password.", "Das Postfach hat die Anmeldung abgelehnt: prüfe Adresse, Anbieter und App-Passwort."),
+    "Ce n'est pas un mot de passe d'application : chez Gmail et Yahoo, il fait 16 lettres et se crée dans les réglages de sécurité du compte (Gmail : myaccount.google.com/apppasswords, après la validation en deux étapes). Le mot de passe normal du compte est refusé.": (
+        "This is not an app password: at Gmail and Yahoo it has 16 letters and is created in the account's security settings (Gmail: myaccount.google.com/apppasswords, after 2-step verification). The account's normal password is refused.",
+        "Das ist kein App-Passwort: Bei Gmail und Yahoo hat es 16 Buchstaben und wird in den Sicherheitseinstellungen des Kontos erstellt (Gmail: myaccount.google.com/apppasswords, nach der Bestätigung in zwei Schritten). Das normale Passwort des Kontos wird abgelehnt.",
+    ),
+    "Teste d'abord la connexion à la boîte mail : l'envoi automatique ne s'active qu'après un test réussi.": (
+        "Test the mailbox login first: automatic sending can only be switched on after a successful test.",
+        "Teste zuerst die Anmeldung am Postfach: Der automatische Versand lässt sich erst nach einem erfolgreichen Test einschalten.",
+    ),
     "Renseigne d'abord l'adresse, le fournisseur et le mot de passe d'application.": ("Set the address, the provider and the app password first.", "Trage zuerst Adresse, Anbieter und App-Passwort ein."),
     "Trop de tests, réessaie dans 10 minutes.": ("Too many tests, try again in 10 minutes.", "Zu viele Tests, versuche es in 10 Minuten erneut."),
     "Tape exactement l'identifiant de la candidate pour la supprimer.": ("Type the candidate id exactly to delete her.", "Gib die Kennung der Kandidatin genau ein, um sie zu löschen."),

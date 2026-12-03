@@ -117,14 +117,46 @@ def test_auto_apply_needs_everything_ready(setup, monkeypatch):
     (store.root / "documents" / "doe-jane" / "01_Lebenslauf.pdf").write_bytes(b"%PDF-1.4")
     (store.root / "templates").mkdir(exist_ok=True)
     (store.root / "templates" / "doe-jane.yaml").write_text("subject: x\n", encoding="utf-8")
-    member.post("/candidates/doe-jane/auto", data={"enabled": "1", "csrf": csrf})
-    assert yaml.safe_load((store.candidates_dir / "doe-jane.yaml").read_text(encoding="utf-8"))["auto_apply"] is True
-    assert [c.id for c in store.candidates() if c.profile.get("auto_apply")] == ["doe-jane"]
+    response = member.post("/candidates/doe-jane/auto", data={"enabled": "1", "csrf": csrf})
+    assert response.headers["location"].endswith("notice=test_needed")
+    assert yaml.safe_load((store.candidates_dir / "doe-jane.yaml").read_text(encoding="utf-8"))["auto_apply"] is False
 
     calls = []
     monkeypatch.setattr(candidate_routes, "check_login", lambda *args: calls.append(args))
     assert member.post("/candidates/doe-jane/test-mail", data={"csrf": csrf}).headers["location"].endswith("notice=test_ok")
     assert calls == [("gmail", "jane@gmail.com", "abcdefghijklmnop")]
+    member.post("/candidates/doe-jane/auto", data={"enabled": "1", "csrf": csrf})
+    assert yaml.safe_load((store.candidates_dir / "doe-jane.yaml").read_text(encoding="utf-8"))["auto_apply"] is True
+    assert [c.id for c in store.candidates() if c.profile.get("auto_apply")] == ["doe-jane"]
+
+
+def test_auto_apply_stays_off_after_a_failed_mail_test(setup, monkeypatch):
+    app, users, store = setup
+    member, csrf = login(app, users, "member@example.org")
+    create(member, csrf)
+    member.post("/candidates/doe-jane/password", data={"password": "abcdefghijklmnop", "csrf": csrf})
+    (store.root / "documents" / "doe-jane" / "01_Lebenslauf.pdf").write_bytes(b"%PDF-1.4")
+    (store.root / "templates").mkdir(exist_ok=True)
+    (store.root / "templates" / "doe-jane.yaml").write_text("subject: x\n", encoding="utf-8")
+
+    def refused(*args):
+        raise OSError("Connection unexpectedly closed")
+
+    monkeypatch.setattr(candidate_routes, "check_login", refused)
+    assert member.post("/candidates/doe-jane/test-mail", data={"csrf": csrf}).headers["location"].endswith("notice=test_failed")
+    assert member.post("/candidates/doe-jane/auto", data={"enabled": "1", "csrf": csrf}).headers["location"].endswith("notice=test_needed")
+    assert yaml.safe_load((store.candidates_dir / "doe-jane.yaml").read_text(encoding="utf-8"))["auto_apply"] is False
+
+
+def test_gmail_password_must_look_like_an_app_password(setup):
+    app, users, store = setup
+    member, csrf = login(app, users, "member@example.org")
+    create(member, csrf)
+    response = member.post("/candidates/doe-jane/password", data={"password": "myusualgooglepassword23", "csrf": csrf})
+    assert response.headers["location"].endswith("notice=password_not_app")
+    assert MailSecrets(store).info("doe-jane") is None
+    response = member.post("/candidates/doe-jane/password", data={"password": "abcd efgh ijkl mnop", "csrf": csrf})
+    assert response.headers["location"].endswith("notice=password_saved")
 
 
 def test_admin_deletes_everything_of_a_candidate(setup):
