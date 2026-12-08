@@ -189,3 +189,13 @@ def test_todos_list_drafts_portals_replies_and_blockers():
     assert [i.tone for i in items] == ["review", "action", "action", "bad"]
     assert items[0].label == "3 brouillon(s)" and items[0].href == "/candidates/maria?tab=priority"
     assert "boîte mail" in items[-1].text
+
+
+def test_browser_tab_icon_is_public_and_cached(app):
+    client = TestClient(app, follow_redirects=False)
+    for path, kind in (("/favicon.ico", "image/x-icon"), ("/favicon.svg", "image/svg+xml"), ("/apple-touch-icon.png", "image/png")):
+        response = client.get(path)
+        assert response.status_code == 200 and response.headers["content-type"].startswith(kind)
+        assert response.headers["cache-control"] == "public, max-age=604800"
+    page = client.get("/login").text
+    assert 'rel="icon" href="/favicon.svg"' in page and 'rel="apple-touch-icon"' in page

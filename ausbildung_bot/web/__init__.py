@@ -1,5 +1,7 @@
+from pathlib import Path
+
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
 from .. import storage
 from ..storage import SqliteStorage
@@ -9,6 +11,20 @@ from .document_routes import router as document_router
 from .priority_routes import router as priority_router
 from .template_routes import router as template_router
 from .routes import router
+
+STATIC_DIR = Path(__file__).parent / "static"
+# The browser tab icon: public (browsers ask for it before login) and cacheable, unlike the pages.
+ICONS = {
+    "/favicon.ico": ("favicon.ico", "image/x-icon"),
+    "/favicon.svg": ("favicon.svg", "image/svg+xml"),
+    "/apple-touch-icon.png": ("apple-touch-icon.png", "image/png"),
+}
+
+
+def _icon_route(name: str, media_type: str):
+    def icon():
+        return FileResponse(STATIC_DIR / name, media_type=media_type, headers={"Cache-Control": "public, max-age=604800"})
+    return icon
 
 
 def create_app() -> FastAPI:
@@ -20,6 +36,8 @@ def create_app() -> FastAPI:
     app.include_router(priority_router)
     app.include_router(template_router)
     app.include_router(router)
+    for path, (name, media_type) in ICONS.items():
+        app.add_api_route(path, _icon_route(name, media_type), methods=["GET"], include_in_schema=False)
 
     @app.middleware("http")
     async def language(request: Request, call_next):
