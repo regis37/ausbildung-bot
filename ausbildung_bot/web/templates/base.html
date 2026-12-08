@@ -30,7 +30,7 @@
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
   .topbar { background: var(--surface); border-bottom: 1px solid var(--line); }
-  .topbar-inner { max-width: 1160px; margin: 0 auto; padding: 8px 24px; min-height: 64px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+  .topbar-inner { max-width: 1360px; margin: 0 auto; padding: 8px 24px; min-height: 64px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
   .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
   .brand-mark { width: 32px; height: 32px; border-radius: 8px; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; font: 700 16px var(--heading); }
   .brand-name { font: 700 18px var(--heading); }
@@ -43,7 +43,7 @@
   .langs a { min-width: 36px; min-height: 32px; padding: 0 8px; display: flex; align-items: center; justify-content: center; border-radius: 6px; color: var(--ink-2); text-decoration: none; font-size: 13px; font-weight: 600; }
   .langs a[aria-current="true"] { background: var(--primary); color: #fff; }
 
-  main { max-width: 1160px; margin: 0 auto; padding: 28px 24px 64px; display: flex; flex-direction: column; gap: 24px; }
+  main { max-width: 1360px; margin: 0 auto; padding: 28px 24px 64px; display: flex; flex-direction: column; gap: 24px; }
   .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
   .page-head p { margin: 4px 0 0; color: var(--muted); }
   .breadcrumb { font-size: 14px; color: var(--muted); }
@@ -93,6 +93,10 @@
   .btn-soft { background: var(--primary-soft); border-color: var(--primary-soft); color: var(--primary-dark); font-weight: 600; }
   .btn-danger { color: var(--bad); }
   .btn-sm { min-height: 36px; padding: 0 12px; border-radius: 8px; font-size: 14px; }
+  .btn-test { background: var(--ok-soft); border-color: var(--ok-dot); color: var(--ok); font-weight: 600; }
+  .btn-test:hover { background: var(--ok-dot); border-color: var(--ok-dot); color: #fff; }
+  td .btn { white-space: nowrap; overflow-wrap: normal; }
+  .test-box { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--line); }
   .btn-quiet { border-color: transparent; background: transparent; color: var(--bad); }
   .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .btn-col { display: flex; flex-direction: column; gap: 8px; }

@@ -226,6 +226,7 @@ _ENTRIES: dict[str, tuple[str, str]] = {
     "Remplacer le mot de passe d'application (16 lettres, paramètres de validation en deux étapes)": ("Replace the app password (16 letters, from the 2-step verification settings)", "App-Passwort ersetzen (16 Buchstaben, aus den Einstellungen der Bestätigung in zwei Schritten)"),
     "Renseigner le mot de passe d'application (16 lettres, paramètres de validation en deux étapes)": ("Set the app password (16 letters, from the 2-step verification settings)", "App-Passwort eintragen (16 Buchstaben, aus den Einstellungen der Bestätigung in zwei Schritten)"),
     "Tester la connexion": ("Test the connection", "Verbindung testen"),
+    "Teste le mot de passe déjà enregistré (enregistre d'abord un nouveau mot de passe).": ("Tests the password already saved (save a new password first).", "Testet das bereits gespeicherte Passwort (zuerst ein neues Passwort speichern)."),
     "Une lettre-type existe.": ("A letter template exists.", "Eine Anschreiben-Vorlage ist vorhanden."),
     "Pas encore de lettre-type : l'envoi automatique en a besoin.": ("No letter template yet: automatic sending needs one.", "Noch keine Anschreiben-Vorlage: der automatische Versand braucht eine."),
     "Modifier et prévisualiser": ("Edit and preview", "Bearbeiten und Vorschau"),

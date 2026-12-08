@@ -241,9 +241,10 @@
         <input id="password" name="password" type="password" autocomplete="new-password" maxlength="200" required>
         <div class="form-actions" style="margin-top: 8px"><button class="btn btn-sm" type="submit">{{ _("Enregistrer") }}</button></div>
       </form>
-      <form method="post" action="/candidates/{{ cid }}/test-mail" style="margin-top: 8px">
+      <form class="test-box" method="post" action="/candidates/{{ cid }}/test-mail">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="btn btn-sm" type="submit">{{ _("Tester la connexion") }}</button>
+        <p class="muted small" style="margin: 0 0 8px">{{ _("Teste le mot de passe déjà enregistré (enregistre d'abord un nouveau mot de passe).") }}</p>
+        <button class="btn btn-sm btn-test" type="submit">{{ _("Tester la connexion") }}</button>
       </form>
     </section>
 
