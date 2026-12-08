@@ -16,15 +16,38 @@ from ..storage import Storage
 LOG_TAIL_LINES = 400
 LOG_LINES_SHOWN = 30
 DAILY_LIMIT = 10  # used when config/automation.yaml does not set one, as in auto.py
+MAILBOX_LIMIT = 30  # same default as auto.py
+
+
+def _setting(key: str, default: int) -> int:
+    try:
+        data = yaml.safe_load((CONFIG_DIR / "automation.yaml").read_text(encoding="utf-8")) or {}
+        return int(data.get(key) or default)
+    except (OSError, ValueError, TypeError, yaml.YAMLError):
+        return default
 
 
 def daily_limit() -> int:
-    """The daily limit the bot really applies, read from config/automation.yaml."""
-    try:
-        data = yaml.safe_load((CONFIG_DIR / "automation.yaml").read_text(encoding="utf-8")) or {}
-        return int(data.get("daily_limit") or DAILY_LIMIT)
-    except (OSError, ValueError, TypeError, yaml.YAMLError):
-        return DAILY_LIMIT
+    """The daily limit per candidate the bot really applies, read from config/automation.yaml."""
+    return _setting("daily_limit", DAILY_LIMIT)
+
+
+def mailbox_limit() -> int:
+    """The daily total of a mailbox shared by several candidates."""
+    return _setting("max_per_mailbox_per_day", MAILBOX_LIMIT)
+
+
+def _sent_on(store: Storage, candidate_id: str, day: str) -> int:
+    return sum(1 for s in store.statuses(candidate_id).values() if s.get("state") in ("sent", "sending") and str(s.get("sent_at", "")).startswith(day))
+
+
+def mailbox_group(store: Storage, candidate: Candidate) -> list[Candidate]:
+    """The candidates sending from the same mailbox address as this one (only itself when the mailbox is its own)."""
+    address = ((candidate.mailbox or {}).get("address") or "").strip().lower()
+    if not address:
+        return [candidate]
+    group = [c for c in store.candidates() if ((c.mailbox or {}).get("address") or "").strip().lower() == address]
+    return group if any(c.id == candidate.id for c in group) else [candidate, *group]
 KIND_LABELS = {"invitation": "Invitation", "rejection": "Refus", "acknowledgement": "Accusé de réception", "out_of_office": "Absence", "other": "À lire"}
 OUTCOME_LABELS = {"": "-", "interview": "entretien", "rejected": "refusée", "offer": "offre", "accepted": "acceptée", "withdrawn": "retirée"}
 DOMAIN_LABELS = {"nursing": "Soins", "metal": "Métallurgie"}
@@ -58,7 +81,13 @@ def candidate_summary(store: Storage, candidate: Candidate, ownership: Ownership
     today = date.today().isoformat()
     priority = PriorityList.of(store)
     priority_states = Counter(t.state for t in priority.for_candidate(candidate.id)) if priority else Counter()
+    group = mailbox_group(store, candidate)
+    shared = len(group) > 1
     return {
+        "shared_mailbox": shared,
+        "mailbox_today": sum(_sent_on(store, c.id, today) for c in group) if shared else 0,
+        "mailbox_limit": mailbox_limit() if shared else 0,
+        "mailbox_names": [c.name.split()[0] for c in group if c.id != candidate.id] if shared else [],
         "candidate": candidate,
         "domain": DOMAIN_LABELS.get(candidate.domain, candidate.domain),
         "start": candidate.earliest_start.strftime("%d.%m.%Y") if candidate.earliest_start else "",

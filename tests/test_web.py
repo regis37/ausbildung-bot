@@ -199,3 +199,16 @@ def test_browser_tab_icon_is_public_and_cached(app):
         assert response.headers["cache-control"] == "public, max-age=604800"
     page = client.get("/login").text
     assert 'rel="icon" href="/favicon.svg"' in page and 'rel="apple-touch-icon"' in page
+
+
+def test_cards_of_a_shared_mailbox_show_its_daily_total(app, users, temporary_storage, tmp_path):
+    from datetime import date
+    for candidate_id, name in (("doe-jane", "Jane Doe"), ("roe-max", "Max Roe")):
+        (tmp_path / "candidates" / f"{candidate_id}.yaml").write_text(
+            f"name: {name}\ndomain: nursing\nauto_apply: true\nmailbox:\n  provider: gmail\n  address: team@gmail.com\n", encoding="utf-8")
+    temporary_storage.update_status("roe-max", "r9", state="sent", sent_at=f"{date.today().isoformat()}T08:00:00", recipient="b@klinik.de")
+    admin = client_for(app, users, "admin@example.org", role="admin", status="active")
+    page = admin.get("/").text
+    assert "Boîte commune aujourd&#39;hui" in page or "Boîte commune aujourd'hui" in page
+    from ausbildung_bot.web import views
+    assert f"1 / {views.mailbox_limit()}" in page and "boîte partagée avec Max" in page and "boîte partagée avec Jane" in page

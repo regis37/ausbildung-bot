@@ -245,6 +245,8 @@ _ENTRIES: dict[str, tuple[str, str]] = {
         "This is not an app password: at Gmail and Yahoo it has 16 letters and is created in the account's security settings (Gmail: myaccount.google.com/apppasswords, after 2-step verification). The account's normal password is refused.",
         "Das ist kein App-Passwort: Bei Gmail und Yahoo hat es 16 Buchstaben und wird in den Sicherheitseinstellungen des Kontos erstellt (Gmail: myaccount.google.com/apppasswords, nach der Bestätigung in zwei Schritten). Das normale Passwort des Kontos wird abgelehnt.",
     ),
+    "Boîte commune aujourd'hui": ("Shared mailbox today", "Gemeinsames Postfach heute"),
+    "dont {n} pour {name} · boîte partagée avec {names}": ("{n} of them for {name} · mailbox shared with {names}", "davon {n} für {name} · Postfach geteilt mit {names}"),
     "Teste d'abord la connexion à la boîte mail : l'envoi automatique ne s'active qu'après un test réussi.": (
         "Test the mailbox login first: automatic sending can only be switched on after a successful test.",
         "Teste zuerst die Anmeldung am Postfach: Der automatische Versand lässt sich erst nach einem erfolgreichen Test einschalten.",

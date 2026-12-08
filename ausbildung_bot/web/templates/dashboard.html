@@ -64,8 +64,14 @@
         <div class="mini"><div class="value">{{ s.rejections }}</div><div class="label">{{ _("refus") }}</div></div>
       </div>
       <div>
+        {% if s.shared_mailbox %}
+        <div class="between small muted"><span>{{ _("Boîte commune aujourd'hui") }}</span><span>{{ s.mailbox_today }} / {{ s.mailbox_limit }}</span></div>
+        <div class="bar" role="img" aria-label="{{ _("{n} sur {total} aujourd'hui", n=s.mailbox_today, total=s.mailbox_limit) }}"><span style="width: {{ [s.mailbox_today * 100 // s.mailbox_limit, 100] | min }}%"></span></div>
+        <div class="small muted" style="margin-top: 4px">{{ _("dont {n} pour {name} · boîte partagée avec {names}", n=s.today, name=s.candidate.name.split()[0], names=", ".join(s.mailbox_names)) }}</div>
+        {% else %}
         <div class="between small muted"><span>{{ _("Aujourd'hui") }}</span><span>{{ s.today }} / {{ s.daily_limit }}</span></div>
         <div class="bar" role="img" aria-label="{{ _("{n} sur {total} aujourd'hui", n=s.today, total=s.daily_limit) }}"><span style="width: {{ [s.today * 100 // s.daily_limit, 100] | min }}%"></span></div>
+        {% endif %}
       </div>
       {% endif %}
       {% if s.missing %}
