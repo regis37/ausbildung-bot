@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Réglages") }}{% endblock %}
+{% set messages = {
+  "saved": ("ok", "Réglages enregistrés : ils comptent dès le prochain passage du bot."),
+  "paused": ("warn", "Envoi en pause : plus aucune candidature ne part jusqu'à la reprise."),
+  "resumed": ("ok", "Envoi repris : le prochain passage enverra de nouveau."),
+} %}
+{% block content %}
+<section class="page-head"><div><h1>{{ _("Réglages") }}</h1><p>{{ _("Ce que le bot envoie et choisit. Chaque changement compte dès le prochain passage et est noté dans le journal.") }}</p></div></section>
+
+{% if notice in messages %}<div class="notice {{ messages[notice][0] }}" role="status">{{ _(messages[notice][1]) }}</div>{% endif %}
+{% for error in errors %}<div class="notice bad" role="alert">{{ _(error) }}</div>{% endfor %}
+
+<section class="card" aria-labelledby="pause-title">
+  <h2 id="pause-title">{{ _("Envoi automatique") }}</h2>
+  {% if paused %}
+  <p><strong class="warn">{{ _("En pause") }}</strong>{% if paused_note %} · <span class="muted">{{ paused_note }}</span>{% endif %}</p>
+  <p class="muted small">{{ _("Aucune candidature ne part. Les réponses des employeurs sont toujours relevées.") }}</p>
+  <form method="post" action="/admin/settings/resume">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn btn-primary" type="submit">{{ _("Reprendre l'envoi") }}</button>
+  </form>
+  {% else %}
+  <p><strong>{{ _("Actif") }}</strong> · <span class="muted">{{ _("Passages vers 08:30, 11:30, 15:30 et 20:00") }}</span></p>
+  <p class="muted small">{{ _("La pause arrête tout envoi pour toutes les candidates, par exemple si une boîte mail est bloquée.") }}</p>
+  <form method="post" action="/admin/settings/pause" class="btn-row" style="gap: 8px; align-items: end">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <span>
+      <label for="note">{{ _("Raison (facultatif)") }}</label>
+      <input id="note" name="note" maxlength="200" placeholder="{{ _('ex. Gmail a bloqué la boîte commune') }}">
+    </span>
+    <button class="btn" type="submit">{{ _("Mettre en pause") }}</button>
+  </form>
+  {% endif %}
+</section>
+
+<form method="post" action="/admin/settings" class="section">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section class="card" aria-labelledby="limits-title">
+    <h2 id="limits-title">{{ _("Limites et choix des offres") }}</h2>
+    {% for row in rows %}
+    {% set s = row.setting %}
+    <label for="{{ s.key }}">{{ _(s.label) }}</label>
+    <input id="{{ s.key }}" name="{{ s.key }}" type="number" min="{{ s.minimum }}" max="{{ s.maximum }}" step="1" value="{{ row.value }}" style="max-width: 140px" required>
+    <p class="muted small" style="margin-top: 4px">
+      {{ _(s.help) }}
+      {{ _("Entre {min} et {max}.", min=s.minimum, max=s.maximum) }}
+      {% if row.changed %}<strong>{{ _("Modifié ici") }}</strong> · {{ _("valeur du fichier : {value}", value=row.file_value) }}{% else %}{{ _("Valeur du fichier de configuration.") }}{% endif %}
+    </p>
+    {% endfor %}
+    <p class="muted small">{{ _("Envois par passage : {n} (s'ajuste tout seul pour que les 4 passages atteignent la limite du jour).", n=max_per_run) }}</p>
+    <p class="muted small">{{ _("Pour revenir à la valeur du fichier, remets le même nombre que celui du fichier.") }}</p>
+    <button class="btn btn-primary" type="submit">{{ _("Enregistrer") }}</button>
+  </section>
+</form>
+{% endblock %}

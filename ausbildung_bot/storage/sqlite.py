@@ -183,6 +183,9 @@ class SqliteStorage(FolderLayout):
     def is_paused(self) -> bool:
         return self._state("paused") is not None
 
+    def pause_note(self) -> str | None:
+        return self._state("paused")
+
     def pause(self, note: str) -> None:
         self._set_state("paused", note)
 

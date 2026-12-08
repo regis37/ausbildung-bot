@@ -9,6 +9,7 @@ from . import auth, i18n
 from .candidate_routes import router as candidate_router
 from .document_routes import router as document_router
 from .priority_routes import router as priority_router
+from .settings_routes import router as settings_router
 from .template_routes import router as template_router
 from .routes import router
 
@@ -34,6 +35,7 @@ def create_app() -> FastAPI:
     app.include_router(candidate_router)
     app.include_router(document_router)
     app.include_router(priority_router)
+    app.include_router(settings_router)
     app.include_router(template_router)
     app.include_router(router)
     for path, (name, media_type) in ICONS.items():

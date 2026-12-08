@@ -174,7 +174,8 @@
     {% if user and user.active %}
     <nav class="mainnav" aria-label="{{ _('Navigation principale') }}">
       <a href="/"{% if nav == "home" %} aria-current="page"{% endif %}>{{ _("Tableau de bord") }}</a>
-      {% if user.is_admin %}<a href="/admin"{% if nav == "admin" %} aria-current="page"{% endif %}>{{ _("Équipe") }}{% if pending_count %}<span class="badge count">{{ pending_count }}</span>{% endif %}</a>{% endif %}
+      {% if user.is_admin %}<a href="/admin"{% if nav == "admin" %} aria-current="page"{% endif %}>{{ _("Équipe") }}{% if pending_count %}<span class="badge count">{{ pending_count }}</span>{% endif %}</a>
+      <a href="/admin/settings"{% if nav == "settings" %} aria-current="page"{% endif %}>{{ _("Réglages") }}</a>{% endif %}
     </nav>
     {% endif %}
     <nav class="langs" aria-label="{{ _('Langue') }}">

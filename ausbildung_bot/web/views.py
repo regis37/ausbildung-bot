@@ -5,7 +5,9 @@ from datetime import date, datetime
 
 import yaml
 
+from .. import storage
 from ..config import CONFIG_DIR, Candidate
+from ..services import settings as app_settings
 from ..reply_kinds import AUTOMATIC_KINDS, OUTCOMES
 from ..sent import sent_applications
 from ..services.access import Ownership
@@ -20,9 +22,10 @@ MAILBOX_LIMIT = 30  # same default as auto.py
 
 
 def _setting(key: str, default: int) -> int:
+    """The value the bot applies: set in the app (Réglages), else config/automation.yaml, else the default."""
     try:
-        data = yaml.safe_load((CONFIG_DIR / "automation.yaml").read_text(encoding="utf-8")) or {}
-        return int(data.get(key) or default)
+        connection = getattr(storage.current(), "connection", None)
+        return int(app_settings.effective(connection, CONFIG_DIR / "automation.yaml").get(key) or default)
     except (OSError, ValueError, TypeError, yaml.YAMLError):
         return default
 

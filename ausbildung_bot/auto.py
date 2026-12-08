@@ -19,6 +19,7 @@ from .replies import fetch_replies, forward_intro, notification, record_reply, s
 from .reply_kinds import AUTOMATIC_KINDS
 from .services.priority import ERROR, SENDING, SENT, PriorityList, Target
 from .services.reply_log import ReplyLog
+from .services import settings as app_settings
 from .services.secrets import runtime_env
 from .replies import applications as reply_applications
 from .sent import sent_applications, write_sent_list
@@ -50,7 +51,9 @@ STATE_TO_HISTORY = {"sent": "applied", "sending": "selected", "drafted": "select
 
 def load_settings(path: Path = AUTOMATION_FILE) -> dict:
     data = yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else {}
-    return DEFAULTS | (data or {})
+    settings = DEFAULTS | (data or {})
+    connection = getattr(storage.current(), "connection", None)
+    return app_settings.apply(settings, app_settings.overrides(connection)) if connection is not None else settings
 
 
 def log(message: str, path: Path | None = None) -> None:
