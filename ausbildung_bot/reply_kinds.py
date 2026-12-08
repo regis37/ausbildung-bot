@@ -32,6 +32,13 @@ OWN_LETTER = re.compile(r"einladung.{0,40}freuen|über eine einladung", re.IGNOR
 CONDITION = re.compile(r"\b(?:sollten?|falls|sofern|sobald|wenn|nachdem)\b", re.IGNORECASE)
 SENTENCE_END = re.compile(r"[.!?\n]")
 NEGATION_AFTER = re.compile(r"\bnicht (?:möglich|statt)|\bausgeschlossen\b", re.IGNORECASE)
+# "Besorgen Sie sich ein Visum zur Ausbildungsplatzsuche, damit wir uns in Deutschland kennenlernen": the employer asks the
+# candidate to travel first. Neither an interview nor a rejection: a person has to weigh the cost and answer.
+TRAVEL_FIRST = re.compile(
+    r"\bvisum\b|visa-navigator|nach deutschland (?:zu )?(?:kommen|reisen|einreisen)|in deutschland kennen ?(?:zu )?lernen"
+    r"|(?:nur|ausschließlich) (?:persönliche|in präsenz)|vor ort (?:kennen ?(?:zu )?lernen|vorstellen|sein)",
+    re.IGNORECASE,
+)
 BOUNCE_SUBJECT = re.compile(r"unzustellbar|undeliver|delivery status notification|mail delivery failed|returned mail|failure notice|non remis", re.IGNORECASE)
 
 
@@ -58,6 +65,15 @@ def _unconditional(pattern: re.Pattern, text: str, negation: bool = False) -> bo
     return False
 
 
+QUOTED = re.compile(r"^\s*(?:-{2,}\s*(?:Ursprüngliche Nachricht|Original Message)|Von:|From:|Am .{5,80} schrieb|On .{5,80} wrote)", re.IGNORECASE | re.MULTILINE)
+
+
+def _own_part(text: str) -> str:
+    """The employer's own words, without our quoted application (which mentions the visa itself)."""
+    quoted = QUOTED.search(text)
+    return text[: quoted.start()] if quoted and quoted.start() > 0 else text
+
+
 def _invited(text: str) -> bool:
     if OWN_LETTER.search(text):
         return False
@@ -75,6 +91,8 @@ def classify(subject: str, text: str = "", automatic: bool = False) -> str:
     combined = f"{subject}\n{text}"
     if _unconditional(REJECTION_TEXT, combined):
         return REJECTION
+    if TRAVEL_FIRST.search(_own_part(combined)):
+        return OTHER
     if _invited(combined):
         return INVITATION
     if automatic or ACKNOWLEDGEMENT_TEXT.search(combined):

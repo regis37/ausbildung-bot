@@ -38,6 +38,11 @@ RAW = b"From: personal@klinik.de\r\nTo: maria@example.org\r\nSubject: Einladung\
     ("AW: Bewerbung", "Nach sorgfältiger Prüfung haben wir uns entschieden, den Ausbildungsplatz anderweitig zu vergeben.", False, "rejection"),
     ("Ihre Bewerbung", "Die Durchführung eines Online-Vorstellungsgespräches ist daher nicht möglich. Bitte geben Sie mir Bescheid, ob die Anreise möglich wäre.", False, "other"),
     ("Einladung", "Gerne laden wir Sie zu einem Videogespräch ein. Wenn der Termin nicht passt, melden Sie sich bitte.", False, "invitation"),
+    ("AW: Bewerbung um einen Ausbildungsplatz als Anlagenmechaniker",
+     "Wir verlangen für die Ausbildung mind. ein B2 Sprachzertifikat. Zudem lassen wir jeden Bewerber bei uns mind. eine Woche Probearbeiten bevor wir einen Ausbildungsvertrag anbieten. "
+     "Somit empfehle ich Ihnen ein Visum zur Ausbildungsplatzsuche zu besorgen, damit wir uns in Deutschland kennenlernen können und sie ggf. nach dem Vorstellungsgespräch bei uns Probearbeiten können.",
+     False, "other"),
+    ("AW: Bewerbung", "Gerne laden wir Sie zu einem Videogespräch ein.\n\n-----Ursprüngliche Nachricht-----\nVon: Bewerber\nNach Erhalt des Vertrags beantrage ich umgehend mein Visum.", False, "invitation"),
 ])
 def test_classify(subject, text, automatic, expected):
     assert classify(subject, text, automatic) == expected
