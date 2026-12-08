@@ -1,5 +1,8 @@
 daily_limit: 20
 max_per_run: 6
+# A mailbox shared by several candidates sends at most this many applications a day in total.
+# Kept low while the new shared Gmail account (since 2026-12-08) builds a sending history.
+max_per_mailbox_per_day: 10
 pause_between_sends_seconds: [60, 180]
 min_score: 50
 max_offer_age_days: 90
