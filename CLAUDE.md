@@ -1,0 +1,27 @@
+# ausbildung-bot
+
+A bot and a team web app that apply for German Ausbildung places on behalf of candidates. Every day it searches the Bundesagentur job board, writes a letter from a YAML template, sends the application PDF by e-mail, and reads and classifies the employers' replies.
+
+- Architecture and decisions: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- Change log, one line per change (in French): [docs/PROGRESS.md](docs/PROGRESS.md). Add a line for every change.
+
+## Working on the code
+
+- Python, FastAPI with Jinja2 and HTMX, SQLite. No separate frontend.
+- Tests: `python -m pytest -q` with the project venv (`.venv`). Keep them green before every commit.
+- The UI is in French. Every new French text needs EN and DE entries in `ausbildung_bot/web/i18n_catalog.py`, otherwise `tests/test_i18n.py` fails.
+- State goes through `storage.current()`. Never read or write the state files directly.
+- Settings: `config/automation.yaml`. Admins can override some of them on the Réglages page (`services/settings.py`, stored in `run_state` as `setting:<name>`).
+- Reply rules (`reply_kinds.py`): before deploying a change, dry-run it on the replies stored on the server.
+- Keep changes small and readable. Commit to `main` directly (no PR needed; force-push and deletion are blocked).
+
+## Rules
+
+- Never send an e-mail from a test, and never on a candidate's behalf without the owner's explicit OK.
+- Never invent personal data (an address, a phone number) on a form.
+- Mailbox passwords are entered by people in the app, never pasted in chat or written in files.
+- Production data changes and deploys need the owner's OK.
+
+## Private notes
+
+Server access, the candidates, portal know-how and past decisions are kept outside git, in the Claude memory folder of this project (its index, `MEMORY.md`, is loaded at the start of each session). Open only the file the task needs.
