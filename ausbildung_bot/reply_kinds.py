@@ -1,3 +1,4 @@
+import html
 import re
 
 INVITATION = "invitation"
@@ -78,11 +79,20 @@ def _invited(text: str) -> bool:
     if OWN_LETTER.search(text):
         return False
     return _unconditional(INVITATION_TEXT, text, negation=True)
-ACKNOWLEDGEMENT_TEXT = re.compile(r"eingang ihrer bewerbung|ihre bewerbung (?:ist|wurde) .{0,30}eingegangen|haben ihre bewerbung erhalten|bewerbung (?:erhalten|eingegangen)|eingangsbestätigung", re.IGNORECASE)
+ACKNOWLEDGEMENT_TEXT = re.compile(
+    r"eingang ihrer bewerbung|ihre bewerbung (?:ist|wurde) .{0,30}eingegangen|haben ihre bewerbung erhalten|bewerbung (?:erhalten|eingegangen)|eingangsbestätigung"
+    r"|bitten (?:wir )?sie (?:noch )?um (?:etwas |ein wenig )?geduld|sobald wir neuigkeiten",
+    re.IGNORECASE,
+)
+
+
+def _plain(text: str) -> str:
+    """HTML mails arrive with entities ("f&uuml;r", "&nbsp;") that the patterns would not match."""
+    return html.unescape(text or "").replace("\xa0", " ")
 
 
 def classify(subject: str, text: str = "", automatic: bool = False) -> str:
-    subject, text = subject or "", text or ""
+    subject, text = _plain(subject), _plain(text)
     automatic = automatic or bool(AUTOMATIC_SUBJECT.search(subject))
     if automatic and OUT_OF_OFFICE_TEXT.search(subject + " " + text) and not REJECTION_TEXT.search(text):
         return OUT_OF_OFFICE

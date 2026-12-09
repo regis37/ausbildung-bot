@@ -42,6 +42,9 @@ RAW = b"From: personal@klinik.de\r\nTo: maria@example.org\r\nSubject: Einladung\
      "Wir verlangen für die Ausbildung mind. ein B2 Sprachzertifikat. Zudem lassen wir jeden Bewerber bei uns mind. eine Woche Probearbeiten bevor wir einen Ausbildungsvertrag anbieten. "
      "Somit empfehle ich Ihnen ein Visum zur Ausbildungsplatzsuche zu besorgen, damit wir uns in Deutschland kennenlernen können und sie ggf. nach dem Vorstellungsgespräch bei uns Probearbeiten können.",
      False, "other"),
+    ("Ihre Bewerbung als Anlagenmechaniker", "Sehr geehrter Herr Ela Vanique, f&uuml;r Ihre Bewerbung danken wir Ihnen. Wir bitten Sie um etwas Geduld, da die Pr&uuml;fung einige Zeit in Anspruch nehmen wird.", False, "acknowledgement"),
+    ("Hospital - Ihre Bewerbung", "wir freuen uns sehr &uuml;ber Ihre Bewerbung.&nbsp;Sobald wir Neuigkeiten f&uuml;r Sie haben, werden wir uns melden.", False, "acknowledgement"),
+    ("Ihre Bewerbung", "Leider m&uuml;ssen wir Ihnen mitteilen, dass wir Sie nicht ber&uuml;cksichtigen k&ouml;nnen.", False, "rejection"),
     ("AW: Bewerbung", "Gerne laden wir Sie zu einem Videogespräch ein.\n\n-----Ursprüngliche Nachricht-----\nVon: Bewerber\nNach Erhalt des Vertrags beantrage ich umgehend mein Visum.", False, "invitation"),
 ])
 def test_classify(subject, text, automatic, expected):
