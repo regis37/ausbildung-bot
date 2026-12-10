@@ -43,6 +43,18 @@ def test_create_candidate_writes_loadable_profile(tmp_path):
     assert yaml.safe_load(profile.read_text(encoding="utf-8"))["mailbox"]["provider"] == "gmail"
 
 
+def test_extra_occupations_add_to_the_domain_for_one_candidate(tmp_path):
+    profile, _ = create_candidate(make_new(), tmp_path / "candidates", tmp_path / "documents")
+    data = yaml.safe_load(profile.read_text(encoding="utf-8"))
+    data["extra_occupations"] = [{"search": "Altenpflegehelfer", "match": "Altenpflegehelfer/in"}]
+    profile.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    domains = {"nursing": Domain("nursing", "Nursing", ["Pflegefachfrau"], ["Pflegefachmann/-frau"])}
+    loaded = _parse_candidate(profile, domains)
+    assert [s.query for s in loaded.searches] == ["Pflegefachfrau", "Altenpflegehelfer"]
+    assert loaded.occupation_patterns == ["Pflegefachmann/-frau", "Altenpflegehelfer/in"]
+    assert domains["nursing"].occupation_patterns == ["Pflegefachmann/-frau"]
+
+
 def test_create_candidate_refuses_overwrite(tmp_path):
     create_candidate(make_new(), tmp_path / "c", tmp_path / "d")
     try:

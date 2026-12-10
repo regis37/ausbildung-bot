@@ -69,7 +69,9 @@ def load_domains(path: Path = OCCUPATIONS_FILE) -> dict[str, Domain]:
 def _parse_candidate(path: Path, domains: dict[str, Domain]) -> Candidate:
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     domain = domains.get(data["domain"])
-    raw_searches = data.get("searches") or (domain.searches if domain else [])
+    # extra_occupations: [{search, match}] in a profile adds occupations for this candidate only, on top of her domain's.
+    extra = data.get("extra_occupations") or []
+    raw_searches = (data.get("searches") or (domain.searches if domain else [])) + [o["search"] for o in extra]
     searches = [
         SearchQuery(query=s) if isinstance(s, str) else SearchQuery(**s)
         for s in raw_searches
@@ -88,7 +90,7 @@ def _parse_candidate(path: Path, domains: dict[str, Domain]) -> Candidate:
         preferred_regions=data.get("preferred_regions", []),
         excluded_regions=data.get("excluded_regions", []),
         excluded_keywords=data.get("excluded_keywords", []),
-        occupation_patterns=domain.occupation_patterns if domain else [],
+        occupation_patterns=(domain.occupation_patterns if domain else []) + [o["match"] for o in extra],
         mailbox=data.get("mailbox", {}),
         profile=data,
     )
