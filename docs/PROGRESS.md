@@ -176,3 +176,4 @@ Explications : `docs/etape-8-boite-partagee.pdf`.
 - **2026-12-10** : `CLAUDE.md` ajouté (index technique versionné). Les notes privées (serveur, candidats, portails, décisions) sont dans le dossier mémoire de Claude pour ce projet, hors git. Une discussion par sujet pour économiser les tokens.
 - **2026-12-10** : `CLAUDE.md` demande maintenant de noter chaque décision dans les notes mémoire, et de corriger l'ancienne quand une nouvelle la remplace (pas de lignes contradictoires). Les récaps des anciennes sessions sont fusionnés dans ces notes, plus une note « pièges ».
 - **2026-12-10** : « la Stelle mit einer anderen Person / einem anderen Bewerber zu besetzen » (FIMAG) compte maintenant comme un refus (essai à blanc sur 136 réponses : 1 changement, juste).
+- **2026-12-10** : « Zu unserem Bedauern » et « keine Einsatzmöglichkeit » (Uniklinik Heidelberg) comptent maintenant comme un refus (essai à blanc sur 136 réponses : 1 changement, juste).

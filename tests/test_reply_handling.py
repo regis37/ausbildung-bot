@@ -38,6 +38,7 @@ RAW = b"From: personal@klinik.de\r\nTo: maria@example.org\r\nSubject: Einladung\
     ("AW: Bewerbung", "Nach sorgfältiger Prüfung haben wir uns entschieden, den Ausbildungsplatz anderweitig zu vergeben.", False, "rejection"),
     ("FIMAG GmbH: Ihre Bewerbung", "Nach sorgfältiger Prüfung haben wir uns jedoch entschieden, die Stelle mit einer anderen Person zu besetzen, deren Profil unseren Anforderungen näher entspricht.", False, "rejection"),
     ("AW: Bewerbung", "Wir haben den Ausbildungsplatz mit einem anderen Bewerber besetzt.", False, "rejection"),
+    ("Ihre Bewerbung als Ausbildung Anlagenmechaniker*in", "vielen Dank f&uuml;r Ihre Bewerbung!&nbsp; Zu unserem Bedauern m&uuml;ssen wir Ihnen mitteilen, dass wir nach sorgf&auml;ltiger Pr&uuml;fung derzeit keine Einsatzm&ouml;glichkeit sehen.", False, "rejection"),
     ("Ihre Bewerbung", "Die Durchführung eines Online-Vorstellungsgespräches ist daher nicht möglich. Bitte geben Sie mir Bescheid, ob die Anreise möglich wäre.", False, "other"),
     ("Einladung", "Gerne laden wir Sie zu einem Videogespräch ein. Wenn der Termin nicht passt, melden Sie sich bitte.", False, "invitation"),
     ("AW: Bewerbung um einen Ausbildungsplatz als Anlagenmechaniker",
