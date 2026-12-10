@@ -25,3 +25,7 @@ A bot and a team web app that apply for German Ausbildung places on behalf of ca
 ## Private notes
 
 Server access, the candidates, portal know-how and past decisions are kept outside git, in the Claude memory folder of this project (its index, `MEMORY.md`, is loaded at the start of each session). Open only the file the task needs.
+
+- When a decision is made with Regis, add it to `decisions.md` (date, decision, why) before the end of the session.
+- If it replaces an earlier decision, edit or remove the old row instead of adding a contradicting one, and say so in the new row ("replaces 2026-12-01").
+- Same for the other notes: when a fact changes (a candidate's state, a server path), update the note instead of appending.
