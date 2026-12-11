@@ -40,6 +40,42 @@ def _matches(pattern: str, text: str) -> bool:
     return re.search(pattern, text, flags=re.IGNORECASE) is not None
 
 
+SENTENCE_END = re.compile(r"[.!?\n]")
+NEGATION = re.compile(r"\b(?:kein(?:e[nmrs]?)?|nicht|leider|ohne)\b", re.IGNORECASE)
+# after the words: "Wohnmöglichkeiten können leider nicht gestellt werden", but not "…, sodass du nicht allein bist"
+NEGATION_AFTER = re.compile(
+    r"\b(?:kein(?:e[nmrs]?)?|leider)\b|\bnicht (?:möglich|gestellt|angeboten|vorhanden|zur Verfügung|bereitgestellt|übernommen|vermittelt)",
+    re.IGNORECASE,
+)
+# "Bei Bewerber/innen aus dem Ausland: … Aufenthaltstitel": a list of papers foreigners must bring, not a welcome.
+REQUIREMENT = re.compile(r"Aufenthaltstitel|Aufenthaltserlaubnis|Arbeitserlaubnis|Arbeits- und Aufenthalts", re.IGNORECASE)
+
+
+def _sentence_bounds(text: str, start: int, end: int) -> tuple[int, int]:
+    before = [m.end() for m in SENTENCE_END.finditer(text, 0, start)]
+    after = SENTENCE_END.search(text, end)
+    return (before[-1] if before else 0), (after.end() if after else len(text))
+
+
+def _sentence(text: str, start: int, end: int) -> str:
+    first, last = _sentence_bounds(text, start, end)
+    return text[first:last]
+
+
+def _affirmed(pattern: str, text: str) -> bool:
+    """The ad says it, in a sentence that is not negated ("leider keine Wohnmöglichkeit"), not a list heading
+    ("Bewerber aus dem Ausland:") and not about papers to bring (residence permit)."""
+    for match in re.finditer(pattern, text, flags=re.IGNORECASE):
+        first, last = _sentence_bounds(text, match.start(), match.end())
+        sentence, before, after = text[first:last], text[first: match.start()], text[match.end(): last]
+        if NEGATION.search(before) or NEGATION_AFTER.search(after) or REQUIREMENT.search(sentence):
+            continue
+        if sentence.rstrip().endswith(":") and REQUIREMENT.search(text[match.end(): match.end() + 400]):
+            continue  # heading of a list of papers to bring
+        return True
+    return False
+
+
 def salutation(ad_text: str) -> str:
     text = _clean(ad_text)
     matches = [m for m in CONTACT.finditer(text) if "hierfür" not in m.group(0)] + list(CONTACT_LINE.finditer(text))
@@ -59,10 +95,10 @@ def _part(part, ad_text: str, focus: str) -> str:
     if "first" in part:
         rules = part["first"]
         found = next((rule["text"] for rule in rules if _matches(rule["match"], focus)), None)
-        found = found or next((rule["text"] for rule in rules if rule.get("scope") != "title" and _matches(rule["match"], ad_text)), None)
+        found = found or next((rule["text"] for rule in rules if rule.get("scope") != "title" and _affirmed(rule["match"], ad_text)), None)
         return found or part.get("default", "")
     if "all" in part:
-        texts = [rule["text"] for rule in part["all"] if _matches(rule["match"], ad_text)]
+        texts = [rule["text"] for rule in part["all"] if _affirmed(rule["match"], ad_text)]
         return " ".join(texts[: part.get("max", len(texts))])
     raise ValueError(f"unknown template part {part}")
 

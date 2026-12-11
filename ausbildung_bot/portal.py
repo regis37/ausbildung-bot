@@ -11,11 +11,12 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from . import storage
-from .api import JOB_PAGE_URL, JobSearchClient
+from .api import JOB_PAGE_URL, JobSearchClient, _job_from_search_item, extract_description
 from .applications import Application, build_pdf, candidate_documents, parse_offer
 from .config import Candidate
 from .history import History, employer_key
 from .letters import SelectedOffer, prepare_letters
+from .scoring import contact_email, score_job
 from .templates import build_letter, load_template
 from .writer import SKIP_PREFIX, letter_problems
 
@@ -76,7 +77,35 @@ def queue(history: History, candidate: Candidate, settings: dict, scoring: dict,
     return picked
 
 
-GENERIC_WORDS = {"ggmbh", "gmbh", "mbh", "e.v.", "ev", "ag", "kg", "co.", "&", "und", "der", "die", "das", "für", "fuer", "-", "–", "gemeinnützige", "gesellschaft"}
+def checked_queue(history: History, candidate: Candidate, settings: dict, scoring: dict, today: date, jobs: JobSearchClient, limit: int) -> list[dict]:
+    """The best offers of the queue, each read again and scored with today's rules (stored scores can be older than
+    the rules). An offer gone offline is marked unavailable; one whose ad now shows an e-mail is left to the bot."""
+    minimum = settings["min_score"] - email_allowance(scoring)
+    kept = []
+    for entry in queue(history, candidate, settings, scoring, today):
+        if len(kept) >= limit:
+            break
+        details = jobs.fetch_details(entry["refnr"])
+        if not details:
+            if jobs.last_detail_status == "not_found":
+                history.set_status(candidate.id, entry["refnr"], "unavailable")
+            continue
+        job = _job_from_search_item(details)
+        education = details.get("geforderterBildungsabschluss")
+        job.description = extract_description(details) + (f"\nGeforderter Bildungsabschluss: {education}" if education else "")
+        scored = score_job(job, candidate, scoring, today)
+        email = contact_email(scored.emails)
+        history.record(candidate.id, entry["refnr"], entry.get("employer", ""), scored.score, **({"email": email} if email else {}))
+        if email:
+            continue
+        if scored.excluded or scored.score < minimum:
+            continue
+        kept.append(entry)
+    history.save()
+    return kept
+
+
+GENERIC_WORDS ={"ggmbh", "gmbh", "mbh", "e.v.", "ev", "ag", "kg", "co.", "&", "und", "der", "die", "das", "für", "fuer", "-", "–", "gemeinnützige", "gesellschaft"}
 
 
 def _signature(employer: str) -> tuple[str, ...]:

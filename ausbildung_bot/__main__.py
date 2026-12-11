@@ -446,10 +446,12 @@ def run_portal_queue(args: argparse.Namespace) -> int:
         return 1
     store = storage.current()
     history = store.history()
-    offers = portal.queue(history, candidate, load_settings(), load_scoring(), date.today())
+    settings, scoring = load_settings(), load_scoring()
+    total = len(portal.queue(history, candidate, settings, scoring, date.today()))
+    offers = portal.checked_queue(history, candidate, settings, scoring, date.today(), JobSearchClient(), args.limit)
     contacted = portal.contacted_employers(history, store)
-    print(f"{len(offers)} offer(s) without e-mail for {candidate.id}, one per employer, best first:")
-    for entry in offers[: args.limit]:
+    print(f"{total} offer(s) without e-mail for {candidate.id}; the best {len(offers)}, read again and scored with today's rules:")
+    for entry in offers:
         print(f"{entry.get('score', 0):4}  {entry['refnr']}  start {entry.get('start') or '?':10}  {entry.get('employer', '')[:50]} | {entry.get('city', '')} | {entry.get('title', '')[:60]}")
         similar = portal.similar_contacted(entry.get("employer", ""), contacted)
         if similar:

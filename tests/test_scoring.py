@@ -163,6 +163,18 @@ def test_required_residence_permit_is_penalised_despite_visa_bonus():
     assert required < base < support
 
 
+def test_residence_permit_listed_as_a_paper_to_bring_is_penalised():
+    base = score_job(make_job(description="Wir freuen uns auf Ihre Bewerbung."), make_candidate(), RULES, TODAY).score
+    for text in (
+        "Bei Bewerber/innen aus dem Ausland:\n- Abschlusszeugnis\n- Aufenthaltstitel für Deutschland",
+        "**Bewerber:innen aus Nicht-EU-Ländern**\n- Aufenthaltstitel + Zusatzblatt\n- Wohnort",
+        "Wichtige Hinweise:\n - Arbeits- und Aufenthaltserlaubnis",
+    ):
+        assert score_job(make_job(description=text), make_candidate(), RULES, TODAY).score < 40, text  # under the minimum score: not applied to
+    help_text = "Wir helfen dir bei der Beantragung von Visum und Aufenthaltstitel."
+    assert score_job(make_job(description=help_text), make_candidate(), RULES, TODAY).score >= base
+
+
 def test_zero_big_city_penalty_adds_no_reason():
     rules = RULES | {"regions": RULES["regions"] | {"big_city_penalty": 0}}
     scored = score_job(make_job(city="Berlin", region="Berlin"), make_candidate(), rules, TODAY)

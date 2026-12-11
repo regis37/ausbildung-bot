@@ -41,6 +41,39 @@ def test_similar_contacted_flags_another_home_of_the_same_organisation():
     assert portal.similar_contacted("Stadtverwaltung Iserlohn", contacted) == []
 
 
+def test_checked_queue_scores_again_with_todays_rules(tmp_path):
+    from ausbildung_bot.config import load_scoring
+    history = make_history(
+        tmp_path,
+        {"refnr": "permit", "score": 80, "employer": "A"} | NO_EMAIL,
+        {"refnr": "email", "score": 79, "employer": "B"} | NO_EMAIL,
+        {"refnr": "gone", "score": 78, "employer": "C"} | NO_EMAIL,
+        {"refnr": "good", "score": 77, "employer": "D"} | NO_EMAIL,
+    )
+    texts = {
+        "permit": "Bei Bewerbern aus Nicht-EU-Ländern:\n- Aufenthaltstitel für Deutschland",
+        "email": "Bewerbung an ausbildung@klinik-b.de",
+        "good": "Wir freuen uns auf Bewerbungen aus dem Ausland und helfen beim Visum.",
+    }
+
+    class Jobs:
+        last_detail_status = ""
+
+        def fetch_details(self, refnr):
+            if refnr not in texts:
+                self.last_detail_status = "not_found"
+                return {}
+            self.last_detail_status = "ok"
+            return {"referenznummer": refnr, "stellenangebotsTitel": "Ausbildung Pflegefachfrau", "hauptberuf": "Pflegefachmann/-frau (Ausbildung)",
+                    "firma": "X", "eintrittszeitraum": {"von": "2027-09-01"}, "stellenangebotsBeschreibung": texts[refnr]}
+
+    kept = portal.checked_queue(history, make_candidate(), SETTINGS | {"min_score": 40}, load_scoring(), TODAY, Jobs(), limit=5)
+    assert [e["refnr"] for e in kept] == ["good"]
+    assert history.entries["test-maria:email"]["email"] == "ausbildung@klinik-b.de"
+    assert history.entries["test-maria:gone"]["status"] == "unavailable"
+    assert history.entries["test-maria:permit"]["score"] < 40
+
+
 def test_apply_link_prefers_the_employer_link():
     assert portal.apply_link({"externeURL": "https://karriere.klinik.de/job/1"}, "r1") == "https://karriere.klinik.de/job/1"
     assert portal.apply_link({}, "r1") == "https://www.arbeitsagentur.de/jobsuche/jobdetail/r1"

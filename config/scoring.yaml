@@ -37,7 +37,7 @@ regions:
 keywords:
   positive:
     "internationale (Bewerb|Auszubild|Azubi|Fachkr)|ausländische (Bewerb|Auszubild|Azubi)|aus dem Ausland|alle Nationalitäten|aus allen (Ländern|Nationen)|Herkunft (spielt )?keine Rolle|weltoffen": 20
-    "Unterkunft|Wohnheim|Wohnung (wird|kann|stellen)|Wohnmöglichkeit|Personalwohn|Mitarbeiterwohn|Azubi-?(WG|Wohn)|Zimmer (wird|kann|zur Verfügung)": 12
+    "Unterkunft|Wohnheim|Wohnung (wird|kann|stellen)|Wohnmöglichkeit|Personalwohn|Mitarbeiterwohn|Azubi-?(WG|Wohn(?!bereich))|Zimmer (wird|kann|zur Verfügung)": 12
     "Visum|Visa\\b|Einreise|Anerkennungsverfahren|Aufenthaltstitel|Integrationskurs|Integration (ausländischer|internationaler)": 20
     "Sprachkurs|Deutschkurs|Sprachförderung|Sprachunterricht": 8
     "Familienbetrieb|Handwerksbetrieb|kleines Team|familiär": 4
@@ -48,6 +48,8 @@ keywords:
     "nur Bewerber aus der Region|wohnhaft in": -15
     "Arbeitserlaubnis (ist )?(erforderlich|vorausgesetzt|zwingend)|gültige Arbeitserlaubnis": -20
     "(gültige[nr]?|vorhandene[nr]?|bestehende[nr]?) (Aufenthaltstitel|Aufenthaltserlaubnis|Aufenthaltsgenehmigung)|(Aufenthaltstitel|Aufenthaltserlaubnis)[^.]{0,40}(erforderlich|vorausgesetzt|notwendig|Voraussetzung)": -45
+    # the residence permit as a paper to bring: "- Aufenthaltstitel für Deutschland", "Aufenthaltstitel + Zusatzblatt", "Gültige Arbeits- und Aufenthaltserlaubnis"
+    "(?m)Arbeits- und Aufenthaltserlaubnis|Aufenthaltstitel (für Deutschland|\\+)|^\\s*[-•*]?\\s*(Kopie (des|eines|Ihres|deines) )?(gültige[nr]? )?(Aufenthaltstitel|Aufenthaltserlaubnis)\\b": -60
     "bestehende (Arbeits)?(erlaubnis|Berechtigung)|Berechtigung zur Aufnahme einer Beschäftigung|Unterstützung bei (Visa|Visum|Einreise)[^.]{0,80}(nicht|leider|keine)|keine Unterstützung bei (Visa|Visum|Einreise)": -45
     "Führerschein (Klasse B )?(erforderlich|zwingend|Voraussetzung)": -10
     "über unser (Online-|Karriere-?)?(Portal|Bewerbungsportal)|ausschließlich online|Online-Bewerbungsformular|per Post oder persönlich|nur per Post": -8
