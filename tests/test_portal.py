@@ -1,0 +1,106 @@
+from datetime import datetime
+
+import pytest
+
+from ausbildung_bot import auto, portal, storage
+from ausbildung_bot.replies import applications as reply_applications, match_application
+
+from test_auto import OFFER, SETTINGS, TEMPLATE, TODAY, make_candidate, make_history
+
+SCORING = {"contact": {"email_found": 15, "no_email": -10}}
+NO_EMAIL = {"email": None, "title": "Ausbildung Pflegefachfrau"}
+
+
+def test_queue_keeps_offers_without_email_one_per_employer(tmp_path):
+    history = make_history(
+        tmp_path,
+        {"refnr": "best", "score": 70, "employer": "A"} | NO_EMAIL,
+        {"refnr": "same-employer", "score": 65, "employer": "a "} | NO_EMAIL,
+        {"refnr": "with-email", "score": 90, "employer": "B"},
+        {"refnr": "low-but-ok", "score": 30, "employer": "C"} | NO_EMAIL,  # 30 + 25 for the missing e-mail reaches 50
+        {"refnr": "too-low", "score": 20, "employer": "D"} | NO_EMAIL,
+        {"refnr": "too-soon", "employer": "E", "start": "2026-12-01"} | NO_EMAIL,
+        {"refnr": "taken", "employer": "F", "candidate": "other"} | NO_EMAIL,
+        {"refnr": "taken-employer", "employer": "F"} | NO_EMAIL,
+    )
+    history.set_status("other", "taken", "applied")
+    picked = portal.queue(history, make_candidate(), SETTINGS, SCORING, TODAY)
+    assert [e["refnr"] for e in picked] == ["best", "low-but-ok"]
+
+
+def test_queue_skips_offers_recorded_without_details(tmp_path):
+    history = make_history(tmp_path, {"refnr": "bare", "score": 100, "employer": "A"} | NO_EMAIL)
+    history.entries["test-maria:bare"] = {"candidate": "test-maria", "refnr": "bare", "employer": "A", "score": 100, "status": "new"}
+    assert portal.queue(history, make_candidate(), SETTINGS, SCORING, TODAY) == []
+
+
+def test_similar_contacted_flags_another_home_of_the_same_organisation():
+    contacted = ["CAB Caritas Augsburg Betriebsträger gGmbH", "Klinikum Garmisch-Partenkirchen", "Caritas Altenheim Altmannstein"]
+    assert portal.similar_contacted("CAB Caritas Augsburg Betriebsträger AH gGmbH CSZ Peißenberg", contacted) == ["CAB Caritas Augsburg Betriebsträger gGmbH"]
+    assert portal.similar_contacted("Caritas Wohnen u. Pflege gGmbH", contacted) == []
+    assert portal.similar_contacted("Stadtverwaltung Iserlohn", contacted) == []
+
+
+def test_apply_link_prefers_the_employer_link():
+    assert portal.apply_link({"externeURL": "https://karriere.klinik.de/job/1"}, "r1") == "https://karriere.klinik.de/job/1"
+    assert portal.apply_link({}, "r1") == "https://www.arbeitsagentur.de/jobsuche/jobdetail/r1"
+
+
+def test_portal_domain_ignores_shared_application_systems():
+    assert portal.portal_domain("https://karriere.klinikum-wolfsburg.de/stelle/12") == "karriere.klinikum-wolfsburg.de"
+    assert portal.portal_domain("https://klinik.softgarden.io/job/1") == ""
+    assert portal.portal_domain("not a url") == ""
+
+
+@pytest.fixture
+def prepared(tmp_path, monkeypatch):
+    def fake_prepare(offers, client):
+        for offer in offers:
+            offer.folder.mkdir(parents=True, exist_ok=True)
+            (offer.folder / "offer.md").write_text(OFFER.format(refnr=offer.refnr), encoding="utf-8")
+
+    def fake_pdf(application):
+        (application.folder / "Anschreiben.pdf").write_bytes(b"%PDF-1.4 letter")
+        path = application.folder / "Bewerbung_Maria.pdf"
+        path.write_bytes(b"%PDF-1.4 full")
+        return path
+
+    document = tmp_path / "01_Lebenslauf.pdf"
+    document.write_bytes(b"%PDF-1.4 cv")
+    monkeypatch.setattr(portal, "prepare_letters", fake_prepare)
+    monkeypatch.setattr(portal, "build_pdf", fake_pdf)
+    monkeypatch.setattr(portal, "candidate_documents", lambda candidate: [document])
+    monkeypatch.setattr(portal, "load_template", lambda candidate: TEMPLATE)
+
+    class Jobs:
+        def fetch_details(self, refnr):
+            return {"externeURL": "https://karriere.klinik-muster.de/apply"}
+
+    history = make_history(tmp_path, {"refnr": "r1", "title": "Ausbildung Pflegefachfrau"} | NO_EMAIL)
+    folder, link = portal.prepare(make_candidate(), history.entries["test-maria:r1"], Jobs())
+    return history, folder, link
+
+
+def test_prepare_writes_the_files_to_upload(prepared):
+    history, folder, link = prepared
+    assert link == "https://karriere.klinik-muster.de/apply"
+    assert sorted(p.name for p in folder.iterdir()) == ["01_Lebenslauf.pdf", "Anschreiben.pdf", "Bewerbung_Maria.pdf", "letter.txt"]
+    assert (folder / "letter.txt").read_text(encoding="utf-8").startswith("Betreff: Bewerbung um einen Ausbildungsplatz zur Pflegefachfrau")
+    assert history.entries["test-maria:r1"]["status"] == "new"
+
+
+def test_done_marks_the_employer_taken_without_counting_as_an_email(prepared):
+    history, folder, link = prepared
+    now = datetime(2026, 10, 25, 10, 0)
+    status = portal.mark_done(make_candidate(), "r1", history, link, now=now)
+    assert status["state"] == "portal" and status["recipient"] == "@karriere.klinik-muster.de"
+    assert history.entries["test-maria:r1"]["status"] == "applied"
+    assert auto.sent_today(make_candidate(), TODAY) == 0
+    known = reply_applications(make_candidate())
+    assert match_application("bewerbung@klinik-muster.de", "Ihre Bewerbung", "maria@example.org", known) == (True, known[0])
+
+
+def test_done_needs_a_prepared_application(tmp_path):
+    history = make_history(tmp_path, {"refnr": "r9"} | NO_EMAIL)
+    with pytest.raises(FileNotFoundError):
+        portal.mark_done(make_candidate(), "r9", history)

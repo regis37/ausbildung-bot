@@ -47,7 +47,7 @@ DEFAULTS = {
     "max_run_minutes": 90,
     "alert_to": None,
 }
-STATE_TO_HISTORY = {"sent": "applied", "sending": "selected", "drafted": "selected", "eml": "selected"}
+STATE_TO_HISTORY = {"sent": "applied", "portal": "applied", "sending": "selected", "drafted": "selected", "eml": "selected"}
 
 
 def load_settings(path: Path = AUTOMATION_FILE) -> dict:

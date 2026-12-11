@@ -12,7 +12,7 @@ from .config import Candidate
 from .mail import IMAP_HOSTS
 from .reply_kinds import classify, is_automatic_header
 
-APPLIED_STATES = ("sent", "drafted", "eml")
+APPLIED_STATES = ("sent", "drafted", "eml", "portal")
 FREE_MAIL_DOMAINS = {
     "gmail.com", "googlemail.com", "yahoo.com", "yahoo.de", "yahoo.fr", "web.de", "gmx.de", "gmx.net", "t-online.de",
     "outlook.com", "outlook.de", "hotmail.com", "hotmail.de", "live.de", "freenet.de", "aol.com", "icloud.com", "mail.de",

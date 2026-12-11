@@ -7,7 +7,7 @@ from pathlib import Path
 
 import requests
 
-from . import storage
+from . import portal, storage
 from .api import Job, JobSearchClient
 from .candidates import FEDERAL_STATES, LANGUAGE_LEVELS, MAIL_PROVIDERS, NewCandidate, create_candidate, make_candidate_id, validate
 from .config import DOCUMENTS_DIR, OUTPUT_DIR, Candidate, load_domains, load_scoring
@@ -433,6 +433,66 @@ def run_backup(args: argparse.Namespace) -> int:
     return 0
 
 
+def _candidate(candidate_id: str) -> Candidate | None:
+    found = next((c for c in storage.current().candidates() if c.id == candidate_id), None)
+    if found is None:
+        print(f"Unknown candidate {candidate_id}")
+    return found
+
+
+def run_portal_queue(args: argparse.Namespace) -> int:
+    candidate = _candidate(args.candidate)
+    if candidate is None:
+        return 1
+    store = storage.current()
+    history = store.history()
+    offers = portal.queue(history, candidate, load_settings(), load_scoring(), date.today())
+    contacted = portal.contacted_employers(history, store)
+    print(f"{len(offers)} offer(s) without e-mail for {candidate.id}, one per employer, best first:")
+    for entry in offers[: args.limit]:
+        print(f"{entry.get('score', 0):4}  {entry['refnr']}  start {entry.get('start') or '?':10}  {entry.get('employer', '')[:50]} | {entry.get('city', '')} | {entry.get('title', '')[:60]}")
+        similar = portal.similar_contacted(entry.get("employer", ""), contacted)
+        if similar:
+            print(f"      ! already contacted, maybe the same: {'; '.join(similar[:3])}")
+    return 0
+
+
+def run_portal_prepare(args: argparse.Namespace) -> int:
+    candidate = _candidate(args.candidate)
+    if candidate is None:
+        return 1
+    entry = storage.current().history().entries.get(History.key(candidate.id, args.refnr))
+    if entry is None:
+        print(f"Offer {args.refnr} is not in {candidate.id}'s history")
+        return 1
+    try:
+        folder, link = portal.prepare(candidate, entry, JobSearchClient())
+    except RuntimeError as error:
+        print(f"Not prepared: {error}")
+        return 1
+    log(f"portal-prepare: {candidate.id} | {args.refnr}: {folder}")
+    print(f"Apply here: {link}")
+    print(f"Files to upload: {folder}")
+    for path in sorted(folder.iterdir()):
+        print(f"  {path.name}")
+    return 0
+
+
+def run_portal_done(args: argparse.Namespace) -> int:
+    candidate = _candidate(args.candidate)
+    if candidate is None:
+        return 1
+    history = storage.current().history()
+    try:
+        status = portal.mark_done(candidate, args.refnr, history, args.url or "", args.contact or "")
+    except FileNotFoundError as error:
+        print(error)
+        return 1
+    log(f"portal-done: {candidate.id} | {args.refnr}: {args.url or ''}")
+    print(status)
+    return 0
+
+
 def run_set_status(args: argparse.Namespace) -> int:
     store = storage.current()
     if not store.application_folder(args.candidate, args.refnr).exists():
@@ -552,6 +612,17 @@ def main() -> int:
     set_status.add_argument("--candidate", required=True, help="candidate id")
     set_status.add_argument("--refnr", required=True, help="reference of the offer (folder name in letters/<id>/)")
     set_status.add_argument("values", nargs="+", help="key=value pairs, an empty value removes nothing but sets null")
+    portal_queue = sub.add_parser("portal-queue", help="list the offers without e-mail a candidate could apply to on the employer's portal")
+    portal_queue.add_argument("--candidate", required=True)
+    portal_queue.add_argument("--limit", type=int, default=30)
+    portal_prepare = sub.add_parser("portal-prepare", help="write the letter and the files to upload for one portal application")
+    portal_prepare.add_argument("--candidate", required=True)
+    portal_prepare.add_argument("--refnr", required=True)
+    portal_done = sub.add_parser("portal-done", help="record an application made on a portal, so the bot never writes to that employer")
+    portal_done.add_argument("--candidate", required=True)
+    portal_done.add_argument("--refnr", required=True)
+    portal_done.add_argument("--url", help="address of the portal form")
+    portal_done.add_argument("--contact", help="contact e-mail shown on the portal, to match the replies")
     create_admin = sub.add_parser("create-admin", help="create an administrator account for the web app (asks for the password)")
     create_admin.add_argument("--email", required=True)
     create_admin.add_argument("--name", required=True)
@@ -594,6 +665,12 @@ def main() -> int:
         return run_migrate(args)
     if args.command == "set-status":
         return run_set_status(args)
+    if args.command == "portal-queue":
+        return run_portal_queue(args)
+    if args.command == "portal-prepare":
+        return run_portal_prepare(args)
+    if args.command == "portal-done":
+        return run_portal_done(args)
     if args.command == "create-admin":
         return run_create_admin(args)
     if args.command == "web":
