@@ -33,5 +33,11 @@ def test_positive_sentences_with_nicht_or_a_colon_are_kept():
     assert not _affirmed(ABROAD, "KEINE Anfragen aus dem AUSLAND!")
 
 
+def test_a_condition_for_foreign_applicants_is_not_a_welcome():
+    abroad = r"aus dem Ausland|ausländische (Bewerb|Auszubild)"
+    text = "- Nachweis eines gleichwertigen Schulabschlusses vom Thüringer Bildungsministerium und das B-2-Sprachzertifikat (für ausländische Bewerber)"
+    assert not _affirmed(abroad, text)
+
+
 def test_one_affirmed_sentence_is_enough():
     assert _affirmed(HOUSING, "Leider keine Wohnmöglichkeit in Berlin. In Potsdam gibt es eine Wohnmöglichkeit für dich.")

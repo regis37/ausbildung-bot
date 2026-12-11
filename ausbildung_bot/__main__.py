@@ -480,6 +480,39 @@ def run_portal_prepare(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_portal_email(args: argparse.Namespace) -> int:
+    from .auto import apply_to
+    candidate = _candidate(args.candidate)
+    if candidate is None:
+        return 1
+    history = storage.current().history()
+    entry = history.entries.get(History.key(candidate.id, args.refnr))
+    if entry is None or entry.get("status") != "new":
+        print(f"Offer {args.refnr} is not a new offer of {candidate.id}")
+        return 1
+    try:
+        letter = portal.email_found(candidate, entry, history, args.email, args.salutation or "", JobSearchClient())
+    except (ValueError, RuntimeError) as error:
+        print(f"Not ready: {error}")
+        return 1
+    print(f"To: {args.email.strip().lower()}\n\n{letter}\n")
+    if not args.send:
+        print("Read the letter, then run the same command with --send to send it.")
+        return 0
+    if is_paused():
+        print("The bot is paused: nothing sent.")
+        return 1
+    with single_run() as acquired:
+        if not acquired:
+            print("An automatic run is in progress: try again when it is over.")
+            return 1
+        entry = history.entries[History.key(candidate.id, args.refnr)]
+        sent, message = apply_to(entry, candidate, history, None, JobSearchClient(), load_settings(), runtime_env())
+    log(f"portal-email: {candidate.id} | {entry.get('employer', '')} | {args.refnr}: {message}")
+    print(message)
+    return 0 if sent else 1
+
+
 def run_portal_done(args: argparse.Namespace) -> int:
     candidate = _candidate(args.candidate)
     if candidate is None:
@@ -620,6 +653,12 @@ def main() -> int:
     portal_prepare = sub.add_parser("portal-prepare", help="write the letter and the files to upload for one portal application")
     portal_prepare.add_argument("--candidate", required=True)
     portal_prepare.add_argument("--refnr", required=True)
+    portal_email = sub.add_parser("portal-email", help="the job board showed the employer's e-mail behind its CAPTCHA: apply to it by e-mail")
+    portal_email.add_argument("--candidate", required=True)
+    portal_email.add_argument("--refnr", required=True)
+    portal_email.add_argument("--email", required=True, help="the e-mail address shown on the job board")
+    portal_email.add_argument("--salutation", help="e.g. \"Sehr geehrter Herr Köhn,\" when a contact person is named")
+    portal_email.add_argument("--send", action="store_true", help="send it; without it the letter is only shown")
     portal_done = sub.add_parser("portal-done", help="record an application made on a portal, so the bot never writes to that employer")
     portal_done.add_argument("--candidate", required=True)
     portal_done.add_argument("--refnr", required=True)
@@ -671,6 +710,8 @@ def main() -> int:
         return run_portal_queue(args)
     if args.command == "portal-prepare":
         return run_portal_prepare(args)
+    if args.command == "portal-email":
+        return run_portal_email(args)
     if args.command == "portal-done":
         return run_portal_done(args)
     if args.command == "create-admin":

@@ -74,6 +74,11 @@ def test_checked_queue_scores_again_with_todays_rules(tmp_path):
     assert history.entries["test-maria:permit"]["score"] < 40
 
 
+def test_blocking_penalties_rule_an_offer_out_whatever_the_bonuses():
+    assert portal.blocking_reasons(["+20 'aus dem Ausland'", "-60 'Aufenthaltstitel'", "-25 asks for German C1"]) == ["-60 'Aufenthaltstitel'"]
+    assert portal.blocking_reasons(["-25 asks for German C1", "start 01.09.2027 leaves time for visa", "-10 'Probetag'"]) == []
+
+
 def test_apply_link_prefers_the_employer_link():
     assert portal.apply_link({"externeURL": "https://karriere.klinik.de/job/1"}, "r1") == "https://karriere.klinik.de/job/1"
     assert portal.apply_link({}, "r1") == "https://www.arbeitsagentur.de/jobsuche/jobdetail/r1"
@@ -131,6 +136,20 @@ def test_done_marks_the_employer_taken_without_counting_as_an_email(prepared):
     assert auto.sent_today(make_candidate(), TODAY) == 0
     known = reply_applications(make_candidate())
     assert match_application("bewerbung@klinik-muster.de", "Ihre Bewerbung", "maria@example.org", known) == (True, known[0])
+
+
+def test_email_found_behind_the_captcha_sends_the_offer_by_email(prepared):
+    history, folder, link = prepared
+    entry = history.entries["test-maria:r1"]
+    with pytest.raises(ValueError):
+        portal.email_found(make_candidate(), entry, history, "not-an-address", "", None)
+    with pytest.raises(ValueError):
+        portal.email_found(make_candidate(), entry, history, "personal@klinik.de", "Hallo Herr Köhn", None)
+    letter = portal.email_found(make_candidate(), entry, history, " Personal@Klinik.de ", "Sehr geehrter Herr Köhn,", None)
+    assert "\nSehr geehrter Herr Köhn,\n" in letter and "Damen und Herren" not in letter
+    assert (folder.parent / "letter.txt").read_text(encoding="utf-8").strip() == letter
+    assert history.entries["test-maria:r1"]["email"] == "personal@klinik.de"
+    assert auto.pick_offers(history, make_candidate(), SETTINGS, TODAY)[0]["refnr"] == "r1"
 
 
 def test_done_needs_a_prepared_application(tmp_path):

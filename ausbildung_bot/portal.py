@@ -4,6 +4,7 @@ portal-queue lists them, portal-prepare writes the letter and the documents to u
 application so the bot never writes to that employer again. The state "portal" is kept apart from "sent", so these
 applications do not use up the daily e-mail limits.
 """
+import re
 import shutil
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -77,6 +78,20 @@ def queue(history: History, candidate: Candidate, settings: dict, scoring: dict,
     return picked
 
 
+BLOCKING_PENALTY = -45
+
+
+def blocking_reasons(reasons: list[str]) -> list[str]:
+    """Penalties that rule the offer out on their own (residence permit, no visa support), whatever the bonuses:
+    with the e-mail allowance a portal offer would otherwise stay listed despite them."""
+    blocking = []
+    for reason in reasons:
+        head = reason.split(" ", 1)[0]
+        if head.startswith("-") and head[1:].isdigit() and -int(head[1:]) <= BLOCKING_PENALTY:
+            blocking.append(reason)
+    return blocking
+
+
 def checked_queue(history: History, candidate: Candidate, settings: dict, scoring: dict, today: date, jobs: JobSearchClient, limit: int) -> list[dict]:
     """The best offers of the queue, each read again and scored with today's rules (stored scores can be older than
     the rules). An offer gone offline is marked unavailable; one whose ad now shows an e-mail is left to the bot."""
@@ -98,7 +113,7 @@ def checked_queue(history: History, candidate: Candidate, settings: dict, scorin
         history.record(candidate.id, entry["refnr"], entry.get("employer", ""), scored.score, **({"email": email} if email else {}))
         if email:
             continue
-        if scored.excluded or scored.score < minimum:
+        if scored.excluded or scored.score < minimum or blocking_reasons(scored.reasons):
             continue
         kept.append(entry)
     history.save()
@@ -176,6 +191,41 @@ def prepare(candidate: Candidate, entry: dict, jobs: JobSearchClient, upload_dir
         shutil.copy2(document, target / document.name)
     (target / "letter.txt").write_text(application.letter_path.read_text(encoding="utf-8"), encoding="utf-8")
     return target, apply_link(details, entry["refnr"])
+
+
+SALUTATION = re.compile(r"^Sehr geehrte(?:r)? \S.*,$")
+EMAIL = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
+
+
+def email_found(candidate: Candidate, entry: dict, history: History, email: str, salutation: str, jobs: JobSearchClient) -> str:
+    """The job board shows the employer's e-mail behind its CAPTCHA: give it to the offer so it goes by e-mail, with
+    the contact person's salutation. Returns the letter to read before sending."""
+    email = email.strip().lower()
+    if not EMAIL.match(email):
+        raise ValueError(f"not an e-mail address: {email}")
+    if salutation and not SALUTATION.match(salutation.strip()):
+        raise ValueError("the salutation must look like « Sehr geehrter Herr Köhn, » or « Sehr geehrte Frau Weber, »")
+    store = storage.current()
+    if store.status(candidate.id, entry["refnr"]).get("state") in ("sent", "sending", PORTAL):
+        raise ValueError("this application was already sent")
+    folder = store.application_folder(candidate.id, entry["refnr"])
+    if not (folder / "letter.txt").exists():
+        prepare(candidate, entry, jobs)
+    letter_path = folder / "letter.txt"
+    lines = letter_path.read_text(encoding="utf-8").splitlines()
+    if salutation:
+        index = next((i for i, line in enumerate(lines) if line.startswith("Sehr geehrte")), None)
+        if index is None:
+            raise ValueError("no salutation line in the letter")
+        lines[index] = salutation.strip()
+    letter = "\n".join(lines).strip()
+    problems = letter_problems(letter, candidate)
+    if problems:
+        raise ValueError("the letter failed its checks: " + "; ".join(problems))
+    letter_path.write_text(letter + "\n", encoding="utf-8")
+    history.record(candidate.id, entry["refnr"], entry.get("employer", ""), entry.get("score", 0), email=email)
+    history.save()
+    return letter
 
 
 def portal_domain(url: str) -> str:

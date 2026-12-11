@@ -48,7 +48,8 @@ NEGATION_AFTER = re.compile(
     re.IGNORECASE,
 )
 # "Bei Bewerber/innen aus dem Ausland: … Aufenthaltstitel": a list of papers foreigners must bring, not a welcome.
-REQUIREMENT = re.compile(r"Aufenthaltstitel|Aufenthaltserlaubnis|Arbeitserlaubnis|Arbeits- und Aufenthalts", re.IGNORECASE)
+# also "Nachweis eines gleichwertigen Schulabschlusses … (für ausländische Bewerber)": a condition, not a welcome.
+REQUIREMENT = re.compile(r"Aufenthaltstitel|Aufenthaltserlaubnis|Arbeitserlaubnis|Arbeits- und Aufenthalts|Nachweis|gleichwertig", re.IGNORECASE)
 
 
 def _sentence_bounds(text: str, start: int, end: int) -> tuple[int, int]:
