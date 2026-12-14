@@ -39,6 +39,8 @@ RAW = b"From: personal@klinik.de\r\nTo: maria@example.org\r\nSubject: Einladung\
     ("FIMAG GmbH: Ihre Bewerbung", "Nach sorgfältiger Prüfung haben wir uns jedoch entschieden, die Stelle mit einer anderen Person zu besetzen, deren Profil unseren Anforderungen näher entspricht.", False, "rejection"),
     ("AW: Bewerbung", "Wir haben den Ausbildungsplatz mit einem anderen Bewerber besetzt.", False, "rejection"),
     ("Ihre Bewerbung als Ausbildung Anlagenmechaniker*in", "vielen Dank f&uuml;r Ihre Bewerbung!&nbsp; Zu unserem Bedauern m&uuml;ssen wir Ihnen mitteilen, dass wir nach sorgf&auml;ltiger Pr&uuml;fung derzeit keine Einsatzm&ouml;glichkeit sehen.", False, "rejection"),
+    ("Bewerbung um einen Ausbildungsplatz zur Pflegefachfrau ab 01.09.2027", "herzlichen Dank für die Zusendung Ihrer Bewerbung. Die Prüfung Ihrer Unterlagen wir eine gewisse Zeit in Anspruch nehmen – wir bitten daher um Ihre Geduld. Bitte beachten Sie, dass wir aus Sicherheitsgründen Anhänge ausschließlich im PDF-Format akzeptieren und öffnen. Anderweitige Anhänge können nicht berücksichtigt werden. Mit dieser E-Mail bestätigen wir Ihnen vorab den Eingang Ihrer Bewerbung.", False, "acknowledgement"),
+    ("Ihre Bewerbung", "Leider müssen wir Ihnen mitteilen, dass wir Ihre Bewerbung nicht berücksichtigen können. Anhänge in anderen Formaten öffnen wir nicht.", False, "rejection"),
     ("Ihre Bewerbung", "Die Durchführung eines Online-Vorstellungsgespräches ist daher nicht möglich. Bitte geben Sie mir Bescheid, ob die Anreise möglich wäre.", False, "other"),
     ("Einladung", "Gerne laden wir Sie zu einem Videogespräch ein. Wenn der Termin nicht passt, melden Sie sich bitte.", False, "invitation"),
     ("AW: Bewerbung um einen Ausbildungsplatz als Anlagenmechaniker",
@@ -59,6 +61,14 @@ def test_automatic_headers():
     assert not is_automatic_header({"Auto-Submitted": "no"})
     assert is_automatic_header({"X-Autoreply": "yes"})
     assert not is_automatic_header({"Precedence": "bulk"})
+
+
+def test_snippet_reads_umlauts_when_only_the_html_names_the_charset():
+    html = '<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"></head><body>Leider müssen wir Ihnen mitteilen, dass wir Ihre Bewerbung nicht in der engeren Wahl berücksichtigt haben.</body></html>'
+    raw = b"Content-Type: text/html\r\nContent-Transfer-Encoding: base64\r\n\r\n" + __import__("base64").encodebytes(html.encode("utf-8"))
+    snippet = _snippet(email.message_from_bytes(raw, policy=policy.default))
+    assert "Leider müssen" in snippet and "berücksichtigt" in snippet
+    assert classify("Ihre Bewerbung um einen Ausbildungsplatz zur Heilerziehungspflegerin (m/w/d)", snippet) == "rejection"
 
 
 def test_snippet_drops_the_quoted_application():

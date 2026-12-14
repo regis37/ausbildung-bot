@@ -40,6 +40,8 @@ TRAVEL_FIRST = re.compile(
     r"|(?:nur|ausschließlich) (?:persönliche|in präsenz)|vor ort (?:kennen ?(?:zu )?lernen|vorstellen|sein)",
     re.IGNORECASE,
 )
+# "Anderweitige Anhänge können nicht berücksichtigt werden": what is not taken into account is a file, not the application.
+NOT_THE_APPLICATION = re.compile(r"\banh[äa]ng|\bdateien?\b|dateiformat|pdf-format|\bformat\b", re.IGNORECASE)
 BOUNCE_SUBJECT = re.compile(r"unzustellbar|undeliver|delivery status notification|mail delivery failed|returned mail|failure notice|non remis", re.IGNORECASE)
 
 
@@ -53,9 +55,11 @@ def _sentence_before(text: str, position: int) -> str:
     return before
 
 
-def _unconditional(pattern: re.Pattern, text: str, negation: bool = False) -> bool:
+def _unconditional(pattern: re.Pattern, text: str, negation: bool = False, not_about: re.Pattern | None = None) -> bool:
     for match in pattern.finditer(text):
         if CONDITION.search(_sentence_before(text, match.start())):
+            continue
+        if not_about and not_about.search(_sentence_before(text, match.start()) + SENTENCE_END.split(text[match.end():], maxsplit=1)[0]):
             continue
         if negation and NEGATION_BEFORE.search(text[: match.start()]):
             continue
@@ -99,7 +103,7 @@ def classify(subject: str, text: str = "", automatic: bool = False) -> str:
     if BOUNCE_SUBJECT.search(subject):
         return OTHER
     combined = f"{subject}\n{text}"
-    if _unconditional(REJECTION_TEXT, combined):
+    if _unconditional(REJECTION_TEXT, combined, not_about=NOT_THE_APPLICATION):
         return REJECTION
     if TRAVEL_FIRST.search(_own_part(combined)):
         return OTHER

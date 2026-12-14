@@ -107,12 +107,27 @@ def match_application(sender: str, subject: str, own_address: str, known: list[A
     return bool(REPLY_SUBJECT.search(subject or "")), None
 
 
+META_CHARSET = re.compile(rb"<meta[^>]+charset=[\"']?([A-Za-z0-9_-]+)", re.IGNORECASE)
+
+
+def _undeclared(payload: bytes) -> str:
+    """A part without a charset in its header (some Outlook HTML mails name it only in a <meta> tag): read as ASCII,
+    every umlaut becomes \ufffd and "Leider müssen" is not recognised."""
+    meta = META_CHARSET.search(payload[:4000])
+    for charset in ([meta.group(1).decode()] if meta else []) + ["utf-8", "cp1252"]:
+        try:
+            return payload.decode(charset)
+        except (LookupError, UnicodeDecodeError):
+            continue
+    return payload.decode("utf-8", "replace")
+
+
 def _snippet(message: email.message.EmailMessage, limit: int = 700) -> str:
     part = message.get_body(preferencelist=("plain", "html"))
     if part is None:
         return ""
     try:
-        text = part.get_content()
+        text = part.get_content() if part.get_content_charset() else _undeclared(part.get_payload(decode=True) or b"")
     except (LookupError, UnicodeDecodeError):
         return ""
     if part.get_content_type() == "text/html":
