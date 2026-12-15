@@ -481,7 +481,9 @@ def check_replies(candidates: list[Candidate], settings: dict, env: dict[str, st
             log(f"replies: {candidate.id}: Sent folder not checked ({type(error).__name__}: {error})")
         known_ids = store.seen_replies(candidate.id)
         try:
-            replies = fetch_replies(candidate, password, reply_applications(candidate), known_ids, today, shared=len(mailbox_group(candidate)) > 1)
+            others = [c for c in mailbox_group(candidate) if c.id != candidate.id]
+            foreign_ids = tuple(a.sent_id for other in others for a in reply_applications(other) if a.sent_id)
+            replies = fetch_replies(candidate, password, reply_applications(candidate), known_ids, today, shared=bool(others), foreign_ids=foreign_ids)
         except Exception as error:
             log(f"replies: {candidate.id}: {type(error).__name__}: {error}")
             continue

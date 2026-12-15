@@ -87,11 +87,14 @@ def by_reference(text: str, known: list[Application]) -> Application | None:
     return None
 
 
-def match_application(sender: str, subject: str, own_address: str, known: list[Application], references: str = "", shared: bool = False) -> tuple[bool, Application | None]:
+def match_application(sender: str, subject: str, own_address: str, known: list[Application], references: str = "", shared: bool = False, foreign_ids: tuple[str, ...] = ()) -> tuple[bool, Application | None]:
+    """foreign_ids: Message-IDs sent from the same mailbox for other candidates. A reply to one of them is theirs."""
     sender = sender.lower()
     referenced = by_reference(references, known)
     if referenced:
         return True, referenced
+    if references and any(sent_id and sent_id in references for sent_id in foreign_ids):
+        return False, None
     if not sender or sender == own_address.lower():
         return False, None
     for application in known:
@@ -144,7 +147,7 @@ def names_candidate(candidate: Candidate, text: str) -> bool:
     return len(surname) > 2 and re.search(rf"\b{re.escape(surname)}\b", text, re.IGNORECASE) is not None
 
 
-def fetch_replies(candidate: Candidate, password: str, known: list[Application], seen: set[str], today: date, shared: bool = False) -> list[Reply]:
+def fetch_replies(candidate: Candidate, password: str, known: list[Application], seen: set[str], today: date, shared: bool = False, foreign_ids: tuple[str, ...] = ()) -> list[Reply]:
     mailbox = candidate.mailbox or {}
     address, host = mailbox.get("address", ""), IMAP_HOSTS.get(mailbox.get("provider") or "")
     if not known or not address or not host:
@@ -169,15 +172,21 @@ def fetch_replies(candidate: Candidate, password: str, known: list[Application],
             sender = parseaddr(str(header.get("From", "")))[1]
             subject = str(header.get("Subject", ""))
             references = f"{header.get('In-Reply-To', '')} {header.get('References', '')}"
-            is_reply, application = match_application(sender, subject, address, known, references)
+            is_reply, application = match_application(sender, subject, address, known, references, foreign_ids=foreign_ids)
             if not is_reply:
                 continue
+            # Matched only because the sender's domain is the same (another person of a big employer such as Asklepios):
+            # in a shared mailbox that may be another candidate's employer, so the reply must name this candidate.
+            by_domain_only = application is not None and application.email != sender.lower() and by_reference(references, known) is None
             status, parts = connection.fetch(number, "(BODY.PEEK[])")
             raw = parts[0][1] if status == "OK" and parts and isinstance(parts[0], tuple) else b""
             body = email.message_from_bytes(raw, policy=policy.default) if raw else header
+            named = names_candidate(candidate, f"{subject} {_snippet(body, 4000)}") if shared else True
+            if shared and by_domain_only and not named:
+                application = None
             if application is None:
                 application = by_reference(raw.decode("utf-8", "ignore"), known)
-            if shared and application is None and not names_candidate(candidate, f"{subject} {_snippet(body, 4000)}"):
+            if shared and application is None and not named:
                 continue
             try:
                 received = parsedate_to_datetime(str(header.get("Date"))).replace(tzinfo=None).isoformat(timespec="minutes")

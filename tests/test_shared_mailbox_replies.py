@@ -1,0 +1,76 @@
+"""Two candidates of one shared mailbox wrote to two people of the same big employer (Asklepios, 14.12.2026):
+the reply to Naomi must not also land with Jean-Paul."""
+from datetime import date
+
+from ausbildung_bot import replies
+from ausbildung_bot.config import Candidate, SearchQuery
+from ausbildung_bot.replies import Application, fetch_replies
+
+MAILBOX = {"provider": "gmail", "address": "shared@example.org"}
+NAOMI_ID, JEAN_PAUL_ID = "<naomi.1@example.org>", "<jeanpaul.1@example.org>"
+
+
+def candidate(cid: str, full_name: str) -> Candidate:
+    profile = {"name": full_name, "full_name": full_name, "mailbox": MAILBOX}
+    return Candidate(cid, full_name, "nursing", "active", "B2", None, [SearchQuery("x")], mailbox=MAILBOX, profile=profile)
+
+
+NAOMI = candidate("test-naomi", "Naomi Debora Ngako Nkodo")
+JEAN_PAUL = candidate("test-jean-paul", "Jean Paul Mbounou Tchangou")
+
+
+def reply(sender: str, text: str, in_reply_to: str = "") -> bytes:
+    headers = f"From: {sender}\r\nTo: shared@example.org\r\nSubject: AW: Bewerbung\r\nMessage-ID: <r1@asklepios.com>\r\nDate: Mon, 14 Dec 2026 10:00:00 +0100\r\n"
+    if in_reply_to:
+        headers += f"In-Reply-To: {in_reply_to}\r\nReferences: {in_reply_to}\r\n"
+    return (headers + "Content-Type: text/plain; charset=utf-8\r\n\r\n" + text + "\r\n").encode()
+
+
+class FakeInbox:
+    def __init__(self, raw: bytes):
+        self.raw = raw
+
+    def __call__(self, host):
+        return self
+
+    def login(self, address, password):
+        return "OK", []
+
+    def select(self, folder, readonly=False):
+        return "OK", [b"1"]
+
+    def search(self, charset, *criteria):
+        return "OK", [b"1"]
+
+    def fetch(self, number, query):
+        if "HEADER.FIELDS" in query:
+            return "OK", [(b"1", self.raw.split(b"\r\n\r\n", 1)[0] + b"\r\n\r\n")]
+        return "OK", [(b"1", self.raw)]
+
+    def logout(self):
+        pass
+
+
+def fetch(monkeypatch, tmp_path, who: Candidate, raw: bytes) -> list:
+    monkeypatch.setattr(replies.imaplib, "IMAP4_SSL", FakeInbox(raw))
+    naomi = [Application(tmp_path / "20456-2355395-S", "n.leschke@asklepios.com", "Asklepios Lübben", "2026-12-10", NAOMI_ID)]
+    jean_paul = [Application(tmp_path / "10000-1208195680-S", "s.dumoulin@asklepios.com", "Asklepios Stadtroda", "2026-12-10", JEAN_PAUL_ID)]
+    known, foreign = (naomi, (JEAN_PAUL_ID,)) if who is NAOMI else (jean_paul, (NAOMI_ID,))
+    return fetch_replies(who, "x", known, set(), date(2026, 12, 15), shared=True, foreign_ids=foreign)
+
+
+ANSWER_TO_NAOMI = reply("n.leschke@asklepios.com", "Sehr geehrte Frau Ngako Nkodo, vielen Dank für Ihre Bewerbung.", NAOMI_ID)
+
+
+def test_reply_to_the_other_candidates_mail_is_not_hers(monkeypatch, tmp_path):
+    assert fetch(monkeypatch, tmp_path, JEAN_PAUL, ANSWER_TO_NAOMI) == []
+    found = fetch(monkeypatch, tmp_path, NAOMI, ANSWER_TO_NAOMI)
+    assert [r.application.folder.name for r in found] == ["20456-2355395-S"]
+
+
+def test_same_domain_without_references_needs_the_candidates_name(monkeypatch, tmp_path):
+    to_naomi = reply("personal@asklepios.com", "Sehr geehrte Frau Ngako Nkodo, wir melden uns bald.")
+    assert fetch(monkeypatch, tmp_path, JEAN_PAUL, to_naomi) == []
+    to_jean_paul = reply("personal@asklepios.com", "Sehr geehrter Herr Mbounou Tchangou, wir melden uns bald.")
+    found = fetch(monkeypatch, tmp_path, JEAN_PAUL, to_jean_paul)
+    assert [r.application.folder.name for r in found] == ["10000-1208195680-S"]
