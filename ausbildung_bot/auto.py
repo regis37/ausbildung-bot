@@ -14,7 +14,7 @@ from .applications import Application, build_pdf, candidate_documents, first_ema
 from .config import CONFIG_DIR, DATA_DIR, Candidate
 from .history import History, employer_key
 from .letters import SelectedOffer, prepare_letters
-from .mail import build_forward, build_message, build_text_message, password_key, save_eml, send_message
+from .mail import build_forward, build_message, build_text_message, domain_receives_mail, password_key, save_eml, send_message
 from .pdf import display_name
 from .replies import fetch_replies, forward_intro, notification, record_reply, sync_sent_drafts
 from .reply_kinds import AUTOMATIC_KINDS
@@ -213,6 +213,10 @@ def apply_to(
         application.save_status(state="dry_run", recipient=recipient, attachment=attachment.name)
         return False, f"dry run: {offer.folder / 'draft.eml'} for {recipient}"
 
+    # A DNS outage (None) does not stop the send; only a domain that clearly takes no mail does.
+    if domain_receives_mail(recipient) is False:
+        return False, _skip(application, history, "skipped", f"address {recipient}: the domain does not receive mail")
+
     now = datetime.now().isoformat(timespec="seconds")
     application.save_status(state="sending", recipient=recipient, attachment=attachment.name, sent_at=now)
     history.set_status(candidate.id, entry["refnr"], "selected")
@@ -248,6 +252,10 @@ def send_priority(target: Target, candidate: Candidate, history: History, priori
     if dry_run:
         save_eml(message, application.folder / "draft.eml")
         return False, f"dry run: {application.folder / 'draft.eml'} for {recipient}"
+
+    if domain_receives_mail(recipient) is False:
+        priority.set_state(target, ERROR, "le domaine de l'adresse ne reçoit pas de courrier")
+        return False, f"not sent: the domain of {recipient} does not receive mail"
 
     now = datetime.now().isoformat(timespec="seconds")
     application.save_status(state="sending", recipient=recipient, attachment=attachment.name, sent_at=now)

@@ -12,6 +12,9 @@ from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
 from pathlib import Path
 
+import dns.exception
+import dns.resolver
+
 from .config import ROOT
 
 HEADER_POLICY = policy.default.clone(max_line_length=998)
@@ -31,6 +34,32 @@ SMTP_HOSTS = {
     "web.de": ("smtp.web.de", 587, False),
 }
 DRAFT_FOLDER_FALLBACKS = ("Drafts", "Draft", "[Gmail]/Drafts", "[Gmail]/Entw&APw-rfe", "Entw&APw-rfe")
+
+
+def domain_receives_mail(address: str, timeout: float = 10) -> bool | None:
+    """Whether the address's domain takes mail: an MX record, or else an A/AAAA record (RFC 5321).
+    False when the domain does not exist or has neither (or a "null MX"); None when DNS gives no clear answer."""
+    domain = address.rsplit("@", 1)[-1].strip().rstrip(".")
+    resolver = dns.resolver.Resolver()
+    resolver.lifetime = timeout
+    try:
+        answer = resolver.resolve(domain, "MX")
+        return any(str(record.exchange) != "." for record in answer)
+    except dns.resolver.NXDOMAIN:
+        return False
+    except dns.resolver.NoAnswer:
+        pass
+    except dns.exception.DNSException:
+        return None
+    for record_type in ("A", "AAAA"):
+        try:
+            resolver.resolve(domain, record_type)
+            return True
+        except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
+            continue
+        except dns.exception.DNSException:
+            return None
+    return False
 
 
 def load_env(path: Path | None = None) -> dict[str, str]:

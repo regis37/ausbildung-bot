@@ -427,6 +427,7 @@ _ENTRIES: dict[str, tuple[str, str]] = {
     "pas encore de lettre": ("no letter yet", "noch kein Anschreiben"),
     "la lettre manque": ("the letter is missing", "das Anschreiben fehlt"),
     "adresse refusée par le serveur mail": ("address refused by the mail server", "Adresse vom Mailserver abgelehnt"),
+    "le domaine de l'adresse ne reçoit pas de courrier": ("the address's domain does not receive mail", "die Domain der Adresse empfängt keine E-Mails"),
     "remise en brouillon après un envoi interrompu : vérifie d'abord les Envoyés": ("set back to draft after an interrupted sending: check the Sent folder first", "nach unterbrochenem Versand zurück auf Entwurf: prüfe zuerst „Gesendet“"),
 
     # Team page

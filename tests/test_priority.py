@@ -170,6 +170,18 @@ def test_failed_priority_send_is_not_retried_blindly(priorities, tmp_path, monke
     assert storage.current().status("test-maria", broken.refnr)["state"] == "error"
 
 
+def test_priority_to_a_domain_without_mail_is_not_sent(priorities, tmp_path, monkeypatch):
+    candidate = maria()
+    target = add(priorities)
+    priorities.approve(candidate, target, None)
+    monkeypatch.setattr(auto, "domain_receives_mail", lambda address: False)
+    monkeypatch.setattr(auto, "send_message", lambda *args: pytest.fail("sent to a domain without mail"))
+    monkeypatch.setattr(auto, "apply_to", lambda *args: (False, "none"))
+    auto.process_candidate(candidate, make_history(tmp_path), WRITER, JOBS(), SETTINGS, ENV, False, TODAY)
+    target = priorities.get("test-maria", target.id)
+    assert target.state == ERROR and "ne reçoit pas de courrier" in target.note
+
+
 def test_interrupted_sending_stays_out_of_the_queue(priorities):
     target = add(priorities)
     priorities.approve(maria(), target, None)

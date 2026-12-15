@@ -128,6 +128,21 @@ def test_apply_sends_and_records(tmp_path, monkeypatch):
     assert history.entries["test-maria:r1"]["status"] == "applied"
 
 
+def test_apply_skips_a_domain_that_receives_no_mail(tmp_path, monkeypatch):
+    history, sent, folder = setup_apply(tmp_path, monkeypatch, LETTER)
+    monkeypatch.setattr(auto, "domain_receives_mail", lambda address: False)
+    ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "secret"})
+    assert not ok and "does not receive mail" in message
+    assert sent == [] and history.entries["test-maria:r1"]["status"] == "skipped"
+
+
+def test_apply_sends_when_dns_gives_no_clear_answer(tmp_path, monkeypatch):
+    history, sent, folder = setup_apply(tmp_path, monkeypatch, LETTER)
+    monkeypatch.setattr(auto, "domain_receives_mail", lambda address: None)
+    ok, _ = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "secret"})
+    assert ok and len(sent) == 1
+
+
 def test_apply_dry_run_sends_nothing(tmp_path, monkeypatch):
     history, sent, folder = setup_apply(tmp_path, monkeypatch, LETTER)
     ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {}, dry_run=True)

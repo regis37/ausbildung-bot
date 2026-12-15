@@ -1,6 +1,12 @@
 import pytest
 
-from ausbildung_bot import storage
+from ausbildung_bot import auto, storage
+
+
+@pytest.fixture(autouse=True)
+def no_dns_lookups(monkeypatch):
+    """Tests never ask the real DNS whether an employer's domain takes mail."""
+    monkeypatch.setattr(auto, "domain_receives_mail", lambda address: True)
 
 
 @pytest.fixture(autouse=True, params=["files", "sqlite"])
