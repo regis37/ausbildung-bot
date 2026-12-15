@@ -51,7 +51,12 @@ keywords:
     # the residence permit as a paper to bring: "- Aufenthaltstitel für Deutschland", "Aufenthaltstitel + Zusatzblatt", "Gültige Arbeits- und Aufenthaltserlaubnis"
     "(?m)Arbeits- und Aufenthaltserlaubnis|Aufenthaltstitel (für Deutschland|\\+)|^\\s*[-•*]?\\s*(Kopie (des|eines|Ihres|deines) )?(gültige[nr]? )?(Aufenthaltstitel|Aufenthaltserlaubnis)\\b": -60
     "bestehende (Arbeits)?(erlaubnis|Berechtigung)|Berechtigung zur Aufnahme einer Beschäftigung|Unterstützung bei (Visa|Visum|Einreise)[^.]{0,80}(nicht|leider|keine)|keine Unterstützung bei (Visa|Visum|Einreise)": -45
-    "Führerschein (Klasse B )?(erforderlich|zwingend|Voraussetzung)": -10
+    # "Für internationale Bewerber*innen aus Nicht-EU-Staaten: Aufenthaltserlaubnis mit Arbeitserlaubnis" (Aragon)
+    "Aufenthaltserlaubnis mit Arbeitserlaubnis|(Nicht-EU|Drittstaat)[^.\\n]{0,60}:\\s*(gültige[nr]? )?(Aufenthaltserlaubnis|Aufenthaltstitel|Arbeitserlaubnis)": -60
+    # "Bitte keine Bewerbungen aus dem Ausland!", "Es sollte bereits ein fester Wohnsitz in Deutschland vorhanden sein" (DRK Limbach)
+    "keine (Bewerbungen|Bewerber(innen)?|Anfragen) aus dem Ausland|Bewerbungen aus dem Ausland[^.!\\n]{0,30}(nicht|leider)|fester Wohnsitz in Deutschland|Wohnsitz in Deutschland[^.!\\n]{0,30}(erforderlich|vorausgesetzt|vorhanden sein)": -60
+    "Führerschein (der )?(Klasse B )?(erforderlich|zwingend|Voraussetzung)|gültige[nr]? Führerschein": -10
+    "Vorpraktikum": -10
     "über unser (Online-|Karriere-?)?(Portal|Bewerbungsportal)|ausschließlich online|Online-Bewerbungsformular|per Post oder persönlich|nur per Post": -8
     "Duales Studium": -30
 

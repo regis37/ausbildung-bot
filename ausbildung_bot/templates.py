@@ -50,6 +50,10 @@ NEGATION_AFTER = re.compile(
 # "Bei Bewerber/innen aus dem Ausland: … Aufenthaltstitel": a list of papers foreigners must bring, not a welcome.
 # also "Nachweis eines gleichwertigen Schulabschlusses … (für ausländische Bewerber)": a condition, not a welcome.
 REQUIREMENT = re.compile(r"Aufenthaltstitel|Aufenthaltserlaubnis|Arbeitserlaubnis|Arbeits- und Aufenthalts|Nachweis|gleichwertig", re.IGNORECASE)
+# "bei Bewerber/innen aus dem Ausland: Deutschkenntnisse B2 …", "Für internationale Bewerber*innen aus Nicht-EU-Staaten: …":
+# what this group must bring, not a welcome.
+CONDITION_BEFORE = re.compile(r"\b(?:bei|für)\s+(?:\S+\s+){0,2}$", re.IGNORECASE)
+CONDITION_AFTER = re.compile(r"[^.!?\n:]{0,40}:")
 
 
 def _sentence_bounds(text: str, start: int, end: int) -> tuple[int, int]:
@@ -71,6 +75,8 @@ def _affirmed(pattern: str, text: str) -> bool:
         sentence, before, after = text[first:last], text[first: match.start()], text[match.end(): last]
         if NEGATION.search(before) or NEGATION_AFTER.search(after) or REQUIREMENT.search(sentence):
             continue
+        if CONDITION_BEFORE.search(before) and CONDITION_AFTER.match(text, match.end()):
+            continue  # "bei Bewerbern aus dem Ausland: …"
         if sentence.rstrip().endswith(":") and REQUIREMENT.search(text[match.end(): match.end() + 400]):
             continue  # heading of a list of papers to bring
         return True

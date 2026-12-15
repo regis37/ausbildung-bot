@@ -39,5 +39,11 @@ def test_a_condition_for_foreign_applicants_is_not_a_welcome():
     assert not _affirmed(abroad, text)
 
 
+def test_what_foreign_applicants_must_bring_is_not_a_welcome():
+    assert not _affirmed(ABROAD, "bei Bewerber/innen aus dem Ausland: Deutschkenntnisse auf Sprachniveau B2 sowie die Anerkennung des Schulabschlusses")
+    assert not _affirmed(ABROAD, "Für internationale Bewerber*innen aus Nicht-EU-Staaten: Aufenthaltserlaubnis mit Arbeitserlaubnis")
+    assert _affirmed(ABROAD, "Für Bewerbungen aus dem Ausland sind wir offen und helfen beim Visum.")
+
+
 def test_one_affirmed_sentence_is_enough():
     assert _affirmed(HOUSING, "Leider keine Wohnmöglichkeit in Berlin. In Potsdam gibt es eine Wohnmöglichkeit für dich.")

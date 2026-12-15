@@ -175,6 +175,17 @@ def test_residence_permit_listed_as_a_paper_to_bring_is_penalised():
     assert score_job(make_job(description=help_text), make_candidate(), RULES, TODAY).score >= base
 
 
+def test_no_applicants_from_abroad_or_a_permit_for_non_eu_is_ruled_out():
+    welcome = "Wir freuen uns über Bewerbungen aus dem Ausland."
+    for text in (
+        "Für internationale Bewerber*innen aus Nicht-EU-Staaten: Aufenthaltserlaubnis mit Arbeitserlaubnis sowie ein Sprachniveau von mindestens B2",
+        "Bitte keine Bewerbungen aus dem Ausland!\n\nEs sollte aber bereits ein fester Wohnsitz in Deutschland vorhanden sein.",
+        "Bewerber aus Drittstaaten: gültiger Aufenthaltstitel",
+    ):
+        assert score_job(make_job(description=welcome + " " + text), make_candidate(), RULES, TODAY).score < 40, text
+    assert score_job(make_job(description=welcome), make_candidate(), RULES, TODAY).score >= 40
+
+
 def test_zero_big_city_penalty_adds_no_reason():
     rules = RULES | {"regions": RULES["regions"] | {"big_city_penalty": 0}}
     scored = score_job(make_job(city="Berlin", region="Berlin"), make_candidate(), rules, TODAY)
