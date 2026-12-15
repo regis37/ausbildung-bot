@@ -54,6 +54,9 @@ keywords:
     # "Für internationale Bewerber*innen aus Nicht-EU-Staaten: Aufenthaltserlaubnis mit Arbeitserlaubnis" (Aragon)
     "Aufenthaltserlaubnis mit Arbeitserlaubnis|(Nicht-EU|Drittstaat)[^.\\n]{0,60}:\\s*(gültige[nr]? )?(Aufenthaltserlaubnis|Aufenthaltstitel|Arbeitserlaubnis)": -60
     # "Bitte keine Bewerbungen aus dem Ausland!", "Es sollte bereits ein fester Wohnsitz in Deutschland vorhanden sein" (DRK Limbach)
+    # "- aktueller Aufenthaltstitel" (Dresden), "geltende Aufenthalts- und Arbeitserlaubnis" (Caritas Heringsdorf),
+    # "Für nicht EU-Bürger ist eine Aufenthaltsgenehmigung beizulegen" (Lindenberg), "die Bewerbung erst einzureichen, wenn diese Dokumente vorliegen" (Ostalb)
+    "aktuelle[nr]? (Aufenthaltstitel|Aufenthaltserlaubnis|Aufenthaltsgenehmigung)|Aufenthalts- und Arbeitserlaubnis|(Aufenthaltstitel|Aufenthaltserlaubnis|Aufenthaltsgenehmigung)[^.\\n]{0,30}beizulegen|Bewerbung erst (dann )?einzureichen, wenn|erst (dann )?bewerben, wenn": -60
     "keine (Bewerbungen|Bewerber(innen)?|Anfragen) aus dem Ausland|Bewerbungen aus dem Ausland[^.!\\n]{0,30}(nicht|leider)|fester Wohnsitz in Deutschland|Wohnsitz in Deutschland[^.!\\n]{0,30}(erforderlich|vorausgesetzt|vorhanden sein)": -60
     "Führerschein (der )?(Klasse B )?(erforderlich|zwingend|Voraussetzung)|gültige[nr]? Führerschein": -10
     "Vorpraktikum": -10

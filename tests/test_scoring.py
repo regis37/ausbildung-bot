@@ -181,6 +181,10 @@ def test_no_applicants_from_abroad_or_a_permit_for_non_eu_is_ruled_out():
         "Für internationale Bewerber*innen aus Nicht-EU-Staaten: Aufenthaltserlaubnis mit Arbeitserlaubnis sowie ein Sprachniveau von mindestens B2",
         "Bitte keine Bewerbungen aus dem Ausland!\n\nEs sollte aber bereits ein fester Wohnsitz in Deutschland vorhanden sein.",
         "Bewerber aus Drittstaaten: gültiger Aufenthaltstitel",
+        "Bei Bewerbenden ohne deutsche Staatsbürgerschaft benötigen wir zusätzlich:\nB2-Sprachzertifikat\naktueller Aufenthaltstitel",
+        "Wenn Du aus dem Ausland kommst, wohnst Du in Berlin und hast eine geltende Aufenthalts- und Arbeitserlaubnis.",
+        "Für nicht EU-Bürger ist eine Aufenthaltsgenehmigung beizulegen.",
+        "Wir bitten, die Bewerbung erst einzureichen, wenn diese Dokumente vorliegen!",
     ):
         assert score_job(make_job(description=welcome + " " + text), make_candidate(), RULES, TODAY).score < 40, text
     assert score_job(make_job(description=welcome), make_candidate(), RULES, TODAY).score >= 40
