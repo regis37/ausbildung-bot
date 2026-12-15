@@ -42,7 +42,10 @@ def test_a_condition_for_foreign_applicants_is_not_a_welcome():
 def test_what_foreign_applicants_must_bring_is_not_a_welcome():
     assert not _affirmed(ABROAD, "bei Bewerber/innen aus dem Ausland: Deutschkenntnisse auf Sprachniveau B2 sowie die Anerkennung des Schulabschlusses")
     assert not _affirmed(ABROAD, "Für internationale Bewerber*innen aus Nicht-EU-Staaten: Aufenthaltserlaubnis mit Arbeitserlaubnis")
+    assert not _affirmed(ABROAD, "Wenn Du aus dem Ausland kommst, benötigen wir zusätzlich:\nSprachzertifikat (Deutsch B2)")
+    assert not _affirmed(ABROAD, "Bei Auszubildenden aus dem Ausland sind ausreichende Deutsch-Sprachkenntnisse (B1-Niveau) erwünscht!")
     assert _affirmed(ABROAD, "Für Bewerbungen aus dem Ausland sind wir offen und helfen beim Visum.")
+    assert _affirmed(ABROAD, "Wenn Sie aus dem Ausland kommen, helfen wir Ihnen bei der Wohnungssuche.")
 
 
 def test_one_affirmed_sentence_is_enough():

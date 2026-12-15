@@ -50,10 +50,14 @@ NEGATION_AFTER = re.compile(
 # "Bei Bewerber/innen aus dem Ausland: … Aufenthaltstitel": a list of papers foreigners must bring, not a welcome.
 # also "Nachweis eines gleichwertigen Schulabschlusses … (für ausländische Bewerber)": a condition, not a welcome.
 REQUIREMENT = re.compile(r"Aufenthaltstitel|Aufenthaltserlaubnis|Arbeitserlaubnis|Arbeits- und Aufenthalts|Nachweis|gleichwertig", re.IGNORECASE)
-# "bei Bewerber/innen aus dem Ausland: Deutschkenntnisse B2 …", "Für internationale Bewerber*innen aus Nicht-EU-Staaten: …":
+# "bei Bewerber/innen aus dem Ausland: Deutschkenntnisse B2 …", "Für internationale Bewerber*innen aus Nicht-EU-Staaten: …",
+# "Wenn Du aus dem Ausland kommst, benötigen wir zusätzlich: …", "Bei Auszubildenden aus dem Ausland sind B1-Kenntnisse erwünscht":
 # what this group must bring, not a welcome.
-CONDITION_BEFORE = re.compile(r"\b(?:bei|für)\s+(?:\S+\s+){0,2}$", re.IGNORECASE)
-CONDITION_AFTER = re.compile(r"[^.!?\n:]{0,40}:")
+CONDITION_BEFORE = re.compile(r"\b(?:bei|für|wenn\s+(?:du|sie|ihr))\s+(?:\S+\s+){0,2}$", re.IGNORECASE)
+CONDITION_AFTER = re.compile(
+    r"[^.!?\n:]{0,40}:|[^.!?\n]{0,80}\b(?:erwünscht|erforderlich|benötig|notwendig|vorausgesetzt|nachzuweisen|Voraussetzung)",
+    re.IGNORECASE,
+)
 
 
 def _sentence_bounds(text: str, start: int, end: int) -> tuple[int, int]:
