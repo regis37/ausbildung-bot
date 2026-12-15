@@ -7,7 +7,9 @@ from .config import Candidate
 
 IGNORED_EMAIL_DOMAINS = ("arbeitsagentur.de", "jobcenter-ge.de", "example.com")
 IGNORED_EMAIL_LOCAL_PARTS = r"(no-?reply|do-?not-?reply|datenschutz|privacy|dsb|webmaster|newsletter)"
-EMAIL_PATTERN =re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+# The domain ending is all lower case, all upper case, or one capital and one letter (".De"), so a word glued to it
+# is left out: "info@pflegedienst-hassel.deExterner" gives "info@pflegedienst-hassel.de".
+EMAIL_PATTERN = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.(?:[a-z]{2,}|[A-Z]{2,}(?![a-z])|[A-Z][a-z](?![a-z]))")
 LANGUAGE_LEVELS = {"A1": 1, "A2": 2, "B1": 3, "B2": 4, "C1": 5, "C2": 6}
 
 

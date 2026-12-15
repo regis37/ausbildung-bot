@@ -39,6 +39,13 @@ def make_job(**overrides) -> Job:
     return Job(**values)
 
 
+def test_extract_emails_leaves_out_a_word_glued_to_the_domain():
+    # Ad 10000-1208449360-S (Pflegedienst Hassel): the address ran into the next word.
+    assert extract_emails("Bewerbung an info@pflegedienst-hassel.deExterner Link") == ["info@pflegedienst-hassel.de"]
+    assert extract_emails("Kontakt: bewerbung@firma.de.Weitere Infos") == ["bewerbung@firma.de"]
+    assert extract_emails("INFO@FIRMA.DE oder Info@Firma.De") == ["info@firma.de"]
+
+
 def test_extract_emails_deduplicates():
     assert extract_emails("Mail an Info@Firma.de oder info@firma.de.") == ["info@firma.de"]
 
