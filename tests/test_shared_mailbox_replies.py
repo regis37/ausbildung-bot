@@ -74,3 +74,13 @@ def test_same_domain_without_references_needs_the_candidates_name(monkeypatch, t
     to_jean_paul = reply("personal@asklepios.com", "Sehr geehrter Herr Mbounou Tchangou, wir melden uns bald.")
     found = fetch(monkeypatch, tmp_path, JEAN_PAUL, to_jean_paul)
     assert [r.application.folder.name for r in found] == ["10000-1208195680-S"]
+
+
+def test_received_is_in_local_time(monkeypatch, tmp_path):
+    """A bounce dated -0800 (Google) looked nine hours older than the application it answered."""
+    from datetime import datetime, timezone
+
+    raw = ANSWER_TO_NAOMI.replace(b"Mon, 14 Dec 2026 10:00:00 +0100", b"Mon, 14 Dec 2026 15:03:00 -0800")
+    found = fetch(monkeypatch, tmp_path, NAOMI, raw)
+    expected = datetime(2026, 12, 14, 23, 3, tzinfo=timezone.utc).astimezone().replace(tzinfo=None)
+    assert found[0].received == expected.isoformat(timespec="minutes")

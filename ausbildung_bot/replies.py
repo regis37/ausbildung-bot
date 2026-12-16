@@ -189,7 +189,8 @@ def fetch_replies(candidate: Candidate, password: str, known: list[Application],
             if shared and application is None and not named:
                 continue
             try:
-                received = parsedate_to_datetime(str(header.get("Date"))).replace(tzinfo=None).isoformat(timespec="minutes")
+                # In local time like sent_at: Google's bounces are dated -0800, Outlook's replies +0000.
+                received = parsedate_to_datetime(str(header.get("Date"))).astimezone().replace(tzinfo=None).isoformat(timespec="minutes")
             except (TypeError, ValueError):
                 received = datetime.now().isoformat(timespec="minutes")
             snippet = _snippet(body)
