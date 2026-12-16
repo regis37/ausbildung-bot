@@ -396,8 +396,10 @@ def process_candidate(candidate: Candidate, history: History, writer, jobs: JobS
         if mailbox_left <= 0:
             log(f"auto: {candidate.id}: daily limit of the shared mailbox reached")
             return []
-        # Each candidate of the mailbox gets an equal share, or the first ones in the list would take the whole day.
-        share_left = math.ceil(settings["max_per_mailbox_per_day"] / len(group)) - sent_today(candidate, today)
+        # Each candidate of the mailbox who sends automatically gets an equal share, or the first ones in the list
+        # would take the whole day. One without automatic sending (auto_apply off, paused) takes no share.
+        senders = [c for c in group if c.id == candidate.id or (c.active and c.profile.get("auto_apply"))]
+        share_left = math.ceil(settings["max_per_mailbox_per_day"] / len(senders)) - sent_today(candidate, today)
         if share_left <= 0:
             log(f"auto: {candidate.id}: own share of the shared mailbox reached")
             return []

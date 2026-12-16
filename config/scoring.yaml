@@ -76,3 +76,9 @@ domains:
       "Stahlbau|Schweißfachbetrieb": 3
     negative:
       "Realschulabschluss (erforderlich|vorausgesetzt)|Abitur (erforderlich|vorausgesetzt)|Bildungsabschluss: (ABITUR|FACHHOCHSCHULREIFE)": -10
+  cooling:
+    positive:
+      "Kälte|Klima|Kühl|Wärmepumpe": 8
+  cooking:
+    positive:
+      "Hotel|Restaurant": 3

@@ -53,7 +53,7 @@ def mailbox_group(store: Storage, candidate: Candidate) -> list[Candidate]:
     return group if any(c.id == candidate.id for c in group) else [candidate, *group]
 KIND_LABELS = {"invitation": "Invitation", "rejection": "Refus", "acknowledgement": "Accusé de réception", "out_of_office": "Absence", "other": "À lire"}
 OUTCOME_LABELS = {"": "-", "interview": "entretien", "rejected": "refusée", "offer": "offre", "accepted": "acceptée", "withdrawn": "retirée"}
-DOMAIN_LABELS = {"nursing": "Soins", "metal": "Métallurgie"}
+DOMAIN_LABELS = {"nursing": "Soins", "metal": "Métallurgie", "cooling": "Froid et climatisation", "cooking": "Cuisine"}
 READINESS_LABELS = {"mailbox address": "boîte mail", "mailbox password": "mot de passe d'application", "documents": "documents", "letter template": "lettre-type", "active status": "statut actif"}
 STATE_LABELS = {"sent": "envoyée", "error": "erreur", "skipped": "écartée", "dry_run": "essai", "sending": "en cours", "drafted": "brouillon", "eml": "brouillon"}
 

@@ -14,6 +14,7 @@ from ..services.secrets import MailSecrets, MissingKey, has_password
 from ..services.users import User
 from . import auth
 from .routes import page
+from .views import DOMAIN_LABELS
 
 router = APIRouter()
 connection_limiter = auth.RateLimiter(limit=5, window_seconds=600)
@@ -46,7 +47,7 @@ def form_page(request: Request, form: profiles.ProfileForm, errors: list[str], c
     domains = load_domains()
     return page(
         request, "candidate_form.html", nav="home", form=form, errors=errors, candidate_id=candidate_id,
-        domains=[(key, d.label) for key, d in domains.items()], levels=LANGUAGE_LEVELS,
+        domains=[(key, DOMAIN_LABELS.get(key, d.label)) for key, d in domains.items()], levels=LANGUAGE_LEVELS,
         providers=[p for p in MAIL_PROVIDERS if p != "other"], states=FEDERAL_STATES,
     )
 

@@ -119,6 +119,8 @@ _ENTRIES: dict[str, tuple[str, str]] = {
     "brouillon": ("draft", "Entwurf"),
     "Soins": ("Nursing", "Pflege"),
     "Métallurgie": ("Metalwork", "Metall"),
+    "Froid et climatisation": ("Refrigeration and air conditioning", "Kälte- und Klimatechnik"),
+    "Cuisine": ("Cooking", "Küche"),
     "boîte mail": ("mailbox", "Postfach"),
     "mot de passe d'application": ("app password", "App-Passwort"),
     "documents": ("documents", "Unterlagen"),

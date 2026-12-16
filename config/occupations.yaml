@@ -27,3 +27,17 @@ domains:
         match: "Fachkraft - Metalltechnik"
       - search: Mechatroniker Kältetechnik
         match: "Mechatroniker/in - Kältetechnik"
+  cooling:
+    label: Refrigeration and air conditioning
+    occupations:
+      - search: Mechatroniker Kältetechnik
+        match: "Mechatroniker/in - Kältetechnik"
+      - search: Anlagenmechaniker Klimatechnik
+        match: "Anlagenmechaniker/in - Sanitär-, Heizungs- und Klimatechnik"
+  cooking:
+    label: Cooking
+    occupations:
+      - search: Koch
+        match: "Koch/Köchin"
+      - search: Fachkraft Küche
+        match: "Fachkraft - Küche"
