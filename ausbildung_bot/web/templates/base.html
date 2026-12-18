@@ -162,7 +162,10 @@
     .minis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .account span { display: none; }
     .stack table { min-width: 0 !important; }
-    .stack thead { display: none; }
+    /* A table with fixed column widths (Réponses) kept them when stacked: everything squeezed into the 120px first column. */
+    .stack table, .stack tbody { display: block; }
+    .stack colgroup, .stack thead { display: none; }
+    .stack td[style*="nowrap"] { white-space: normal !important; }
     .stack tr { display: block; padding: 12px 14px; border-top: 1px solid var(--line-soft); }
     .stack tr:first-child { border-top: 0; }
     .stack td { display: block; border: 0; padding: 3px 0 !important; }
