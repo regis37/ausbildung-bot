@@ -158,50 +158,80 @@ def fetch_replies(candidate: Candidate, password: str, known: list[Application],
     replies = []
     try:
         connection.login(address, password)
-        connection.select("INBOX", readonly=True)
-        status, data = connection.search(None, "SINCE", since.strftime("%d-%b-%Y"))
-        numbers = data[0].split() if status == "OK" and data and data[0] else []
-        for number in numbers:
-            status, parts = connection.fetch(number, "(BODY.PEEK[HEADER.FIELDS (FROM SUBJECT MESSAGE-ID DATE IN-REPLY-TO REFERENCES)])")
-            if status != "OK" or not parts or not isinstance(parts[0], tuple):
-                continue
-            header = email.message_from_bytes(parts[0][1], policy=policy.default)
-            message_id = str(header.get("Message-ID", "")).strip() or f"{address}:{number.decode()}"
-            if message_id in seen:
-                continue
-            sender = parseaddr(str(header.get("From", "")))[1]
-            subject = str(header.get("Subject", ""))
-            references = f"{header.get('In-Reply-To', '')} {header.get('References', '')}"
-            is_reply, application = match_application(sender, subject, address, known, references, foreign_ids=foreign_ids)
-            if not is_reply:
-                continue
-            # Matched only because the sender's domain is the same (another person of a big employer such as Asklepios):
-            # in a shared mailbox that may be another candidate's employer, so the reply must name this candidate.
-            by_domain_only = application is not None and application.email != sender.lower() and by_reference(references, known) is None
-            status, parts = connection.fetch(number, "(BODY.PEEK[])")
-            raw = parts[0][1] if status == "OK" and parts and isinstance(parts[0], tuple) else b""
-            body = email.message_from_bytes(raw, policy=policy.default) if raw else header
-            named = names_candidate(candidate, f"{subject} {_snippet(body, 4000)}") if shared else True
-            if shared and by_domain_only and not named:
-                application = None
-            if application is None:
-                application = by_reference(raw.decode("utf-8", "ignore"), known)
-            if shared and application is None and not named:
-                continue
-            try:
-                # In local time like sent_at: Google's bounces are dated -0800, Outlook's replies +0000.
-                received = parsedate_to_datetime(str(header.get("Date"))).astimezone().replace(tzinfo=None).isoformat(timespec="minutes")
-            except (TypeError, ValueError):
-                received = datetime.now().isoformat(timespec="minutes")
-            snippet = _snippet(body)
-            kind = classify(subject, snippet, is_automatic_header(body))
-            replies.append(Reply(message_id, sender, subject, received, snippet, application, kind, raw))
+        # The spam folder too: a bounce of 17.12.2026 (Jean-Paul, charleston.de) was only there.
+        for folder in ["INBOX", *filter(None, [_spam_folder(connection)])]:
+            replies += _read_folder(connection, folder, candidate, address, known, seen, since, shared, foreign_ids)
     finally:
         try:
             connection.logout()
         except Exception:
             pass
     return replies
+
+
+def _read_folder(connection, folder: str, candidate: Candidate, address: str, known: list[Application], seen: set[str], since: date, shared: bool, foreign_ids: tuple[str, ...]) -> list[Reply]:
+    in_spam = folder != "INBOX"
+    replies = []
+    status, _ = connection.select(folder, readonly=True)
+    if status != "OK":
+        return []
+    status, data = connection.search(None, "SINCE", since.strftime("%d-%b-%Y"))
+    numbers = data[0].split() if status == "OK" and data and data[0] else []
+    for number in numbers:
+        status, parts = connection.fetch(number, "(BODY.PEEK[HEADER.FIELDS (FROM SUBJECT MESSAGE-ID DATE IN-REPLY-TO REFERENCES)])")
+        if status != "OK" or not parts or not isinstance(parts[0], tuple):
+            continue
+        header = email.message_from_bytes(parts[0][1], policy=policy.default)
+        fallback_id = f"{address}:{folder}:{number.decode()}" if in_spam else f"{address}:{number.decode()}"
+        message_id = str(header.get("Message-ID", "")).strip() or fallback_id
+        if message_id in seen:
+            continue
+        sender = parseaddr(str(header.get("From", "")))[1]
+        subject = str(header.get("Subject", ""))
+        references = f"{header.get('In-Reply-To', '')} {header.get('References', '')}"
+        is_reply, application = match_application(sender, subject, address, known, references, foreign_ids=foreign_ids)
+        if not is_reply:
+            continue
+        # Matched only because the sender's domain is the same (another person of a big employer such as Asklepios):
+        # in a shared mailbox that may be another candidate's employer, so the reply must name this candidate.
+        by_domain_only = application is not None and application.email != sender.lower() and by_reference(references, known) is None
+        status, parts = connection.fetch(number, "(BODY.PEEK[])")
+        raw = parts[0][1] if status == "OK" and parts and isinstance(parts[0], tuple) else b""
+        body = email.message_from_bytes(raw, policy=policy.default) if raw else header
+        text = f"{subject} {_snippet(body, 4000)}"
+        named = names_candidate(candidate, text) if shared else True
+        # A bounce from postmaster@ names no one, but it quotes the address we wrote to (charleston.de, 17.12.2026).
+        if shared and by_domain_only and not named and application.email not in text.lower():
+            application = None
+        if application is None:
+            application = by_reference(raw.decode("utf-8", "ignore"), known)
+        if shared and application is None and not named:
+            continue
+        if in_spam and application is None:  # a subject with « Bewerbung » alone is not enough in the spam folder
+            continue
+        try:
+            # In local time like sent_at: Google's bounces are dated -0800, Outlook's replies +0000.
+            received = parsedate_to_datetime(str(header.get("Date"))).astimezone().replace(tzinfo=None).isoformat(timespec="minutes")
+        except (TypeError, ValueError):
+            received = datetime.now().isoformat(timespec="minutes")
+        snippet = _snippet(body)
+        kind = classify(subject, snippet, is_automatic_header(body))
+        replies.append(Reply(message_id, sender, subject, received, snippet, application, kind, raw))
+    return replies
+
+
+SPAM_NAME = re.compile(r"spam|junk|bulk", re.IGNORECASE)
+
+
+def _spam_folder(connection: imaplib.IMAP4_SSL) -> str | None:
+    """Gmail: [Gmail]/Spam (flag \\Junk), Yahoo: Bulk."""
+    status, folders = connection.list()
+    lines = [raw.decode(errors="ignore") for raw in (folders or [] if status == "OK" else [])]
+    for line in sorted(lines, key=lambda line: "\\Junk" not in line):
+        name = line.rsplit(' "/" ', 1)[-1].rsplit(' "." ', 1)[-1].strip()
+        if "\\Junk" in line or SPAM_NAME.search(name.strip('"')):
+            return name if name.startswith('"') else f'"{name}"'
+    return None
 
 
 def read_texts(candidate: Candidate, password: str, wanted: list[tuple[str, str, str]]) -> dict[str, tuple[str, bool]]:
