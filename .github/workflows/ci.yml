@@ -24,7 +24,7 @@ jobs:
           python-version: "3.10"
           cache: pip
       - name: Install packages
-        run: pip install --only-binary :all: -r requirements.txt
+        run: pip install --only-binary ":all:" -r requirements.txt
       - name: Tests
         env:
           TZ: Europe/Berlin
