@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# Deploys a release of ausbildung-bot. Installed once by deploy/setup-deploy-user.sh as
+# /usr/local/sbin/ausbildung-deploy (root, read-only): a new release never replaces it.
+#
+# The `deploy` account reaches it only through its forced SSH command and its sudo rule:
+#   ssh deploy@server deploy < release.tar.gz   (made with `git archive --format=tar.gz <commit>`)
+#   ssh deploy@server rollback                  (swap back to the previous release)
+#   ssh deploy@server status
+#
+# It changes only the code (/opt/ausbildung-bot) and the Python packages. Caddy, the systemd
+# units, the CLI wrapper and this script are installed by hand from the ubuntu account; it says
+# when a release brings a new version of one of them.
+set -euo pipefail
+umask 022
+
+APP=/opt/ausbildung-bot
+VENV=/opt/ausbildung-venv
+PYTHON="$VENV/bin/python"
+DEPLOY_USER=deploy
+DEPLOY_HOME=/var/lib/ausbildung-deploy
+MAX_BYTES=$((50 * 1024 * 1024))
+LOCK=/run/ausbildung-deploy.lock
+
+log() { echo "$*"; logger -t ausbildung-deploy -- "$*"; }
+die() { log "REFUSED: $*"; exit 1; }
+
+release_of() { cat "$1/.release" 2>/dev/null || echo "unknown"; }
+
+health_check() {
+    local code=000
+    for _ in $(seq 1 20); do
+        code=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/login || true)
+        [ "$code" = 200 ] && break
+        sleep 1
+    done
+    echo "$code"
+}
+
+report() {
+    echo "release: $(release_of "$APP")"
+    echo "web: $(systemctl is-active ausbildung-web.service || true)"
+    echo "local check: HTTP $(health_check)"
+    echo "automatic runs: $(systemctl is-enabled ausbildung-auto.timer 2>/dev/null || echo disabled)"
+}
+
+swap_back() {
+    [ -d "$APP.old" ] || die "no previous release in $APP.old"
+    mv "$APP" "$APP.swap"
+    mv "$APP.old" "$APP"
+    mv "$APP.swap" "$APP.old"
+    systemctl restart ausbildung-web.service
+}
+
+# Files of a release that this script does not install: say when they differ from the live ones.
+warn_manual_files() {
+    local src dst
+    while read -r src dst; do
+        [ -f "$APP/$src" ] || continue
+        if ! cmp -s "$APP/$src" "$dst"; then
+            log "NOTE: $src differs from $dst: install it by hand from the ubuntu account"
+        fi
+    done <<EOF
+deploy/ausbildung-deploy /usr/local/sbin/ausbildung-deploy
+deploy/ausbildung-bot /usr/local/bin/ausbildung-bot
+deploy/Caddyfile /etc/caddy/Caddyfile
+EOF
+    for src in "$APP"/deploy/systemd/*; do
+        [ -f "$src" ] || continue
+        cmp -s "$src" "/etc/systemd/system/$(basename "$src")" \
+            || log "NOTE: deploy/systemd/$(basename "$src") differs from the installed unit: install it by hand"
+    done
+}
+
+refuse_during_run() {
+    if systemctl is-active --quiet ausbildung-auto.service; then
+        die "an automatic run is in progress: deploy again when it is finished"
+    fi
+}
+
+do_deploy() {
+    refuse_during_run
+    local work archive
+    work=$(mktemp -d /var/tmp/ausbildung-deploy.XXXXXX)
+    trap 'rm -rf "$work" "$APP.new"' EXIT
+    archive="$work/release.tar.gz"
+
+    head -c $((MAX_BYTES + 1)) > "$archive"
+    local size
+    size=$(stat -c %s "$archive")
+    [ "$size" -gt 0 ] || die "no release received on standard input"
+    [ "$size" -le "$MAX_BYTES" ] || die "release larger than $((MAX_BYTES / 1024 / 1024)) MB"
+    gzip -t "$archive" 2>/dev/null || die "the release is not a tar.gz file"
+
+    # Only plain files and folders, all inside the release.
+    local listing
+    listing=$(tar -tvzf "$archive") || die "the release cannot be read"
+    if echo "$listing" | grep -qvE '^[-d]'; then die "the release holds links or special files"; fi
+    if tar -tzf "$archive" | grep -qE '(^/|(^|/)\.\.(/|$))'; then die "the release holds paths outside its folder"; fi
+
+    local release
+    release=$(gzip -dc "$archive" | git get-tar-commit-id 2>/dev/null || true)
+    [ -n "$release" ] || release="unknown"
+
+    rm -rf "$APP.new"
+    mkdir -p "$APP.new"
+    tar -xzf "$archive" -C "$APP.new" --no-same-owner --no-same-permissions
+    [ -f "$APP.new/ausbildung_bot/__main__.py" ] && [ -f "$APP.new/requirements.txt" ] \
+        || die "the release is not an ausbildung-bot release"
+    chown -R root:root "$APP.new"
+    chmod -R go-w "$APP.new"
+    echo "$release" > "$APP.new/.release"
+
+    # Packages: only from PyPI, only ready-built wheels (no install script runs), and never as root.
+    if grep -vE '^\s*(#|$)' "$APP.new/requirements.txt" | grep -qE '^\s*-|://|@'; then
+        die "requirements.txt may only list package names and versions (no options, URLs or paths)"
+    fi
+    log "installing packages for release $release"
+    runuser -u "$DEPLOY_USER" -- env HOME="$DEPLOY_HOME" "$PYTHON" -m pip install --quiet \
+        --disable-pip-version-check --only-binary :all: -r "$APP.new/requirements.txt" \
+        || die "package install failed; the live release is unchanged"
+
+    refuse_during_run
+    rm -rf "$APP.old"
+    mv "$APP" "$APP.old"
+    mv "$APP.new" "$APP"
+    systemctl restart ausbildung-web.service
+
+    local code
+    code=$(health_check)
+    if [ "$code" != 200 ]; then
+        log "the new release does not answer (HTTP $code): going back to $(release_of "$APP.old")"
+        swap_back
+        report
+        die "release $release rolled back"
+    fi
+    log "deployed release $release (previous: $(release_of "$APP.old"))"
+    warn_manual_files
+    report
+}
+
+do_rollback() {
+    refuse_during_run
+    swap_back
+    log "rolled back to release $(release_of "$APP") (the undone one is kept in $APP.old)"
+    report
+}
+
+action="${1:-}"
+exec 9>"$LOCK"
+flock -n 9 || die "another deploy is running"
+case "$action" in
+    deploy) do_deploy ;;
+    rollback) do_rollback ;;
+    status) echo "previous: $(release_of "$APP.old")"; report ;;
+    *) die "unknown action '$action' (deploy, rollback or status)" ;;
+esac

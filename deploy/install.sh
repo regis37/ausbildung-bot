@@ -26,8 +26,13 @@ sudo tar -xzf "$ARCHIVE" -C "$APP.new"
 
 echo "== Python packages"
 [ -x "$PYTHON" ] || sudo python3 -m venv "$VENV"
-sudo "$PYTHON" -m pip install -q --upgrade pip
-sudo "$PYTHON" -m pip install -q -r "$APP.new/requirements.txt"
+if id deploy >/dev/null 2>&1; then
+    # Once setup-deploy-user.sh has run, the venv belongs to the deploy account: never run its Python as root.
+    sudo runuser -u deploy -- env HOME=/var/lib/ausbildung-deploy "$PYTHON" -m pip install -q --disable-pip-version-check --only-binary :all: -r "$APP.new/requirements.txt"
+else
+    sudo "$PYTHON" -m pip install -q --upgrade pip
+    sudo "$PYTHON" -m pip install -q -r "$APP.new/requirements.txt"
+fi
 
 echo "== master key for the mailbox passwords (outside the data folder, so not in its backups)"
 sudo install -d -m 750 -o root -g "$SERVICE_USER" /etc/ausbildung-bot
@@ -49,6 +54,7 @@ if ! sudo test -f "$DATA/data/bot.db"; then
 fi
 
 sudo install -m 755 "$APP/deploy/ausbildung-bot" /usr/local/bin/ausbildung-bot
+if id deploy >/dev/null 2>&1; then sudo install -o root -g root -m 755 "$APP/deploy/ausbildung-deploy" /usr/local/sbin/ausbildung-deploy; fi
 
 echo "== systemd services and timers"
 sudo install -m 644 "$APP"/deploy/systemd/* /etc/systemd/system/
