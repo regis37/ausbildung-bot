@@ -81,7 +81,8 @@ do_deploy() {
     refuse_during_run
     local work archive
     work=$(mktemp -d /var/tmp/ausbildung-deploy.XXXXXX)
-    trap 'rm -rf "$work" "$APP.new"' EXIT
+    # Expanded now: `work` is local and no longer exists when the script exits.
+    trap "rm -rf '$work' '$APP.new'" EXIT
     archive="$work/release.tar.gz"
 
     head -c $((MAX_BYTES + 1)) > "$archive"

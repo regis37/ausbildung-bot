@@ -30,6 +30,10 @@ env:
   # The server's own key: the job refuses any other machine answering at that address.
   HOST_KEY: "[152.70.21.255]:2222 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMj/hccqVlPGja1m+r+2ZQGFR2T7BQg2N8PIcXBc/AEp"
 
+defaults:
+  run:
+    shell: bash   # with -o pipefail: a failing command before a pipe fails the step
+
 jobs:
   tests:
     if: github.event_name == 'push' || inputs.action == 'deploy'
