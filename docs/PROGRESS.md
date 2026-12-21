@@ -1,203 +1,204 @@
-# Avancement du projet
+# Project progress
 
-Architecture : [ARCHITECTURE.md](ARCHITECTURE.md). Chaque étape a sa branche `step-N-…`, fusionnée dans `main` quand les tests passent et que le bot tourne.
+Architecture: [ARCHITECTURE.md](ARCHITECTURE.md). Each step has its own `step-N-…` branch, merged into `main` once the tests pass and the bot runs.
 
-| # | Étape | Branche | État |
+| # | Step | Branch | State |
 |---|---|---|---|
-| 0 | Couche de stockage (aucun changement de comportement) | `step-0-storage` | ✅ fusionnée |
-| 1 | SQLite et import des données existantes | `step-1-sqlite` | ✅ fusionnée |
-| 2 | Comptes, validation par l'admin, droits, tableau de bord en lecture | `step-2-web-auth` | ✅ fusionnée |
-| 3 | Serveur : HTTPS, le worker remplace le Task Scheduler | `step-3-deploy` | ✅ en production |
-| 4 | Gestion des candidats : boîte mail chiffrée, upload des documents, adresse de transfert | `step-4-candidates` | ✅ en production |
-| 5 | Transfert des réponses et suivi des statuts | `step-5-replies` | ✅ en production |
-| 6 | Liste prioritaire relue avant l'envoi, lettres plus soignées | `step-6-priority` | ✅ en production |
-| 7 | Nouveau design (maquettes Claude Design), app en français | `step-7-design` | ✅ en production |
-| 8 | Boîte mail partagée entre plusieurs candidates | `step-8-shared-mailbox` | ✅ en production |
+| 0 | Storage layer (no change in behaviour) | `step-0-storage` | ✅ merged |
+| 1 | SQLite and import of the existing data | `step-1-sqlite` | ✅ merged |
+| 2 | Accounts, approval by the admin, access rights, read-only dashboard | `step-2-web-auth` | ✅ merged |
+| 3 | Server: HTTPS, the worker replaces the Task Scheduler | `step-3-deploy` | ✅ in production |
+| 4 | Candidate management: encrypted mailbox, document upload, forward address | `step-4-candidates` | ✅ in production |
+| 5 | Forwarding replies and tracking outcomes | `step-5-replies` | ✅ in production |
+| 6 | Priority list reviewed before sending, better letters | `step-6-priority` | ✅ in production |
+| 7 | New design (Claude Design mockups), app in French | `step-7-design` | ✅ in production |
+| 8 | Mailbox shared between several candidates | `step-8-shared-mailbox` | ✅ in production |
 
-Reporté : IA pour les lettres, React, Postgres, paiement.
+Postponed: AI for the letters, React, Postgres, payments.
 
-## Étape 0 : couche de stockage
+## Step 0: storage layer
 
-But : le code métier ne lit plus et n'écrit plus directement les fichiers d'état. Il passe par `storage.current()`. L'étape 1 pourra brancher SQLite sans toucher au reste.
+Goal: the business code no longer reads or writes the state files directly. It goes through `storage.current()`, so step 1 can plug in SQLite without touching the rest.
 
-- [x] Plan et documents d'architecture
-- [x] `ausbildung_bot/storage/` : interface + `FileStorage` (mêmes fichiers qu'aujourd'hui)
-- [x] `auto`, `applications`, `replies`, `sent`, `letters`, CLI passent par le stockage
-- [x] Tests (un stockage temporaire par test) : 84 tests OK
-- [x] Vérification : ancien et nouveau code en dry-run sur deux copies des vraies données → mêmes 8 candidatures, lettres, statuts et historique identiques
-- [x] Fusion dans `main` (aucun envoi en cours ; le bot lit les vraies données via le stockage)
+- [x] Plan and architecture documents
+- [x] `ausbildung_bot/storage/`: interface + `FileStorage` (the same files as before)
+- [x] `auto`, `applications`, `replies`, `sent`, `letters` and the CLI go through the storage
+- [x] Tests (a temporary storage per test): 84 tests OK
+- [x] Check: old and new code in dry-run on two copies of the real data → the same 8 applications, identical letters, statuses and history
+- [x] Merged into `main` (no sending in progress; the bot reads the real data through the storage)
 
-Ce qui reste en fichiers : documents, lettres, PDF, e-mails (`letters/`, `documents/`), logs, rapports Excel. Les mots de passe restent dans `.env` jusqu'à l'étape 4.
+What stays in files: documents, letters, PDFs, e-mails (`letters/`, `documents/`), logs, Excel reports. Passwords stay in `.env` until step 4.
 
-## Étape 1 : SQLite
+## Step 1: SQLite
 
-But : le même comportement, mais l'état (historique, statut des candidatures, pause, alertes, réponses vues) vit dans une base `data/bot.db` qu'une app web et un worker pourront lire en même temps.
+Goal: the same behaviour, but the state (history, application status, pause, alerts, seen replies) lives in a `data/bot.db` database that a web app and a worker can read at the same time.
 
-- [x] `SqliteStorage`, même interface que `FileStorage`, choisie automatiquement dès que `data/bot.db` existe
-- [x] Tous les tests tournent sur les deux backends (171 tests)
-- [x] Commande `migrate` (une fois, refuse de tourner pendant un envoi) et `set-status` (remplace l'édition à la main de `status.json`)
-- [x] Vérification sur une copie des vraies données : état identique après migration, même choix d'offres dans le même ordre, même liste `sent`
-- [x] Fusion dans `main`
-- [x] `migrate` lancé sur les vraies données le 16.11 à 21:28 (sauvegarde dans `data-backup-2026-11-16-before-migrate/`, base identique aux fichiers)
-- [ ] Vérifier le passage de 08:30 le 17.11 dans `data/auto.log` (premier passage sur SQLite)
+- [x] `SqliteStorage`, same interface as `FileStorage`, picked automatically as soon as `data/bot.db` exists
+- [x] All tests run on both backends (171 tests)
+- [x] `migrate` command (once; refuses to run during a sending run) and `set-status` (replaces editing `status.json` by hand)
+- [x] Check on a copy of the real data: identical state after migration, the same offers chosen in the same order, the same `sent` list
+- [x] Merged into `main`
+- [x] `migrate` run on the real data on 16.11 at 21:28 (backup in `data-backup-2026-11-16-before-migrate/`, database identical to the files)
+- [ ] Check the 08:30 run of 17.11 in `data/auto.log` (first run on SQLite)
 
-Reste en fichiers : les profils `candidates/*.yaml` et les modèles de lettres (déplacés à l'étape 4, avec la gestion des candidats dans l'app), les documents, lettres, PDF et e-mails.
+Still in files: the `candidates/*.yaml` profiles and the letter templates (moved in step 4, with candidate management in the app), documents, letters, PDFs and e-mails.
 
-## Étape 2 : comptes et tableau de bord
+## Step 2: accounts and dashboard
 
-But : chacun ouvre l'app dans son navigateur, voit ses candidats ; toi tu vois tout et tu valides les nouveaux comptes.
+Goal: everyone opens the app in their browser and sees their candidates; the admin sees everything and approves new accounts.
 
-- [x] Comptes (`services/users.py`) : mots de passe hachés scrypt + sel, sessions côté serveur (révocables, expirent après 14 jours), inscription en attente jusqu'à validation
-- [x] Droits (`services/access.py`) : admin voit tout ; membre voit ses candidats ; droit « tout voir » accordable ; `created_by` et propriétaire visibles ; vérification côté serveur à chaque requête
-- [x] Journal des actions (`services/audit.py`) affiché sur la page Admin
-- [x] App FastAPI + Jinja2 : connexion, inscription, page d'attente, tableau de bord, page candidat (envois, réponses, log), page Admin (comptes, propriétaires, journal)
-- [x] Sécurité : CSRF sur chaque formulaire connecté, limite de tentatives sur connexion/inscription, cookie HttpOnly/SameSite, l'admin ne peut pas se désactiver lui-même, un candidat non autorisé renvoie 404
-- [x] Commandes `create-admin` et `web` ; variable `AUSBILDUNG_BOT_ROOT` pour séparer code et données (Docker)
-- [x] 183 tests ; essai dans le navigateur sur une copie des vraies données
-- [x] Fusion dans `main`
-- [ ] **À faire par Régis** : `python -m ausbildung_bot create-admin --email … --name …`, puis `python -m ausbildung_bot web` et ouvrir <http://127.0.0.1:8000>
+- [x] Accounts (`services/users.py`): passwords hashed with scrypt + salt, server-side sessions (revocable, expire after 14 days), sign-up pending until approved
+- [x] Access rights (`services/access.py`): the admin sees everything; a member sees their candidates; a "sees all" right can be granted; `created_by` and owner shown; checked on the server at every request
+- [x] Audit log (`services/audit.py`) shown on the Admin page
+- [x] FastAPI + Jinja2 app: sign-in, sign-up, waiting page, dashboard, candidate page (sent applications, replies, log), Admin page (accounts, owners, log)
+- [x] Security: CSRF on every signed-in form, rate limit on sign-in/sign-up, HttpOnly/SameSite cookie, the admin cannot deactivate themselves, an unauthorized candidate returns 404
+- [x] `create-admin` and `web` commands; `AUSBILDUNG_BOT_ROOT` variable to separate code and data (Docker)
+- [x] 183 tests; tried in the browser on a copy of the real data
+- [x] Merged into `main`
+- [ ] **For Regis**: `python -m ausbildung_bot create-admin --email … --name …`, then `python -m ausbildung_bot web` and open <http://127.0.0.1:8000>
 
-Reporté : mail à l'admin quand quelqu'un s'inscrit (il faut une boîte mail « application », étape 3) ; le badge sur le menu Admin le remplace pour l'instant.
+Postponed: an e-mail to the admin when someone signs up (needs an "application" mailbox, step 3); the badge on the Admin menu replaces it for now.
 
-## Étape 3 : serveur
+## Step 3: server
 
-Serveur Oracle Cloud gratuit (Ubuntu 22.04, 1 Go de RAM) qui héberge déjà le portfolio SSH (port 22). Choix : pas de Docker (trop gourmand pour 1 Go), venv Python + services systemd durcis + Caddy. Explications détaillées pour apprendre et pour les entretiens : `docs/etape-3-deploiement.pdf`.
+Free Oracle Cloud server (Ubuntu 22.04, 1 GB RAM) that already hosts the SSH portfolio (port 22). Choice: no Docker (too heavy for 1 GB), a Python venv + hardened systemd services + Caddy. Detailed explanations, for learning and for job interviews: `docs/etape-3-deploiement.pdf`.
 
-- [x] Inspection en lecture seule (portfolio sur 22, SSH sur 2222, pas de swap, fwupd 165 Mo)
-- [x] Code prêt pour Linux : `config/` reste avec le code, données dans `AUSBILDUNG_BOT_ROOT`, heure de Berlin, commande `backup`, IP réelle derrière le proxy
-- [x] Serveur préparé : 31 mises à jour + nouveau noyau, swap 2 Go, fwupd coupé, Python venv, Caddy, iptables 80/443 (redémarrage OK, portfolio revenu)
-- [x] App installée : compte `ausbildung`, `/opt` (code) + `/srv` (données privées), service web, sauvegarde quotidienne testée, déploiement en une commande (`scripts/deploy.ps1`) rejoué 3 fois
-- [x] Timer d'envoi installé mais **désactivé** (pas de double envoi)
-- [x] Ports 80/443 ouverts dans la Security List Oracle (par Régis)
-- [x] HTTPS en ligne : https://candidatures.regisafack.duckdns.org (Let's Encrypt, valide jusqu'au 15.02.2027, renouvellement automatique), en-têtes de sécurité, port 8000 fermé depuis Internet
-- [x] Bascule le 17.11 à 13:10 : PC en pause, copie cohérente de la base + profils, modèles, documents, lettres (664 Mo) + `.env` (600), empreinte serveur identique au PC, SMTP et IMAP OK pour les deux boîtes, `resume` sur le serveur, timer activé (premier passage serveur à 15:30)
-- [x] Compte admin déjà présent (copié avec la base)
-- [x] Passage de 15:30 vérifié (voir étape 4)
-- [x] Tâche Windows « ausbildung-bot auto » supprimée le 17.11 (le PC reste en pause en plus, par sécurité)
+- [x] Read-only inspection (portfolio on 22, SSH on 2222, no swap, fwupd 165 MB)
+- [x] Code ready for Linux: `config/` stays with the code, data in `AUSBILDUNG_BOT_ROOT`, Berlin time, `backup` command, real IP behind the proxy
+- [x] Server prepared: 31 updates + new kernel, 2 GB swap, fwupd stopped, Python venv, Caddy, iptables 80/443 (reboot OK, portfolio back)
+- [x] App installed: `ausbildung` account, `/opt` (code) + `/srv` (private data), web service, daily backup tested, one-command deploy (`scripts/deploy.ps1`) replayed 3 times
+- [x] Sending timer installed but **disabled** (no double sending)
+- [x] Ports 80/443 opened in the Oracle Security List (by Regis)
+- [x] HTTPS online: https://candidatures.regisafack.duckdns.org (Let's Encrypt, valid until 15.02.2027, renewed automatically), security headers, port 8000 closed from the Internet
+- [x] Switch-over on 17.11 at 13:10: PC paused, consistent copy of the database + profiles, templates, documents, letters (664 MB) + `.env` (600), server fingerprint identical to the PC, SMTP and IMAP OK for both mailboxes, `resume` on the server, timer enabled (first server run at 15:30)
+- [x] Admin account already there (copied with the database)
+- [x] 15:30 run checked (see step 4)
+- [x] Windows task "ausbildung-bot auto" deleted on 17.11 (the PC also stays paused, to be safe)
 
-## Étape 4 : gestion des candidats
+## Step 4: candidate management
 
-Explications pour apprendre et pour les entretiens : `docs/etape-4-candidats.pdf`.
+Explanations for learning and for job interviews: `docs/etape-4-candidats.pdf`.
 
-- [x] 4a : créer (le créateur devient responsable), modifier (écriture atomique, partie `cv` conservée), activer seulement si tout est prêt, supprimer (admin, en retapant l'identifiant, efface tout)
-- [x] 4b : mot de passe d'application chiffré (Fernet, clé dans `/etc/ausbildung-bot`, hors des sauvegardes), jamais réaffiché, bouton de test limité, adresse de transfert enregistrée (utilisée à l'étape 5)
-- [x] 4c : documents téléversés vérifiés (PDF, 10 Mo), renommés selon la convention (`01_…`, `02a_…`/`02b_…`), ordre, remplacement, suppression, photo du CV
-- [x] 4d : modèle de lettre éditable avec aperçu ; l'aperçu reproduit au caractère près les 52 lettres envoyées avec le modèle actuel
-- [x] 206 tests ; essai dans le navigateur sur une copie des vraies données
-- [x] Déployé le 17.11 à 14:03 avec ton accord : clé maître créée, mots de passe importés et chiffrés (déchiffrement identique au `.env` vérifié sans les afficher), **lignes `MAIL_PASSWORD_` retirées du `.env` du serveur**, `check-mail` OK pour les deux boîtes depuis la base chiffrée seule
-- [x] Passage de 15:30 vérifié (premier sur le serveur, premier avec les mots de passe chiffrés) : 4 envois, 0 erreur ; quota de 10 par candidate atteint pour la journée
+- [x] 4a: create (the creator becomes the owner), edit (atomic write, `cv` part kept), turn on only when everything is ready, delete (admin, by typing the id again; erases everything)
+- [x] 4b: encrypted app password (Fernet, key in `/etc/ausbildung-bot`, outside the backups), never shown again, rate-limited test button, forward address stored (used in step 5)
+- [x] 4c: uploaded documents checked (PDF, 10 MB), renamed by the convention (`01_…`, `02a_…`/`02b_…`), order, replace, delete, CV photo
+- [x] 4d: editable letter template with a preview; the preview reproduces, character for character, the 52 letters sent with the current template
+- [x] 206 tests; tried in the browser on a copy of the real data
+- [x] Deployed on 17.11 at 14:03 with Regis's OK: master key created, passwords imported and encrypted (decryption identical to `.env`, checked without showing them), **`MAIL_PASSWORD_` lines removed from the server's `.env`**, `check-mail` OK for both mailboxes from the encrypted database alone
+- [x] 15:30 run checked (first on the server, first with encrypted passwords): 4 sent, 0 errors; quota of 10 per candidate reached for the day
 
-## Étape 5 : réponses des employeurs
+## Step 5: employer replies
 
-Explications pour apprendre et pour les entretiens : `docs/etape-5-reponses.pdf`.
+Explanations for learning and for job interviews: `docs/etape-5-reponses.pdf`.
 
-- [x] 5a : classification par règles (invitation, refus, accusé de réception, absence, autre) d'après l'objet, le texte sans la citation de notre lettre, et les en-têtes de réponse automatique ; journal de toutes les réponses
-- [x] 5b : chaque réponse utile est transférée une seule fois (original en pièce jointe) vers l'adresse de transfert du candidat et notifiée à `ALERT_TO`, même après une panne ; les absences sont seulement enregistrées
-- [x] 5c : issue de chaque candidature (entretien, refus, offre, acceptée, retirée) proposée d'après les réponses, modifiable à la main ; les réponses automatiques ne comptent plus ; colonnes type et issue dans l'Excel
-- [x] `classify-replies` (et `--fetch`, lecture seule des boîtes) pour classer les 15 réponses reçues avant ; essai sur une copie des vraies données : Anna passe de 11 « réponses » à 6 vraies réponses
+- [x] 5a: rule-based classification (invitation, rejection, acknowledgement, out of office, other) from the subject, the text without the quote of our letter, and the auto-reply headers; log of every reply
+- [x] 5b: each useful reply is forwarded once (original attached) to the candidate's forward address and notified to `ALERT_TO`, even after an outage; out-of-office replies are only logged
+- [x] 5c: outcome of each application (interview, rejected, offer, accepted, withdrawn) suggested from the replies, changeable by hand; automatic replies no longer count; type and outcome columns in the Excel file
+- [x] `classify-replies` (and `--fetch`, read-only on the mailboxes) to classify the 15 replies received before; tried on a copy of the real data: Anna goes from 11 "replies" to 6 real replies
 - [x] 237 tests
-- [x] Déployé le 17.11 (ton accord) ; `classify-replies --fetch` sur les 15 réponses réelles. La vérification à la main a révélé 2 erreurs puis 1 régression, corrigées et testées avant le dernier déploiement : **7 refus, 6 accusés de réception, 2 à traiter à la main** (Würzburg : postuler via le portail en ligne ; Krefeld : pièces manquantes), aucune invitation pour l'instant
-- [x] Adresse de transfert renseignée pour les deux candidates (adresse Yahoo de Régis), le 17.11
-- [x] Passage de 20:00 vérifié le 17.11 (premier avec le transfert actif) : quota atteint pour les deux, donc aucun envoi ; relève des réponses sans erreur, aucune nouvelle réponse ; service terminé avec succès ; site, Caddy et portfolio actifs
-- [x] Journée du 18.11 vérifiée : 20 envois (10 par candidate), 0 erreur ; premier transfert réel (accusé de réception Meiser pour Max) transféré et notifié une seule fois ; sauvegarde de 03:15 faite
+- [x] Deployed on 17.11 (Regis's OK); `classify-replies --fetch` on the 15 real replies. Checking by hand found 2 errors and then 1 regression, fixed and tested before the last deploy: **7 rejections, 6 acknowledgements, 2 to handle by hand** (Würzburg: apply on the online portal; Krefeld: missing documents), no invitation yet
+- [x] Forward address set for both candidates (Regis's Yahoo address), on 17.11
+- [x] 20:00 run checked on 17.11 (first with forwarding on): quota reached for both, so nothing sent; replies fetched without errors, no new reply; service ended successfully; site, Caddy and portfolio up
+- [x] Day of 18.11 checked: 20 sent (10 per candidate), 0 errors; first real forward (acknowledgement from Meiser for Max) forwarded and notified once only; 03:15 backup done
 
-## Étape 6 : liste prioritaire
+## Step 6: priority list
 
-But : des employeurs choisis à la main (où d'autres Camerounais ont été pris) passent avant les offres de la Jobbörse, avec des lettres relues par un humain avant l'envoi.
+Goal: employers picked by hand (where other Cameroonians were taken) come before the Jobbörse offers, with letters reviewed by a person before sending.
 
-- [x] Bloc « Priority list » sur la page du candidat : ajout, ordre (↑ ↓), état de chaque employeur
-- [x] Chaque lettre est un brouillon : page de relecture (lettre + texte du mail modifiables, PDF complet à ouvrir), bouton « Save and approve » ; toute modification remet en brouillon
-- [x] Le bot envoie d'abord les brouillons approuvés, dans l'ordre, puis complète avec les offres normales, dans la limite de 10 par jour ; sans approuvé, rien ne change
-- [x] Employeurs sans adresse mail (portail en ligne) : « apply on their website », PDF prêt à téléverser, bouton « applied by hand »
-- [x] Pas de doublon : avertissement si quelqu'un a déjà postulé à cette adresse ou chez cet employeur ; les adresses de la liste sont réservées (le bot ne les prend pas via une annonce)
-- [x] Lettres plus soignées pour tous : lettre de candidature spontanée (sans « Referenznummer »), phrase propre à chaque employeur, mail court avec la lettre en PDF (au lieu de la lettre entière dans le mail), heures de passage décalées au hasard jusqu'à 20 minutes
-- [x] Essai sur une copie des données : 11 employeurs importés pour Anna, 11 lettres valides, essai à blanc : 2 prioritaires d'abord puis 2 offres normales, aucun envoi
+- [x] "Priority list" block on the candidate page: add, order (↑ ↓), state of each employer
+- [x] Each letter is a draft: review page (letter + e-mail text editable, full PDF to open), "Save and approve" button; any change puts it back to draft
+- [x] The bot first sends the approved drafts, in order, then fills up with normal offers, within the limit of 10 per day; without an approved draft nothing changes
+- [x] Employers without an e-mail address (online portal): "apply on their website", PDF ready to upload, "applied by hand" button
+- [x] No duplicates: a warning when someone already applied to that address or employer; the list's addresses are reserved (the bot does not take them from an ad)
+- [x] Better letters for everyone: unsolicited application letter (without "Referenznummer"), a sentence specific to each employer, short e-mail with the letter as a PDF (instead of the whole letter in the e-mail), run times shifted at random by up to 20 minutes
+- [x] Tried on a copy of the data: 11 employers imported for Anna, 11 valid letters, dry run: 2 priority letters first, then 2 normal offers, nothing sent
 - [x] 262 tests
-- [x] Déployé le 18.11 au soir (ton accord) ; nouveaux modèles de Anna et Max installés après un essai sur leurs 12 dernières offres réelles (ancienne version gardée en `.yaml.bak`) ; liste importée : 10 brouillons + Koblenz (portail) ; prochain passage décalé au hasard (08:42 le 19.11)
-- [x] Les commandes lancées à la main sur le serveur créent maintenant des fichiers privés, comme les services (umask 027)
-- [ ] Toi : relire et approuver les 10 brouillons dans l'app ; postuler à la main sur le portail de Koblenz avec le PDF
-- [x] PDF d'explication : `docs/etape-6-priorite.pdf`
-- [x] 18.11 : création de Mia dans l'app (vrai test). Lenteur de 15 s puis « unreachable » : Caddy proposait HTTP/3 (UDP 443) que les pare-feux bloquent ; HTTP/3 désactivé (`Alt-Svc: clear`). Formulaire envoyé deux fois : ouvre le profil existant. Date de début obligatoirement future. Déployé (ton accord)
-- [x] Modèle de lettre de Mia installé (tiré de son CV, testé sur 12 vraies offres)
-- [x] Mia : date (2027-08-01), ville et documents (CV, Abitur + 3 attestations de stage traduites, B2) ; modèle de lettre complété avec les faits de ses attestations ; lettre et PDF (8 pages) vérifiés
-- [ ] Mia : vérifier le numéro de téléphone du profil ; boîte mail à créer (mot de passe d'application), puis test et « Turn on »
-- [x] Mia : liste prioritaire importée (10 brouillons, mêmes maisons que Anna sans Koblenz)
-- [x] 20.11 : le tableau de bord semblait figé au 18.11 : c'était un onglet restauré depuis le cache du navigateur. Les pages ne sont plus jamais mises en cache, et le tableau de bord affiche l'heure de chargement. Déployé
-- [x] 20.11 : chaque réponse arrivait deux fois (transfert + notification vers la même adresse Yahoo) : un seul mail quand les deux adresses sont identiques. Les accusés de réception automatiques ne sont plus transférés (visibles dans l'app). Déployé, `main` poussé sur GitHub
+- [x] Deployed on the evening of 18.11 (Regis's OK); new templates for Anna and Max installed after a test on their last 12 real offers (old version kept as `.yaml.bak`); list imported: 10 drafts + Koblenz (portal); next run shifted at random (08:42 on 19.11)
+- [x] Commands run by hand on the server now create private files, like the services (umask 027)
+- [ ] Regis: review and approve the 10 drafts in the app; apply by hand on the Koblenz portal with the PDF
+- [x] Explanation PDF: `docs/etape-6-priorite.pdf`
+- [x] 18.11: Mia created in the app (real test). 15 s delay then "unreachable": Caddy offered HTTP/3 (UDP 443), which firewalls block; HTTP/3 turned off (`Alt-Svc: clear`). Form sent twice: opens the existing profile. The start date must be in the future. Deployed (Regis's OK)
+- [x] Mia's letter template installed (taken from her CV, tested on 12 real offers)
+- [x] Mia: date (2027-08-01), town and documents (CV, Abitur + 3 translated internship certificates, B2); letter template completed with the facts from her certificates; letter and PDF (8 pages) checked
+- [ ] Mia: check the phone number of the profile; mailbox to create (app password), then test and "Turn on"
+- [x] Mia: priority list imported (10 drafts, the same homes as Anna without Koblenz)
+- [x] 20.11: the dashboard seemed stuck on 18.11: it was a tab restored from the browser cache. Pages are never cached any more, and the dashboard shows when it was loaded. Deployed
+- [x] 20.11: every reply arrived twice (forward + notification to the same Yahoo address): a single e-mail when both addresses are the same. Automatic acknowledgements are no longer forwarded (visible in the app). Deployed, `main` pushed to GitHub
 
-## Étape 7 : nouveau design
+## Step 7: new design
 
-Maquettes : canevas Claude Design « ausbildung-bot – maquettes » (tableau de bord, page candidate, relecture, téléphone), validées le 20.11.
+Mockups: Claude Design canvas "ausbildung-bot – maquettes" (dashboard, candidate page, review, phone), approved on 20.11.
 
-- [x] Style commun : couleurs, boutons, étiquettes d'état (avec un mot, pas seulement une couleur), cartes ; pas de police externe (aucune donnée de visiteur envoyée à Google)
-- [x] Tableau de bord : bloc « À faire » (brouillons, portails, réponses à traiter, candidates bloquées), cartes avec chiffres et barre du jour, activité lisible (seulement les candidates visibles par le membre)
-- [x] Page candidate : en-tête, 4 chiffres, onglets (Prioritaires, Candidatures, Réponses, Documents), panneau « Prête à postuler », boîte mail, lettre-type
-- [x] Relecture : la lettre affichée comme une page, envoi et bouton d'approbation à droite
-- [x] Toute l'app en français, messages d'erreur compris ; sur téléphone, les tableaux deviennent des cartes
-- [x] 271 tests ; vérifié dans le navigateur sur la copie des données (ordinateur et téléphone)
-- [x] 3 langues : français, anglais, allemand. Bouton FR · EN · DE en haut à droite (choix gardé dans un cookie), sinon la langue du navigateur. Un test vérifie que chaque texte a sa traduction ; 279 tests
-- [x] Déployé le 20.11 (ton accord) ; pages rendues sur les vraies données dans les 3 langues avant de valider
-- [x] PDF d'explication : `docs/etape-7-design.pdf`
+- [x] Shared style: colours, buttons, state labels (with a word, not only a colour), cards; no external font (no visitor data sent to Google)
+- [x] Dashboard: "To do" block (drafts, portals, replies to handle, blocked candidates), cards with figures and a bar for the day, readable activity (only the candidates the member can see)
+- [x] Candidate page: header, 4 figures, tabs (Priority, Applications, Replies, Documents), "Ready to apply" panel, mailbox, letter template
+- [x] Review: the letter shown as a page, sending and the approve button on the right
+- [x] The whole app in French, error messages included; on a phone, tables become cards
+- [x] 271 tests; checked in the browser on the copy of the data (computer and phone)
+- [x] 3 languages: French, English, German. FR · EN · DE button at the top right (choice kept in a cookie), otherwise the browser's language. A test checks that every text has its translation; 279 tests
+- [x] Deployed on 20.11 (Regis's OK); pages rendered on the real data in the 3 languages before approving
+- [x] Explanation PDF: `docs/etape-7-design.pdf`
 
 ## Maintenance
 
-- [x] 23.11 : l'app passe à **https://candidatures.registsafack.duckdns.org** (nom DuckDNS sans faute de frappe, nouveau certificat Let's Encrypt) ; l'ancienne adresse regisafack redirige vers la nouvelle en gardant la page. Le nom regisafack reste réservé dans DuckDNS. SSH : `ssh -p 2222 -i …\oracle.key ubuntu@registsafack.duckdns.org`
-- [x] 23.11 : Caritas en Bavière pour Anna (idée d'un collaborateur). La plupart des Caritas bavaroises ne prennent les candidatures que par portail ou téléphone : 7 contacts par mail vérifiés (Augsburg, Donaustauf, 2 écoles de Caritas München, Dachau, 2 maisons à Würzburg), approuvés sans relecture à ta demande ; 5 portails à faire à la main (München, Regensburg, Eichstätt, Bamberg, Passau). Au plus 5 prioritaires par jour, le reste pour les offres normales. À refaire pour Mia quand sa boîte mail existera
-- [x] 26.11 : tri des réponses corrigé (invitation ou refus sous condition = « à lire », « anderweitig » seulement dans « anderweitig vergeben/besetzt », échecs de livraison = « à lire »), testé sur les 43 réponses stockées puis déployé ; 4 réponses reclassées (école Caritas München, Krefeld, Cellitinnen, échec Christophorus)
+- [x] 23.11: the app moves to **https://candidatures.registsafack.duckdns.org** (DuckDNS name without the typo, new Let's Encrypt certificate); the old regisafack address redirects to the new one and keeps the page. The regisafack name stays reserved in DuckDNS. SSH: `ssh -p 2222 -i …\oracle.key ubuntu@registsafack.duckdns.org`
+- [x] 23.11: Caritas in Bavaria for Anna (a collaborator's idea). Most Bavarian Caritas homes only take applications through a portal or by phone: 7 e-mail contacts checked (Augsburg, Donaustauf, 2 Caritas schools in München, Dachau, 2 homes in Würzburg), approved without review at Regis's request; 5 portals to do by hand (München, Regensburg, Eichstätt, Bamberg, Passau). At most 5 priority letters per day, the rest for normal offers. To redo for Mia once her mailbox exists
+- [x] 26.11: reply sorting fixed (invitation or conditional rejection = "to read", "anderweitig" only in "anderweitig vergeben/besetzt", delivery failures = "to read"), tested on the 43 stored replies then deployed; 4 replies reclassified (Caritas school München, Krefeld, Cellitinnen, Christophorus failure)
 
-## Étape 8 : boîte mail partagée
+## Step 8: shared mailbox
 
-Explications : `docs/etape-8-boite-partagee.pdf`.
+Explanations: `docs/etape-8-boite-partagee.pdf`.
 
-- [x] Réponses rattachées au mail exact (Message-ID repris dans In-Reply-To / References, ou cité dans un avis d'échec) ; dans une boîte partagée, une réponse non rattachée n'est gardée que si elle nomme la candidate
-- [x] Jamais deux candidates d'une même boîte chez le même employeur (prioritaires bloquées avec une note) ; au plus 30 envois par jour pour la boîte
-- [x] L'app indique « Boîte partagée avec … »
-- [x] 303 tests ; essai à blanc sur les vraies boîtes de Anna et Max (aucune régression, 2 rattachements corrigés, 4 anciens avis d'échec reconnus) ; déployé le 26.11 (ton accord)
-- [ ] Pour chaque nouvelle candidate : mettre l'adresse commune et le même mot de passe d'application dans sa fiche
+- [x] Replies matched to the exact e-mail (Message-ID taken from In-Reply-To / References, or quoted in a delivery failure); in a shared mailbox, an unmatched reply is kept only if it names the candidate
+- [x] Never two candidates of the same mailbox at the same employer (priority letters blocked with a note); at most 30 sends per day for the mailbox
+- [x] The app shows "Mailbox shared with …"
+- [x] 303 tests; dry run on the real mailboxes of Anna and Max (no regression, 2 matches fixed, 4 old delivery failures recognised); deployed on 26.11 (Regis's OK)
+- [ ] For each new candidate: put the shared address and the same app password in their profile
 
-## Journal
+## Log
 
-- **2026-11-16** : architecture validée (équipe + validation des comptes par l'admin, VPS, modèles YAML, pas d'IA pour l'instant). Début de l'étape 0.
-- **2026-11-16** : étape 0 fusionnée dans `main`. Le passage de demain 08:30 sera le premier avec le nouveau code : vérifier `data/auto.log`.
-- **2026-11-16** : étape 1 fusionnée dans `main`. Migration des vraies données faite le soir même : le bot tourne sur `data/bot.db`.
-- **2026-11-16** : étape 2 fusionnée dans `main`. L'app tourne en local ; pas encore de compte créé sur la vraie base.
-- **2026-11-17** : premier vrai passage sur SQLite à 08:30 (8 envois, 0 erreur). Compte admin créé. Serveur préparé et app installée. Bascule à 13:10 : **le serveur envoie, le PC est en pause pour de bon.**
-- **2026-11-17** : étape 4 en production à 14:03. Plus aucun mot de passe en clair sur le serveur.
-- **2026-11-17** : étape 5 en production. Les 15 réponses existantes sont classées ; 2 demandent une action (Würzburg, Krefeld).
-- **2026-12-01** : lettres-types de Anna et Max corrigées (fausses mentions « logement » et « entreprise familiale » déclenchées par « Wohnraumlüftung », « Fachhandwerksbetrieb », « Wohnheim für Menschen mit Behinderung » ; « beglaubigte Übersetzung » retiré ; entretien « am einfachsten online » au lieu de « nur online »), essai à blanc sur 375 offres. Limite portée à 20 envois par jour et par candidat (6 par passage) ; passage à 40 si aucune boîte n'est bloquée d'ici le 08.12.
-- **2026-12-01** : réponses transférées lisibles dans Yahoo : le texte de l'employeur est décodé dans le corps du mail, ses fichiers sont joints comme fichiers et l'original complet en `original-message.eml` (Yahoo affichait le mail joint en quoted-printable brut, avec des `=C3=BC` et des lignes coupées).
-- **2026-12-02** : le tableau de bord affiche la vraie limite du jour (lue dans `config/automation.yaml`, elle était écrite en dur à 10). Ménage des « à faire » de Anna : 3 prioritaires Caritas retirées (München, Eichstätt, Passau), 9 réponses réglées (avis d'échec, Helios et BayWa refaites sur portail, München → retirées ; FIMAG → refusée). Restent 2 vraies actions : Rems-Murr-Kliniken et CAB Caritas Augsburg demandent une candidature sur leur portail.
-- **2026-12-03** : boîte de Clara : le mot de passe enregistré (23 lettres) n'est pas un mot de passe d'application Gmail (16 lettres) ; 199 connexions refusées depuis le 28.11, envoi auto coupé le 02.12. Le bot arrête maintenant le passage d'une candidate au premier refus de sa boîte ; l'app refuse un mot de passe Gmail/Yahoo qui n'a pas 16 lettres et n'active l'envoi auto qu'après un test de connexion réussi. Reste à faire par son référent : créer le mot de passe d'application de Clara.
-- **2026-12-08** : boîte commune `ausbildungsbewerbung.de@gmail.com` en service pour les nouveaux candidats. Lea Sophie Becker et Jonas Peter Schmidt créés (documents, CV générés, lettres-types adaptées, mail = lettre complète). La boîte commune démarre à 10 envois par jour au total (`max_per_mailbox_per_day`), à augmenter vers 30 si Gmail ne bloque rien.
-- **2026-12-08** : TRP Bau (Max) demande de venir en Allemagne avec un visa de recherche d'Ausbildung pour un entretien et une semaine d'essai : ce n'est pas une invitation. Une réponse qui demande un visa ou un déplacement préalable est maintenant classée « à lire » (essai à blanc sur 122 réponses : 2 changements, tous deux justes). Réponse envoyée à TRP Bau dans le fil pour demander d'abord un entretien vidéo.
-- **2026-12-08** : l'app a son icône dans l'onglet du navigateur (carré bleu-vert « ab », comme le logo) : `/favicon.svg`, `/favicon.ico` et `/apple-touch-icon.png`, publics et mis en cache 7 jours.
-- **2026-12-08** : page **Réglages** (admins) : envois par jour et par candidat, total d'une boîte commune, lettres prioritaires par jour, score minimum, âge maximum des offres, alerte après X jours sans envoi, et pause / reprise de l'envoi. Les valeurs changées dans l'app sont en base (`run_state`, clé `setting:…`), passent avant `config/automation.yaml`, comptent dès le passage suivant et sont notées dans le journal. Les envois par passage montent tout seuls avec la limite du jour. Les cartes des boîtes communes affichent le total de la boîte.
-- **2026-12-09** : boîte commune partagée équitablement : chaque candidate a au plus sa part du total du jour (10 pour 3 → 4 chacune), sinon Jonas et Lea prenaient tout et Mia n'envoyait rien. Les mails HTML (« f&uuml;r », « &nbsp; ») sont décodés avant le classement, et « bitten Sie um Geduld » / « sobald wir Neuigkeiten » comptent comme accusés de réception (essai à blanc sur 131 réponses : 4 changements, tous justes).
-- **2026-12-10** : `CLAUDE.md` ajouté (index technique versionné). Les notes privées (serveur, candidats, portails, décisions) sont dans le dossier mémoire de Claude pour ce projet, hors git. Une discussion par sujet pour économiser les tokens.
-- **2026-12-10** : `CLAUDE.md` demande maintenant de noter chaque décision dans les notes mémoire, et de corriger l'ancienne quand une nouvelle la remplace (pas de lignes contradictoires). Les récaps des anciennes sessions sont fusionnés dans ces notes, plus une note « pièges ».
-- **2026-12-10** : « la Stelle mit einer anderen Person / einem anderen Bewerber zu besetzen » (FIMAG) compte maintenant comme un refus (essai à blanc sur 136 réponses : 1 changement, juste).
-- **2026-12-10** : « Zu unserem Bedauern » et « keine Einsatzmöglichkeit » (Uniklinik Heidelberg) comptent maintenant comme un refus (essai à blanc sur 136 réponses : 1 changement, juste).
-- **2026-12-10** : un profil peut avoir `extra_occupations` (liste de {search, match}) : des métiers en plus de ceux du domaine, pour ce candidat seulement. Anna y a Pflegefachassistenz, Pflegeassistenz, Altenpflegehilfe et Gesundheits- und Krankenpflegehilfe (son modèle de lettre est adapté). Réglages : âge max d'une offre 180 j (au lieu de 90) et score minimum 40 (au lieu de 50), pour tous les candidats. Chercher l'e-mail sur le site de l'employeur a été testé et écarté (40 employeurs : aucune adresse de candidature, surtout des info@ ou celles de sites d'annonces).
-- **2026-12-11** : candidatures sur les portails des employeurs (offres sans e-mail), faites avec Claude dans le navigateur. `portal-queue` liste les offres (une par employeur, les meilleures d'abord, avec un avertissement quand un employeur au nom proche a déjà été contacté). `portal-prepare` écrit la lettre et le dossier à envoyer (PDF complet, lettre seule, chaque document seul). `portal-done` enregistre la candidature : état « portal », à part de « sent » pour ne pas manger la limite d'e-mails par jour. L'employeur compte comme contacté, et ses réponses sont rattachées par l'adresse de contact ou le domaine du portail.
-- **2026-12-11** : les phrases facultatives des lettres (logement, candidatures de l'étranger, Praxisanleitung…) ne sont écrites que si l'annonce l'affirme vraiment : pas niée (« leider keine Wohnmöglichkeit »), pas un titre de liste de papiers à fournir (« Bewerber aus dem Ausland: – Aufenthaltstitel »), pas une exigence de titre de séjour. Essai à blanc sur ~800 lettres envoyées : 6 phrases fausses repérées, dont « KEINE Anfragen aus dem AUSLAND! ». « Azubiwohnbereich » (une unité de soins) ne compte plus comme logement (score et 5 modèles sur le serveur). Le titre de séjour exigé comme pièce à fournir (« – Aufenthaltstitel für Deutschland », « Arbeits- und Aufenthaltserlaubnis ») coûte 60 points. `portal-queue` relit les meilleures offres et les rescore avec les règles du jour avant de les montrer (une offre retirée passe « unavailable », une qui montre maintenant un e-mail est laissée au bot).
-- **2026-12-11** : préparation de la prochaine séance portail. `portal-queue` écarte toute offre qui a une pénalité de -45 ou pire (titre de séjour exigé, pas d'aide au visa), même si des bonus la remontent. La phrase « candidatures de l'étranger » n'est plus écrite quand l'annonce parle des étrangers dans une condition (« Nachweis eines gleichwertigen Schulabschlusses … (für ausländische Bewerber) ») : essai à blanc sur 780 lettres, seule celle de Nordhausen change. Nouvelle commande `portal-email` : quand le CAPTCHA de la Jobbörse montre l'e-mail de l'employeur, elle met l'adresse et la formule d'appel (« Sehr geehrter Herr Köhn, ») dans la candidature, montre la lettre, et l'envoie avec `--send` par le chemin habituel du bot. `deploy.ps1` déploie main tel qu'il est sur GitHub, sans `git pull` avant, refuse s'il reste des commits non poussés, et met ensuite le dossier local à jour.
-- **2026-12-14** : tri des réponses. Un mail dont l'encodage n'est déclaré que dans le HTML (« <meta charset=utf-8> », cas de la Lebenshilfe Bad Dürkheim) est lu en UTF-8 : avant, les « ü » devenaient illisibles et « Leider müssen » n'était plus reconnu comme refus. « Anderweitige Anhänge können nicht berücksichtigt werden » (une phrase sur les pièces jointes) ne compte plus comme refus (Aatalklinik). Essai à blanc sur les 173 réponses du serveur : seule l'Aatalklinik change.
-- **2026-12-15** : tri des offres. « Bitte keine Bewerbungen aus dem Ausland », « fester Wohnsitz in Deutschland » et « Nicht-EU-Staaten: Aufenthaltserlaubnis mit Arbeitserlaubnis » coûtent 60 points (l'offre sort de `portal-queue` et passe sous le score minimum). « Vorpraktikum » et « gültiger Führerschein » coûtent 10 points. La phrase « candidatures de l'étranger » n'est plus écrite quand l'annonce dit « bei/für Bewerber(n) aus dem Ausland: … » (une liste de conditions). Essai à blanc sur les 1 029 annonces des lettres du serveur : 4 offres exclues (DRK Limbach, 2 Aragon, un « KEINE Anfragen aus dem AUSLAND »), 7 phrases « étranger » fausses en moins, 14 Vorpraktikum. Premier lot portail du 15.12 : les 5 meilleures offres de Anna avaient toutes un défaut.
-- **2026-12-15** : modèles de lettre sur le serveur (Anna, Mia, Jonas, Lea ; copies `.bak-20261215`) : la règle « Psychiatr|Psychosomat » ne regarde plus que le titre et l'employeur (`scope: title`). Toute formation généraliste a un passage obligatoire en psychiatrie, donc presque chaque annonce citait le mot (Mobile Hilfe Kuchen : 120 h). Essai à blanc sur les 29 lettres qui avaient ce paragraphe : il reste pour la Psychiatrische Klinik et Rodewisch ; les autres prennent le paragraphe « personnes âgées » ou « clinique ».
-- **2026-12-15** : tri des offres, suite. Coûtent aussi 60 points : « aktueller Aufenthaltstitel », « Aufenthalts- und Arbeitserlaubnis », « Aufenthaltsgenehmigung beizulegen » et « die Bewerbung erst einzureichen, wenn » (Anerkennung exigée avant de postuler). Trouvé en relisant les 6 offres suivantes de Anna : seule la Klinik Eichstätt (Altmühltal) était propre. Essai à blanc sur les 1 029 annonces des lettres : 1 changement, juste (« gültige Aufenthalts- und Arbeitserlaubnis »).
-- **2026-12-15** : la phrase « candidatures de l'étranger » n'est pas écrite non plus pour « Wenn Du aus dem Ausland kommst, benötigen wir zusätzlich: » ou « Bei Auszubildenden aus dem Ausland sind B1-Kenntnisse erwünscht » (une condition, pas un accueil). Essai à blanc sur les 1 033 annonces des lettres : 3 changements, tous justes (Uniklinikum Dresden, Caritas Kinzigtal, une 3e « Wenn Du Dich aus dem Ausland bewerben möchtest, benötigst Du… »).
-- **2026-12-15** : une adresse e-mail collée au mot suivant dans une annonce (« info@pflegedienst-hassel.deExterner », Pflegedienst Hassel) n'emporte plus ce mot : l'extension s'arrête avant la majuscule. La candidature de Anna du 08.12 était partie vers « …deexterner » (domaine introuvable).
-- **2026-12-15** : avant chaque envoi (offres et lettres prioritaires), le bot vérifie que le domaine de l'adresse reçoit du courrier (enregistrement MX, sinon A/AAAA). S'il n'en reçoit clairement pas, la candidature est sautée (prioritaire : en erreur « le domaine de l'adresse ne reçoit pas de courrier ») ; si le DNS ne répond pas, l'envoi part quand même. Nouvelle dépendance `dnspython`. Vérifié : pflegedienst-hassel.de oui, …deexterner non. On déploie désormais une fois par tâche terminée, pas après chaque commit.
-- **2026-12-15** : boîte commune : une réponse n'est plus rattachée au mauvais candidat quand deux candidats ont écrit au même employeur (Asklepios, 14.12 : la réponse de Lübben à Lea était aussi enregistrée chez Jonas, qui avait écrit à Stadtroda). Une réponse dont les en-têtes désignent le mail d'un autre candidat de la même boîte est ignorée ; le rattachement par simple domaine ne vaut que si la réponse nomme le candidat. Essai à blanc sur les 178 réponses du serveur : aucune réponse de la boîte commune n'était rattachée par le domaine seul (le cas Asklepios avait été corrigé à la main), donc aucun changement.
-- **2026-12-16** : « nous ne pouvons pas vous proposer de place correspondante » (« keinen entsprechenden Platz anbieten », Caritas St. Anna Haus pour Lea) est classé comme refus. Essai à blanc sur les 198 réponses du serveur : seule celle-ci change (autre → refus).
-- **2026-12-16** : l'heure de réception d'une réponse est convertie en heure locale (Berlin), comme l'heure d'envoi. Avant, on gardait l'heure du fuseau de l'expéditeur : les mails non distribués de Google (-0800) semblaient arriver 9 h avant l'envoi, les réponses Outlook (+0000) une heure trop tôt. Les réponses déjà enregistrées ne sont pas corrigées.
-- **2026-12-16** : deux nouvelles rubriques (domaines) : « Froid et climatisation » (`cooling` : Mechatroniker/in – Kältetechnik, Anlagenmechaniker/in SHK) et « Cuisine » (`cooking` : Koch/Köchin, Fachkraft – Küche), avec leurs mots-clés de score. Le formulaire candidat affiche les rubriques en français. Boîte commune : la part de chaque candidat se calcule entre ceux qui envoient vraiment (envoi automatique actif) ; Clara (envoi automatique coupé) ne prend plus de part.
-- **2026-12-18** : sur téléphone, l'onglet Réponses d'un candidat n'est plus écrasé dans une colonne étroite à gauche : le tableau empilé gardait ses largeurs de colonnes fixes (120 px). Les tableaux empilés ignorent maintenant ces largeurs et prennent toute la largeur de l'écran.
-- **2026-12-18** : le bot lit aussi le dossier spam (« [Gmail]/Spam », « Bulk » chez Yahoo) en plus de la boîte de réception ; dans le spam, il ne garde que les mails rattachés à une candidature (le 17.12, un rebond pour Jonas n'était que dans le spam).
-- **2026-12-21** : dans un mail en HTML, le bloc `<style>` (et `<head>`, `<script>`, les commentaires) est retiré avant de lire le texte. Les mails rexx (Alexianer, Bethesda, MUL Cottbus) commençaient par du CSS qui remplissait l'extrait de 700 caractères : le « Leider… » n'était pas lu et le refus était classé « autre ». Essai à blanc sur les 246 réponses du serveur : 4 changent, toutes autre → refus. Les réponses déjà enregistrées ne sont pas corrigées.
-- **2026-12-21** : préparation du déploiement par GitHub Actions (étape 3 sur 7). Nouveau compte serveur `deploy`, installé une fois à la main par `deploy/setup-deploy-user.sh` : il ne peut lancer qu'un script root figé sur le serveur, `/usr/local/sbin/ausbildung-deploy` (`deploy`, `rollback`, `status`). Ce script reçoit l'archive, refuse les liens et les chemins hors du dossier, installe les paquets en wheels seulement et jamais en root, remplace le code, et revient tout seul à l'ancienne version si l'app ne répond pas. Il ne touche ni Caddy ni systemd. `install.sh` installe aussi les paquets en tant que `deploy` une fois ce compte créé. Rien n'est encore installé sur le serveur.
-- **2026-12-21** : intégration continue (étape 5 sur 7) : GitHub Actions lance les tests (Python 3.10, comme le serveur) à chaque push et à chaque PR (`.github/workflows/ci.yml`). Le résultat s'affiche en vert ou en rouge sur chaque commit.
-- **2026-12-21** : déploiement automatique (étape 6 sur 7). Un push ou un merge sur `main` lance les tests puis, s'ils passent, déploie sur le serveur par le compte `deploy` (`.github/workflows/deploy.yml`). Un push sur une autre branche lance seulement les tests. Si un envoi automatique est en cours, le déploiement attend qu'il finisse (jusqu'à une heure). Le résumé du run liste les commits déployés et les nouvelles lignes de ce fichier. Bouton « Run workflow » dans l'onglet Actions : redéployer, revenir en arrière (`rollback`) ou voir l'état (`status`).
-- **2026-12-21** : deux guides à la racine du dépôt. `CONTRIBUTING.md` explique comment installer le projet, le lancer en local sans rien envoyer et envoyer un changement (une branche, une ligne dans ce fichier, un merge sur `main` qui déploie). `GITHUB-ACTIONS.md` explique les tests et le déploiement automatiques, et comment les changer : couper le déploiement, ajouter une approbation, changer la clé, revenir en arrière.
-- **2026-12-21** : le projet est sous licence AGPL-3.0 (fichier `LICENSE`, texte officiel, mention dans le README) : chacun peut réutiliser et modifier le code, mais une version modifiée proposée comme service en ligne doit publier son code. Dans `.env.example`, les noms de deux candidates sont remplacés par des noms d'exemple (`MUSTERMANN_MAX`, `MUSTER_ANNA`).
-- **2026-12-21** : le dépôt est public, donc plus aucun vrai nom de candidat dedans : README, tests, guides, commentaires et ce fichier utilisent des noms d'exemple (Anna Muster, Max Mustermann, Lea Becker, Jonas Schmidt, Mia, Clara). Les guides `CONTRIBUTING.md` et `GITHUB-ACTIONS.md` sont passés en anglais. `CLAUDE.md` ajoute deux règles : pas de données personnelles dans le dépôt, et tous les fichiers en anglais (sauf l'interface et ce fichier).
+- **2026-11-16**: architecture approved (team + account approval by the admin, VPS, YAML templates, no AI for now). Step 0 starts.
+- **2026-11-16**: step 0 merged into `main`. Tomorrow's 08:30 run will be the first with the new code: check `data/auto.log`.
+- **2026-11-16**: step 1 merged into `main`. The real data was migrated the same evening: the bot runs on `data/bot.db`.
+- **2026-11-16**: step 2 merged into `main`. The app runs locally; no account created yet on the real database.
+- **2026-11-17**: first real run on SQLite at 08:30 (8 sent, 0 errors). Admin account created. Server prepared and app installed. Switch-over at 13:10: **the server sends, the PC is paused for good.**
+- **2026-11-17**: step 4 in production at 14:03. No plain-text password left on the server.
+- **2026-11-17**: step 5 in production. The 15 existing replies are classified; 2 need action (Würzburg, Krefeld).
+- **2026-12-01**: letter templates of Anna and Max fixed (false mentions of "accommodation" and "family business" triggered by "Wohnraumlüftung", "Fachhandwerksbetrieb", "Wohnheim für Menschen mit Behinderung"; "beglaubigte Übersetzung" removed; interview "am einfachsten online" instead of "nur online"), dry run on 375 offers. Limit raised to 20 sends per day and per candidate (6 per run); 40 if no mailbox is blocked by 08.12.
+- **2026-12-01**: forwarded replies readable in Yahoo: the employer's text is decoded in the body, their files are attached as files and the full original as `original-message.eml` (Yahoo showed the attached e-mail as raw quoted-printable, with `=C3=BC` and broken lines).
+- **2026-12-02**: the dashboard shows the real daily limit (read from `config/automation.yaml`; it was hard-coded to 10). Clean-up of Anna's to-dos: 3 Caritas priority letters removed (München, Eichstätt, Passau), 9 replies settled (delivery failures, Helios and BayWa redone on their portal, München → removed; FIMAG → rejected). 2 real actions left: Rems-Murr-Kliniken and CAB Caritas Augsburg ask for an application on their portal.
+- **2026-12-03**: Clara's mailbox: the stored password (23 letters) is not a Gmail app password (16 letters); 199 refused logins since 28.11, automatic sending turned off on 02.12. The bot now stops a candidate's run at the first refused login; the app refuses a Gmail/Yahoo password that does not have 16 letters and only turns automatic sending on after a successful login test. Left to do by her contact person: create Clara's app password.
+- **2026-12-08**: shared mailbox `ausbildungsbewerbung.de@gmail.com` in service for new candidates. Lea Sophie Becker and Jonas Peter Schmidt created (documents, generated CVs, adapted letter templates, e-mail = full letter). The shared mailbox starts at 10 sends per day in total (`max_per_mailbox_per_day`), to raise towards 30 if Gmail blocks nothing.
+- **2026-12-08**: TRP Bau (Max) asks him to come to Germany with an Ausbildung search visa for an interview and a trial week: this is not an invitation. A reply that asks for a visa or a trip first is now classified "to read" (dry run on 122 replies: 2 changes, both right). Reply sent to TRP Bau in the thread to ask for a video interview first.
+- **2026-12-08**: the app has its icon in the browser tab (blue-green "ab" square, like the logo): `/favicon.svg`, `/favicon.ico` and `/apple-touch-icon.png`, public and cached for 7 days.
+- **2026-12-08**: **Réglages** (settings) page for admins: sends per day and per candidate, total of a shared mailbox, priority letters per day, minimum score, maximum offer age, alert after X days without sending, and pause / resume of sending. Values changed in the app are stored in the database (`run_state`, key `setting:…`), take precedence over `config/automation.yaml`, count from the next run and are written to the audit log. Sends per run grow by themselves with the daily limit. Shared mailbox cards show the mailbox total.
+- **2026-12-09**: the shared mailbox is split fairly: each candidate gets at most their share of the daily total (10 for 3 → 4 each); otherwise Jonas and Lea took everything and Mia sent nothing. HTML e-mails ("f&uuml;r", "&nbsp;") are decoded before classifying, and "bitten Sie um Geduld" / "sobald wir Neuigkeiten" count as acknowledgements (dry run on 131 replies: 4 changes, all right).
+- **2026-12-10**: `CLAUDE.md` added (versioned technical index). The private notes (server, candidates, portals, decisions) are in Claude's memory folder for this project, outside git. One conversation per topic to save tokens.
+- **2026-12-10**: `CLAUDE.md` now asks to record each decision in the memory notes, and to fix the old one when a new one replaces it (no contradicting rows). The summaries of past sessions are merged into those notes, plus a "traps" note.
+- **2026-12-10**: "la Stelle mit einer anderen Person / einem anderen Bewerber zu besetzen" (FIMAG) now counts as a rejection (dry run on 136 replies: 1 change, right).
+- **2026-12-10**: "Zu unserem Bedauern" and "keine Einsatzmöglichkeit" (Uniklinik Heidelberg) now count as a rejection (dry run on 136 replies: 1 change, right).
+- **2026-12-10**: a profile can have `extra_occupations` (a list of {search, match}): occupations on top of those of the domain, for that candidate only. Anna has Pflegefachassistenz, Pflegeassistenz, Altenpflegehilfe and Gesundheits- und Krankenpflegehilfe there (her letter template is adapted). Settings: maximum offer age 180 days (instead of 90) and minimum score 40 (instead of 50), for all candidates. Looking for the e-mail address on the employer's website was tested and dropped (40 employers: no application address, mostly info@ ones or those of job sites).
+- **2026-12-11**: applications on employer portals (offers without an e-mail), done with Claude in the browser. `portal-queue` lists the offers (one per employer, best first, with a warning when an employer with a similar name was already contacted). `portal-prepare` writes the letter and the files to send (full PDF, letter alone, each document alone). `portal-done` records the application: state "portal", apart from "sent" so it does not use up the daily e-mail limit. The employer counts as contacted, and its replies are matched by the contact address or the portal's domain.
+- **2026-12-11**: the optional sentences of the letters (accommodation, applications from abroad, Praxisanleitung…) are only written when the ad really states it: not denied ("leider keine Wohnmöglichkeit"), not a heading of a list of papers to provide ("Bewerber aus dem Ausland: – Aufenthaltstitel"), not a residence permit requirement. Dry run on ~800 sent letters: 6 wrong sentences found, including "KEINE Anfragen aus dem AUSLAND!". "Azubiwohnbereich" (a care unit) no longer counts as accommodation (score and 5 templates on the server). A residence permit required as a document ("– Aufenthaltstitel für Deutschland", "Arbeits- und Aufenthaltserlaubnis") costs 60 points. `portal-queue` reads the best offers again and rescores them with the current rules before showing them (a removed offer becomes "unavailable"; one that now shows an e-mail is left to the bot).
+- **2026-12-11**: preparation of the next portal session. `portal-queue` drops any offer with a penalty of -45 or worse (residence permit required, no visa support), even if bonuses push it up. The "applications from abroad" sentence is no longer written when the ad mentions foreigners in a condition ("Nachweis eines gleichwertigen Schulabschlusses … (für ausländische Bewerber)"): dry run on 780 letters, only the Nordhausen one changes. New `portal-email` command: when the Jobbörse CAPTCHA shows the employer's e-mail, it puts the address and the salutation ("Sehr geehrter Herr Köhn,") into the application, shows the letter, and sends it with `--send` through the bot's usual path. `deploy.ps1` deploys main as it is on GitHub, without a `git pull` first, refuses if unpushed commits are left, and then updates the local folder.
+- **2026-12-14**: reply sorting. An e-mail whose encoding is declared only in the HTML ("<meta charset=utf-8>", the case of Lebenshilfe Bad Dürkheim) is read as UTF-8: before, the "ü" became unreadable and "Leider müssen" was no longer recognised as a rejection. "Anderweitige Anhänge können nicht berücksichtigt werden" (a sentence about attachments) no longer counts as a rejection (Aatalklinik). Dry run on the server's 173 replies: only the Aatalklinik one changes.
+- **2026-12-15**: offer sorting. "Bitte keine Bewerbungen aus dem Ausland", "fester Wohnsitz in Deutschland" and "Nicht-EU-Staaten: Aufenthaltserlaubnis mit Arbeitserlaubnis" cost 60 points (the offer leaves `portal-queue` and falls under the minimum score). "Vorpraktikum" and "gültiger Führerschein" cost 10 points. The "applications from abroad" sentence is no longer written when the ad says "bei/für Bewerber(n) aus dem Ausland: …" (a list of conditions). Dry run on the 1,029 ads behind the server's letters: 4 offers excluded (DRK Limbach, 2 Aragon, one "KEINE Anfragen aus dem AUSLAND"), 7 fewer wrong "abroad" sentences, 14 Vorpraktikum. First portal batch of 15.12: Anna's 5 best offers all had a flaw.
+- **2026-12-15**: letter templates on the server (Anna, Mia, Jonas, Lea; copies `.bak-20261215`): the "Psychiatr|Psychosomat" rule now only looks at the title and the employer (`scope: title`). Every general nursing training has a mandatory psychiatry placement, so almost every ad quoted the word (Mobile Hilfe Kuchen: 120 h). Dry run on the 29 letters that had this paragraph: it stays for the Psychiatrische Klinik and Rodewisch; the others take the "elderly people" or "hospital" paragraph.
+- **2026-12-15**: offer sorting, continued. Also costing 60 points: "aktueller Aufenthaltstitel", "Aufenthalts- und Arbeitserlaubnis", "Aufenthaltsgenehmigung beizulegen" and "die Bewerbung erst einzureichen, wenn" (recognition required before applying). Found while reading Anna's next 6 offers: only Klinik Eichstätt (Altmühltal) was clean. Dry run on the 1,029 ads behind the letters: 1 change, right ("gültige Aufenthalts- und Arbeitserlaubnis").
+- **2026-12-15**: the "applications from abroad" sentence is not written either for "Wenn Du aus dem Ausland kommst, benötigen wir zusätzlich:" or "Bei Auszubildenden aus dem Ausland sind B1-Kenntnisse erwünscht" (a condition, not a welcome). Dry run on the 1,033 ads behind the letters: 3 changes, all right (Uniklinikum Dresden, Caritas Kinzigtal, a third "Wenn Du Dich aus dem Ausland bewerben möchtest, benötigst Du…").
+- **2026-12-15**: an e-mail address glued to the next word in an ad ("info@pflegedienst-hassel.deExterner", Pflegedienst Hassel) no longer takes that word along: the extension stops before the capital letter. Anna's application of 08.12 had gone to "…deexterner" (domain not found).
+- **2026-12-15**: before each send (offers and priority letters), the bot checks that the address's domain receives mail (MX record, else A/AAAA). If it clearly does not, the application is skipped (priority letter: error "the address's domain does not receive mail"); if DNS does not answer, it is sent anyway. New dependency `dnspython`. Checked: pflegedienst-hassel.de yes, …deexterner no. From now on we deploy once per finished task, not after each commit.
+- **2026-12-15**: shared mailbox: a reply is no longer matched to the wrong candidate when two candidates wrote to the same employer (Asklepios, 14.12: Lübben's reply to Lea was also stored for Jonas, who had written to Stadtroda). A reply whose headers point to another candidate's e-mail in the same mailbox is ignored; matching by domain alone only counts if the reply names the candidate. Dry run on the server's 178 replies: no shared-mailbox reply was matched by domain alone (the Asklepios case had been fixed by hand), so no change.
+- **2026-12-16**: "we cannot offer you a matching place" ("keinen entsprechenden Platz anbieten", Caritas St. Anna Haus for Lea) is classified as a rejection. Dry run on the server's 198 replies: only this one changes (other → rejection).
+- **2026-12-16**: the received time of a reply is converted to local time (Berlin), like the sent time. Before, the sender's time zone was kept: Google's undelivered-mail notices (-0800) seemed to arrive 9 h before the send, Outlook replies (+0000) one hour too early. Replies already stored are not fixed.
+- **2026-12-16**: two new domains: "Froid et climatisation" (refrigeration and air conditioning, `cooling`: Mechatroniker/in – Kältetechnik, Anlagenmechaniker/in SHK) and "Cuisine" (cooking, `cooking`: Koch/Köchin, Fachkraft – Küche), with their scoring keywords. The candidate form shows the domains in French. Shared mailbox: each candidate's share is computed among those who really send (automatic sending on); Clara (automatic sending off) no longer takes a share.
+- **2026-12-18**: on a phone, a candidate's Replies tab is no longer squeezed into a narrow column on the left: the stacked table kept its fixed column widths (120 px). Stacked tables now ignore those widths and use the full width of the screen.
+- **2026-12-18**: the bot also reads the spam folder ("[Gmail]/Spam", "Bulk" at Yahoo) besides the inbox; in spam it only keeps e-mails matched to an application (on 17.12, a bounce for Jonas was only in spam).
+- **2026-12-21**: in an HTML e-mail, the `<style>` block (and `<head>`, `<script>`, comments) is removed before reading the text. rexx e-mails (Alexianer, Bethesda, MUL Cottbus) started with CSS that filled the 700-character snippet: the "Leider…" was not read and the rejection was classified "other". Dry run on the server's 246 replies: 4 change, all other → rejection. Replies already stored are not fixed.
+- **2026-12-21**: groundwork for deploying from GitHub Actions (step 3 of 7). New server account `deploy`, set up once by hand with `deploy/setup-deploy-user.sh`: it can only run a root script that stays fixed on the server, `/usr/local/sbin/ausbildung-deploy` (`deploy`, `rollback`, `status`). The script receives the archive, refuses links and paths outside its folder, installs packages from wheels only and never as root, swaps the code, and goes back to the previous version by itself if the app does not answer. It touches neither Caddy nor systemd. `install.sh` also installs the packages as `deploy` once that account exists. Nothing installed on the server yet.
+- **2026-12-21**: continuous integration (step 5 of 7): GitHub Actions runs the tests (Python 3.10, like the server) on every push and every PR (`.github/workflows/ci.yml`). The result shows as green or red on each commit.
+- **2026-12-21**: automatic deploy (step 6 of 7). A push or merge to `main` runs the tests and, if they pass, deploys to the server through the `deploy` account (`.github/workflows/deploy.yml`). A push to another branch only runs the tests. If an automatic sending run is in progress, the deploy waits for it to finish (up to one hour). The run summary lists the deployed commits and the new lines of this file. "Run workflow" button in the Actions tab: deploy again, roll back (`rollback`) or show the state (`status`).
+- **2026-12-21**: two guides at the root of the repository. `CONTRIBUTING.md` explains how to install the project, run it locally without sending anything and ship a change (a branch, a line in this file, a merge to `main` that deploys). `GITHUB-ACTIONS.md` explains the automatic tests and deploys, and how to change them: pause the deploy, add an approval, replace the key, roll back.
+- **2026-12-21**: the project is licensed under the AGPL-3.0 (`LICENSE` file with the official text, notice in the README): anyone may reuse and change the code, but a changed version offered as an online service must publish its code. In `.env.example`, the names of two candidates are replaced by example names (`MUSTERMANN_MAX`, `MUSTER_ANNA`).
+- **2026-12-21**: the repository is public, so no real candidate name is left in it: README, tests, guides, comments and this file use example names (Anna Muster, Max Mustermann, Lea Becker, Jonas Schmidt, Mia, Clara). The guides `CONTRIBUTING.md` and `GITHUB-ACTIONS.md` are now in English. `CLAUDE.md` adds two rules: no personal data in the repository, and every file in English (except the UI).
+- **2026-12-21**: this change log is now in English, like every other file of the repository.

@@ -3,7 +3,7 @@
 A bot and a team web app that apply for German Ausbildung places on behalf of candidates. Every day it searches the Bundesagentur job board, writes a letter from a YAML template, sends the application PDF by e-mail, and reads and classifies the employers' replies.
 
 - Architecture and decisions: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- Change log, one line per change (in French): [docs/PROGRESS.md](docs/PROGRESS.md). Add a line for every change.
+- Change log, one line per change (in English): [docs/PROGRESS.md](docs/PROGRESS.md). Add a line for every change.
 
 ## Working on the code
 
@@ -21,7 +21,7 @@ A bot and a team web app that apply for German Ausbildung places on behalf of ca
 - Never send an e-mail from a test, and never on a candidate's behalf without the owner's explicit OK.
 - Never invent personal data (an address, a phone number) on a form.
 - The repository is public: never write a real candidate's name or personal data in it (tests, examples, comments, docs, PROGRESS.md). Use example names such as Anna Muster or Max Mustermann.
-- Write every repository file (docs, comments, commit messages) in English. Only the UI texts and `docs/PROGRESS.md` are in French.
+- Write every repository file (docs, comments, commit messages) in English. Only the UI texts are in French.
 - Mailbox passwords are entered by people in the app, never pasted in chat or written in files.
 - Production data changes need the owner's OK. Deploys happen by pushing to `main` (see above).
 
