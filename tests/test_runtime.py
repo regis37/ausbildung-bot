@@ -28,8 +28,9 @@ def test_lock_of_a_dead_process_is_removed(tmp_path):
     from ausbildung_bot.runtime import pid_alive
 
     finished = subprocess.run([sys.executable, "-c", "pass"])
-    dead_pid = subprocess.Popen([sys.executable, "-c", "pass"]).pid
-    time.sleep(1)
+    child = subprocess.Popen([sys.executable, "-c", "pass"])
+    child.wait()  # on Linux an unwaited child stays a zombie, which still counts as alive
+    dead_pid = child.pid
     assert finished.returncode == 0 and pid_alive(os.getpid()) and not pid_alive(dead_pid)
     lock = tmp_path / "auto.lock"
     lock.write_text(str(dead_pid), encoding="utf-8")
