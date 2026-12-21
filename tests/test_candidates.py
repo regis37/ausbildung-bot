@@ -8,13 +8,13 @@ from ausbildung_bot.config import Domain, _parse_candidate
 
 def make_new(**overrides) -> NewCandidate:
     values = dict(
-        first_name="Tracy Rymainta",
-        last_name="Tsafack",
+        first_name="Anna Lena",
+        last_name="Muster",
         domain="nursing",
         german_level="b2",
         earliest_start=date(2027, 4, 1),
         mailbox_provider="gmail",
-        mailbox_address="tracy@example.org",
+        mailbox_address="anna@example.org",
     )
     values.update(overrides)
     return NewCandidate(**values)
@@ -32,12 +32,12 @@ def test_validation_reports_problems():
 def test_create_candidate_writes_loadable_profile(tmp_path):
     profile, documents = create_candidate(make_new(), tmp_path / "candidates", tmp_path / "documents")
     assert documents.is_dir()
-    assert profile.name == "tsafack-tracy-rymainta.yaml"
+    assert profile.name == "muster-anna-lena.yaml"
     domains = {"nursing": Domain("nursing", "Nursing", ["Pflegefachfrau"], ["Pflegefachmann/-frau"])}
     loaded = _parse_candidate(profile, domains)
     assert [s.query for s in loaded.searches] == ["Pflegefachfrau"]
     assert loaded.occupation_patterns == ["Pflegefachmann/-frau"]
-    assert loaded.id == "tsafack-tracy-rymainta"
+    assert loaded.id == "muster-anna-lena"
     assert loaded.german_level == "B2"
     assert loaded.earliest_start == date(2027, 4, 1)
     assert yaml.safe_load(profile.read_text(encoding="utf-8"))["mailbox"]["provider"] == "gmail"

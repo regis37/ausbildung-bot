@@ -56,7 +56,7 @@ par boîte    :  30 par jour, toutes candidates confondues
 h1("3. Comment j'ai vérifié")
 bullets([
     "<b>303 tests automatiques</b>, dont : lecture du Message-ID dans sent.eml, rattachement par In-Reply-To et par un avis d'échec, réponse d'une autre candidate ignorée, limite de la boîte, employeur déjà pris par le groupe.",
-    "<b>Essai à blanc sur les vraies boîtes</b> de Tracy et d'Ela-Vanique, en lecture seule : toutes les réponses déjà connues retrouvent la même candidature ou une meilleure ; aucune régression.",
+    "<b>Essai à blanc sur les vraies boîtes</b> de Anna et d'Max, en lecture seule : toutes les réponses déjà connues retrouvent la même candidature ou une meilleure ; aucune régression.",
     "Après le déploiement : toutes les pages rendues sur les vraies données, dans les trois langues.",
 ])
 

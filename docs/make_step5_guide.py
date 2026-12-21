@@ -5,7 +5,7 @@ from guide_kit import *
 p("Traiter les réponses des employeurs", TITLE)
 p("Étape 5 du projet : classer, transférer une seule fois, suivre l'issue de chaque candidature.<br/>Journal pédagogique : ce qui a été fait, comment, et pourquoi.", SUB)
 
-box("Le pitch en 30 secondes", "Le bot détectait déjà les réponses des employeurs, mais il comptait une réponse automatique « Automatische Antwort » comme une vraie réponse, et personne d'autre que moi n'était prévenu. J'ai ajouté une <b>classification par règles</b> (invitation, refus, accusé de réception, absence, autre), un <b>transfert de chaque réponse utile</b>, avec l'e-mail original en pièce jointe, vers l'adresse choisie pour le candidat, avec une garantie de <b>non-doublon même en cas de panne réseau</b>, et un <b>suivi de l'issue</b> de chaque candidature dans l'app. Sur les vraies données, Tracy est passée de « 11 réponses » à 6 vraies réponses.")
+box("Le pitch en 30 secondes", "Le bot détectait déjà les réponses des employeurs, mais il comptait une réponse automatique « Automatische Antwort » comme une vraie réponse, et personne d'autre que moi n'était prévenu. J'ai ajouté une <b>classification par règles</b> (invitation, refus, accusé de réception, absence, autre), un <b>transfert de chaque réponse utile</b>, avec l'e-mail original en pièce jointe, vers l'adresse choisie pour le candidat, avec une garantie de <b>non-doublon même en cas de panne réseau</b>, et un <b>suivi de l'issue</b> de chaque candidature dans l'app. Sur les vraies données, Anna est passée de « 11 réponses » à 6 vraies réponses.")
 
 h1("1. Le problème")
 bullets([

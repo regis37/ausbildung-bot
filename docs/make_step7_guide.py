@@ -59,11 +59,11 @@ Activité = le journal du bot, relu par des expressions régulières
 step("2.4", "Des onglets plutôt qu'une longue page",
      "Retrouver vite une information sur une candidate.",
      """
-/candidates/tsafack-tracy?tab=priority | applications | replies | documents
+/candidates/muster-anna?tab=priority | applications | replies | documents
 chaque formulaire revient sur son onglet après l'envoi
 sur téléphone : chaque ligne de tableau devient une carte
 """,
-     ["L'onglet est dans l'adresse : on peut garder un lien direct vers « Documents » de Nelie.",
+     ["L'onglet est dans l'adresse : on peut garder un lien direct vers « Documents » de Mia.",
       "Sur un petit écran, les tableaux défilaient sur le côté et cachaient le bouton d'action. Une règle CSS les transforme en cartes empilées."])
 
 step("2.5", "Trois langues sans bibliothèque",

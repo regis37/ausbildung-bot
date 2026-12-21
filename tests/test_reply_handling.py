@@ -38,7 +38,7 @@ RAW = b"From: personal@klinik.de\r\nTo: maria@example.org\r\nSubject: Einladung\
     ("AW: Bewerbung", "Nach sorgfältiger Prüfung haben wir uns entschieden, den Ausbildungsplatz anderweitig zu vergeben.", False, "rejection"),
     ("FIMAG GmbH: Ihre Bewerbung", "Nach sorgfältiger Prüfung haben wir uns jedoch entschieden, die Stelle mit einer anderen Person zu besetzen, deren Profil unseren Anforderungen näher entspricht.", False, "rejection"),
     ("AW: Bewerbung", "Wir haben den Ausbildungsplatz mit einem anderen Bewerber besetzt.", False, "rejection"),
-    ("AW: Bewerbung", "Sehr geehrte Frau Nkodo, wir können keinen entsprechenden Platz anbieten und haben auch keinerlei Wohnraum zur Verfügung.", False, "rejection"),
+    ("AW: Bewerbung", "Sehr geehrte Frau Becker, wir können keinen entsprechenden Platz anbieten und haben auch keinerlei Wohnraum zur Verfügung.", False, "rejection"),
     ("Ihre Bewerbung als Ausbildung Anlagenmechaniker*in", "vielen Dank f&uuml;r Ihre Bewerbung!&nbsp; Zu unserem Bedauern m&uuml;ssen wir Ihnen mitteilen, dass wir nach sorgf&auml;ltiger Pr&uuml;fung derzeit keine Einsatzm&ouml;glichkeit sehen.", False, "rejection"),
     ("Bewerbung um einen Ausbildungsplatz zur Pflegefachfrau ab 01.09.2027", "herzlichen Dank für die Zusendung Ihrer Bewerbung. Die Prüfung Ihrer Unterlagen wir eine gewisse Zeit in Anspruch nehmen – wir bitten daher um Ihre Geduld. Bitte beachten Sie, dass wir aus Sicherheitsgründen Anhänge ausschließlich im PDF-Format akzeptieren und öffnen. Anderweitige Anhänge können nicht berücksichtigt werden. Mit dieser E-Mail bestätigen wir Ihnen vorab den Eingang Ihrer Bewerbung.", False, "acknowledgement"),
     ("Ihre Bewerbung", "Leider müssen wir Ihnen mitteilen, dass wir Ihre Bewerbung nicht berücksichtigen können. Anhänge in anderen Formaten öffnen wir nicht.", False, "rejection"),
@@ -48,7 +48,7 @@ RAW = b"From: personal@klinik.de\r\nTo: maria@example.org\r\nSubject: Einladung\
      "Wir verlangen für die Ausbildung mind. ein B2 Sprachzertifikat. Zudem lassen wir jeden Bewerber bei uns mind. eine Woche Probearbeiten bevor wir einen Ausbildungsvertrag anbieten. "
      "Somit empfehle ich Ihnen ein Visum zur Ausbildungsplatzsuche zu besorgen, damit wir uns in Deutschland kennenlernen können und sie ggf. nach dem Vorstellungsgespräch bei uns Probearbeiten können.",
      False, "other"),
-    ("Ihre Bewerbung als Anlagenmechaniker", "Sehr geehrter Herr Ela Vanique, f&uuml;r Ihre Bewerbung danken wir Ihnen. Wir bitten Sie um etwas Geduld, da die Pr&uuml;fung einige Zeit in Anspruch nehmen wird.", False, "acknowledgement"),
+    ("Ihre Bewerbung als Anlagenmechaniker", "Sehr geehrter Herr Mustermann, f&uuml;r Ihre Bewerbung danken wir Ihnen. Wir bitten Sie um etwas Geduld, da die Pr&uuml;fung einige Zeit in Anspruch nehmen wird.", False, "acknowledgement"),
     ("Hospital - Ihre Bewerbung", "wir freuen uns sehr &uuml;ber Ihre Bewerbung.&nbsp;Sobald wir Neuigkeiten f&uuml;r Sie haben, werden wir uns melden.", False, "acknowledgement"),
     ("Ihre Bewerbung", "Leider m&uuml;ssen wir Ihnen mitteilen, dass wir Sie nicht ber&uuml;cksichtigen k&ouml;nnen.", False, "rejection"),
     ("AW: Bewerbung", "Gerne laden wir Sie zu einem Videogespräch ein.\n\n-----Ursprüngliche Nachricht-----\nVon: Bewerber\nNach Erhalt des Vertrags beantrage ich umgehend mein Visum.", False, "invitation"),

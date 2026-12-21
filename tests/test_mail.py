@@ -37,7 +37,7 @@ def test_only_drafts_with_same_subject_are_removed():
 
 
 def test_password_key():
-    assert mail.password_key("zebaze-ela-vanique") == "MAIL_PASSWORD_ZEBAZE_ELA_VANIQUE"
+    assert mail.password_key("mustermann-max") == "MAIL_PASSWORD_MUSTERMANN_MAX"
 
 
 def test_long_subject_with_umlauts_keeps_its_spaces(tmp_path):
@@ -80,7 +80,7 @@ def test_connect_retries_once_on_dns_error(monkeypatch):
 
 QP_REPLY = (
     b"From: Ausbildung <ausbildung@klinik.example>\r\n"
-    b"To: tracy@example.org\r\n"
+    b"To: anna@example.org\r\n"
     b"Subject: AW: Bewerbung\r\n"
     b"Date: Mon, 30 Nov 2026 16:39:00 +0100\r\n"
     b"MIME-Version: 1.0\r\n"
@@ -100,11 +100,11 @@ QP_REPLY = (
 )
 
 HTML_REPLY = (
-    b"From: jobs@firma.example\r\nTo: ela@example.org\r\nSubject: Absage\r\nMIME-Version: 1.0\r\n"
+    b"From: jobs@firma.example\r\nTo: max@example.org\r\nSubject: Absage\r\nMIME-Version: 1.0\r\n"
     b'Content-Type: multipart/related; boundary="b2"\r\n\r\n'
     b"--b2\r\n"
     b'Content-Type: text/html; charset="utf-8"\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n'
-    b"<html><head><style>p {width:100%}</style></head><body><p>Hallo Zebaze,</p><p>leider m=C3=BCssen wir=\r\n"
+    b"<html><head><style>p {width:100%}</style></head><body><p>Hallo Mustermann,</p><p>leider m=C3=BCssen wir=\r\n"
     b" Ihnen absagen &amp; w=C3=BCnschen<br>alles Gute.</p></body></html>\r\n"
     b"--b2\r\n"
     b'Content-Type: image/png; name="logo.png"\r\nContent-ID: <logo>\r\nContent-Disposition: inline; filename="logo.png"\r\n'
@@ -123,7 +123,7 @@ def _parts(message):
 
 
 def test_forward_shows_the_decoded_text_and_attaches_files():
-    message = mail.build_forward("tracy@example.org", "regis@example.org", "[Rejection] Tracy", "Reply received by Tracy.", QP_REPLY)
+    message = mail.build_forward("anna@example.org", "regis@example.org", "[Rejection] Anna", "Reply received by Anna.", QP_REPLY)
     parsed, body, files = _parts(message)
     assert "vielen Dank für Ihre Bewerbung und das damit zum Ausdruck gebrachte \nInteresse an einem" in body
     assert "zum Pflegefachmann." in body and "=C3" not in body and "=20" not in body
@@ -135,8 +135,8 @@ def test_forward_shows_the_decoded_text_and_attaches_files():
 
 
 def test_forward_turns_an_html_only_reply_into_text_without_layout_images():
-    message = mail.build_forward("ela@example.org", "regis@example.org", "[Rejection] Ela", "Reply received.", HTML_REPLY)
+    message = mail.build_forward("max@example.org", "regis@example.org", "[Rejection] Max", "Reply received.", HTML_REPLY)
     _, body, files = _parts(message)
-    assert "Hallo Zebaze," in body and "leider müssen wir Ihnen absagen & wünschen\nalles Gute." in body
+    assert "Hallo Mustermann," in body and "leider müssen wir Ihnen absagen & wünschen\nalles Gute." in body
     assert "width" not in body and "<p>" not in body
     assert set(files) == {"original-message.eml"}

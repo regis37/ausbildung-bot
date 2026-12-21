@@ -1,18 +1,18 @@
-# Contribuer à ausbildung-bot
+# Contributing to ausbildung-bot
 
-Ce guide sert à installer le projet sur ton PC, à le faire tourner sans risque et à envoyer tes changements. Pour comprendre le code : [README.md](README.md) et [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Pour la chaîne GitHub Actions : [GITHUB-ACTIONS.md](GITHUB-ACTIONS.md).
+This guide sets the project up on your computer, runs it safely and explains how to ship a change. To understand the code: [README.md](README.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). For the GitHub Actions pipeline: [GITHUB-ACTIONS.md](GITHUB-ACTIONS.md).
 
-## À savoir avant tout
+## Read this first
 
-- **Un push sur `main` part en production.** GitHub lance les tests puis, s'ils passent, déploie sur le serveur, qui envoie de vraies candidatures. Le travail pas fini va sur une branche : les tests y tournent aussi, sans déploiement.
-- **Ne jamais envoyer de mail depuis ton PC.** Le serveur est le seul à envoyer. En local, utilise toujours `--dry-run` et ne mets jamais le mot de passe d'une vraie boîte mail dans ton `.env`.
-- **Les données des candidats ne sont pas dans git** (`candidates/`, `documents/`, `letters/`, `data/` sont ignorés). En local, tu travailles avec les exemples. Les vraies données restent sur le serveur.
+- **A push to `main` goes to production.** GitHub runs the tests and, if they pass, deploys to the server, which sends real applications. Unfinished work goes on a branch: the tests run there too, without a deploy.
+- **Never send an e-mail from your computer.** Only the server sends. Locally, always use `--dry-run`, and never put a real mailbox password in your `.env`.
+- **Candidate data is not in git** (`candidates/`, `documents/`, `letters/` and `data/` are ignored). Locally you work with the examples; the real data stays on the server.
 
-## Installer
+## Install
 
-Il faut **Python 3.10 ou plus récent** et **Git**. Le serveur tourne en Python 3.10.
+You need **Python 3.10 or newer** and **Git**. The server runs Python 3.10.
 
-Windows (PowerShell) :
+Windows (PowerShell):
 
 ```powershell
 git clone https://github.com/regis37/ausbildung-bot.git
@@ -22,56 +22,57 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Linux ou macOS : même chose, avec `source .venv/bin/activate` à la place de la 4e ligne.
+Linux or macOS: the same, with `source .venv/bin/activate` as the fourth line.
 
-Vérifie que tout marche :
+Check that everything works:
 
 ```powershell
 python -m pytest -q
 ```
 
-Tous les tests doivent passer (quelques-uns sont sautés, c'est normal).
+All tests must pass (a few are skipped, that is expected).
 
-## Lancer l'app web en local
+## Run the web app locally
 
 ```powershell
 python -m ausbildung_bot migrate
-python -m ausbildung_bot create-admin --email toi@example.org --name "Ton nom"
+python -m ausbildung_bot create-admin --email you@example.org --name "Your name"
 python -m ausbildung_bot web
 ```
 
-Ouvre ensuite <http://127.0.0.1:8000> et connecte-toi avec le compte créé. La base locale (`data/bot.db`) est vide et ne concerne que ton PC.
+Then open <http://127.0.0.1:8000> and sign in with the account you created. The local database (`data/bot.db`) starts empty and lives only on your computer.
 
-Pour avoir un candidat de test, copie `candidates/example.yaml` vers `candidates/<id>.yaml` et `templates/example.yaml` vers `templates/<id>.yaml`, ou crée-le dans l'app. Pour voir les lettres que le bot écrirait, sans rien envoyer :
+For a test candidate, copy `candidates/example.yaml` to `candidates/<id>.yaml` and `templates/example.yaml` to `templates/<id>.yaml`, or create one in the app. To see the letters the bot would write, without sending anything:
 
 ```powershell
 python -m ausbildung_bot search --candidate <id>
 python -m ausbildung_bot auto --dry-run --candidate <id>
 ```
 
-Les lettres sont écrites dans `letters/<id>/`.
+The letters are written to `letters/<id>/`.
 
-## Envoyer un changement
+## Ship a change
 
-1. Crée une branche : `git switch -c ma-correction`.
-2. Fais ton changement, petit et lisible, puis lance `python -m pytest -q`.
-3. Ajoute **une ligne en français** en bas de [docs/PROGRESS.md](docs/PROGRESS.md) : la date et ce qui a changé, pour quelqu'un qui ne lit pas le code. Regis lit ces lignes pour savoir ce qui a changé.
-4. Pousse la branche : `git push -u origin ma-correction`. Les tests tournent sur GitHub (onglet Actions).
-5. Quand c'est prêt, merge dans `main` (par une PR, ou directement : `git switch main`, `git pull`, `git merge ma-correction`, `git push`). Le déploiement part tout seul. Regarde son résultat dans l'onglet Actions, workflow **Deploy**.
+1. Create a branch: `git switch -c my-fix`.
+2. Make your change, small and readable, then run `python -m pytest -q`.
+3. Add **one line** at the end of [docs/PROGRESS.md](docs/PROGRESS.md): the date and what changed, for someone who does not read the code. Regis reads these lines to follow what changed.
+4. Push the branch: `git push -u origin my-fix`. The tests run on GitHub (Actions tab).
+5. When it is ready, merge it into `main` (with a pull request, or directly: `git switch main`, `git pull`, `git merge my-fix`, `git push`). The deploy starts by itself. Check its result in the Actions tab, workflow **Deploy**.
 
-Si quelque chose casse après un déploiement : onglet Actions, **Deploy**, **Run workflow**, choisis `rollback`. Le serveur revient à la version d'avant. Ensuite, corrige et pousse de nouveau.
+If something breaks after a deploy: Actions tab, **Deploy**, **Run workflow**, pick `rollback`. The server goes back to the previous version. Then fix and push again.
 
-## Règles du projet
+## Project rules
 
-Elles sont toutes dans [CLAUDE.md](CLAUDE.md). Claude Code les lit tout seul. Les plus importantes :
+They are all in [CLAUDE.md](CLAUDE.md), which Claude Code reads by itself. The most important ones:
 
-- L'interface est en français. Chaque nouveau texte français a besoin de sa traduction EN et DE dans `ausbildung_bot/web/i18n_catalog.py`, sinon `tests/test_i18n.py` échoue.
-- L'état passe toujours par `storage.current()`. Ne jamais lire ou écrire les fichiers d'état directement.
-- Un changement des règles de réponse (`reply_kinds.py`) se teste d'abord à blanc sur les réponses stockées sur le serveur : demande à Regis.
-- Ne jamais inventer de données personnelles (adresse, téléphone) dans un formulaire.
+- The UI is in French. Every new French text needs its EN and DE translation in `ausbildung_bot/web/i18n_catalog.py`, otherwise `tests/test_i18n.py` fails.
+- State always goes through `storage.current()`. Never read or write the state files directly.
+- A change to the reply rules (`reply_kinds.py`) is first dry-run on the replies stored on the server: ask Regis.
+- Never invent personal data (an address, a phone number) on a form.
+- Never put real candidate names or personal data in the repository (tests, examples, comments): use example names such as Anna Muster or Max Mustermann.
 
-Les notes privées dont parle `CLAUDE.md` (accès au serveur, candidats, décisions passées) sont sur le PC de Regis, pas dans git. Si ton Claude en a besoin, demande à Regis.
+The private notes that `CLAUDE.md` mentions (server access, candidates, past decisions) live on Regis's computer, not in git. If your Claude needs them, ask Regis.
 
-## Avec Claude Code
+## With Claude Code
 
-Ton abonnement Claude Pro suffit. Avant de merger dans `main`, lance `/code-review` dans Claude Code pour faire relire ton changement. Dis-lui aussi que `main` déploie en production : `CLAUDE.md` le lui rappelle de toute façon.
+A Claude Pro plan is enough. Before merging into `main`, run `/code-review` in Claude Code to have your change reviewed. Remind it that `main` deploys to production; `CLAUDE.md` says so anyway.

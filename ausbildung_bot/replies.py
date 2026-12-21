@@ -161,7 +161,7 @@ def fetch_replies(candidate: Candidate, password: str, known: list[Application],
     replies = []
     try:
         connection.login(address, password)
-        # The spam folder too: a bounce of 17.12.2026 (Jean-Paul, charleston.de) was only there.
+        # The spam folder too: a bounce of 17.12.2026 (Jonas, charleston.de) was only there.
         for folder in ["INBOX", *filter(None, [_spam_folder(connection)])]:
             replies += _read_folder(connection, folder, candidate, address, known, seen, since, shared, foreign_ids)
     finally:

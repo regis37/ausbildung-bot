@@ -8,7 +8,7 @@ from ausbildung_bot.scoring import ScoredJob
 
 
 def make_candidate() -> Candidate:
-    return Candidate("tsafack-tracy", "Tracy Tsafack", "nursing", "active", "B2", None, [SearchQuery("Pflegefachfrau")])
+    return Candidate("muster-anna", "Anna Muster", "nursing", "active", "B2", None, [SearchQuery("Pflegefachfrau")])
 
 
 def make_scored(refnr: str) -> ScoredJob:
@@ -17,10 +17,10 @@ def make_scored(refnr: str) -> ScoredJob:
 
 
 def test_reads_only_marked_rows(tmp_path):
-    report = write_report({"Tracy Tsafack": [(make_scored("A"), ""), (make_scored("B"), "")]}, tmp_path)
+    report = write_report({"Anna Muster": [(make_scored("A"), ""), (make_scored("B"), "")]}, tmp_path)
     from openpyxl import load_workbook
     workbook = load_workbook(report)
-    workbook["Tracy Tsafack"]["A3"] = "x"
+    workbook["Anna Muster"]["A3"] = "x"
     workbook.save(report)
     offers = read_selected_offers(report, [make_candidate()])
     assert [offer.refnr for offer in offers] == ["B"]

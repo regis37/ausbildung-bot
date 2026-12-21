@@ -69,7 +69,7 @@ E-mails to `ALERT_TO` (in `.env`):
 ### Adding a candidate
 
 1. Create the profile: `python -m ausbildung_bot add-candidate` (name, domain, German level, mailbox provider and address). It creates `candidates/<id>.yaml` and `documents/<id>/`.
-2. Mailbox password: in the candidate's Gmail / Yahoo / … account, turn on 2-step verification and create an **app password**. Add it to `.env`: `MAIL_PASSWORD_<ID>=…` (id in upper case, `-` replaced by `_`, e.g. `MAIL_PASSWORD_TSAFACK_TRACY`). Check it with `python -m ausbildung_bot check-mail --candidate <id>`.
+2. Mailbox password: in the candidate's Gmail / Yahoo / … account, turn on 2-step verification and create an **app password**. Add it to `.env`: `MAIL_PASSWORD_<ID>=…` (id in upper case, `-` replaced by `_`, e.g. `MAIL_PASSWORD_MUSTER_ANNA`). Check it with `python -m ausbildung_bot check-mail --candidate <id>`.
 3. Documents: put the PDFs in `documents/<id>/`. Only files whose name starts with a number are attached, in that order: `01_Lebenslauf.pdf`, `02a_Abiturzeugnis.pdf`, `02b_Abiturzeugnis_Uebersetzung.pdf`, `03_…`. The CV can be generated from the `cv` section of the profile: `python -m ausbildung_bot cv --candidate <id>`.
 4. Letter template: copy `templates/example.yaml` to `templates/<id>.yaml` and write the candidate's paragraphs (only true facts). See [Letter templates](#letter-templates).
 5. Test without sending: `python -m ausbildung_bot search --candidate <id>`, then `python -m ausbildung_bot auto --dry-run --candidate <id>` and read the `letters/<id>/*/letter.txt` files.
@@ -152,7 +152,7 @@ On Linux/macOS use `source .venv/bin/activate` instead of `.venv\Scripts\activat
 |---|---|
 | `python -m ausbildung_bot add-candidate` | Interactive wizard: creates a candidate profile and documents folder |
 | `python -m ausbildung_bot search` | Searches **new** offers for all active candidates and writes the report |
-| `python -m ausbildung_bot search --candidate tsafack-tracy` | Single candidate (value = `id` of the profile) |
+| `python -m ausbildung_bot search --candidate muster-anna` | Single candidate (value = `id` of the profile) |
 | `python -m ausbildung_bot search --days 60` | Offers published within the last 60 days (default: `published_within_days`) |
 | `python -m ausbildung_bot search --all` | Re-scores **all** offers, including ones already seen (use after changing the scoring rules) |
 | `python -m ausbildung_bot search --no-details` | Skips description download (fast, but less accurate and no e-mail addresses) |
@@ -251,13 +251,13 @@ A profile may still override the domain search words with its own `searches` lis
 
 | Item | Rule | Example |
 |---|---|---|
-| Candidate `id` | `<last-name>-<first-name>`, lowercase, accents removed, spaces and special characters replaced by `-` | `Tracy Rymainta Tsafack` → `tsafack-tracy-rymainta` |
-| Profile file | `candidates/<id>.yaml` | `candidates/tsafack-tracy-rymainta.yaml` |
-| Documents folder | `documents/<id>/` | `documents/tsafack-tracy-rymainta/` |
+| Candidate `id` | `<last-name>-<first-name>`, lowercase, accents removed, spaces and special characters replaced by `-` | `Anna Lena Muster` → `muster-anna-lena` |
+| Profile file | `candidates/<id>.yaml` | `candidates/muster-anna-lena.yaml` |
+| Documents folder | `documents/<id>/` | `documents/muster-anna-lena/` |
 | Domain key | short English word, lowercase | `nursing`, `metal`, `gastronomy` |
 | Report | `output/<date>_offers.xlsx` | `output/2026-10-14_offers.xlsx` |
 
-The `id` is the key that links everything: profile, documents, history and `--candidate`. **Do not change an `id` once offers have been processed**, otherwise the history no longer matches. Profiles created by hand may use a shorter `id` (e.g. `tsafack-tracy`) as long as the file name and documents folder use the same value.
+The `id` is the key that links everything: profile, documents, history and `--candidate`. **Do not change an `id` once offers have been processed**, otherwise the history no longer matches. Profiles created by hand may use a shorter `id` (e.g. `muster-anna`) as long as the file name and documents folder use the same value.
 
 ---
 
@@ -378,9 +378,9 @@ ausbildung-bot/
 ## Candidate profile reference
 
 ```yaml
-id: tsafack-tracy
-name: Tracy Tsafack
-full_name: Tracy Rymainta Tsafack
+id: muster-anna
+name: Anna Muster
+full_name: Anna Lena Muster
 status: active
 auto_apply: true
 domain: nursing
@@ -554,7 +554,7 @@ Optional per offer: `recipient.txt` overrides the recipient block of the cover l
 Drafts are uploaded with an **app password** (requires 2-step verification on the account). Create a `.env` file at the project root (never committed), based on `.env.example`:
 
 ```
-MAIL_PASSWORD_ZEBAZE_ELA_VANIQUE=abcdabcdabcdabcd
+MAIL_PASSWORD_MUSTERMANN_MAX=abcdabcdabcdabcd
 ```
 
 Key = `MAIL_PASSWORD_` + candidate id in upper case with `-` replaced by `_`. Without a password, `drafts` writes `draft.eml` in the offer folder instead: open it with Outlook or Thunderbird and send it from there.

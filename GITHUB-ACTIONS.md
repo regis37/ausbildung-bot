@@ -1,98 +1,98 @@
-# Tests et déploiement avec GitHub Actions
+# Tests and deploys with GitHub Actions
 
-Ce fichier explique comment le code part de GitHub vers le serveur, ce qui a été mis en place le 21.12.2026, et comment le changer plus tard. Il ne contient aucun secret.
+How code goes from GitHub to the server, what was set up on 2026-12-21, and how to change it later. This file holds no secret.
 
-## En une image
+## The big picture
 
 ```
-push sur une branche  ──►  CI : tests  ──►  croix verte ou rouge, rien d'autre
+push to a branch       ──►  CI: tests  ──►  green or red mark, nothing else
 
-push ou merge sur main ──► Deploy : tests ──► verts ? ──► SSH vers le serveur (compte deploy)
-                                                           └─► ausbildung-deploy deploy
-                                                                ├─ vérifie l'archive
-                                                                ├─ installe les paquets
-                                                                ├─ remplace le code, redémarre l'app
-                                                                └─ l'app ne répond pas ? retour à l'ancienne version
+push or merge to main  ──►  Deploy: tests ──► green? ──► SSH to the server (deploy account)
+                                                          └─► ausbildung-deploy deploy
+                                                               ├─ checks the archive
+                                                               ├─ installs the packages
+                                                               ├─ swaps the code, restarts the app
+                                                               └─ app does not answer? back to the previous version
 ```
 
-## Les morceaux, et où ils se trouvent
+## The pieces, and where they live
 
-| Morceau | Où | Rôle |
+| Piece | Where | Role |
 |---|---|---|
-| `ci.yml` | `.github/workflows/` | Lance les tests sur une machine de GitHub (Ubuntu 22.04, Python 3.10, comme le serveur) |
-| `deploy.yml` | `.github/workflows/` | Sur `main` : relance les tests puis déploie. Bouton « Run workflow » : `deploy`, `rollback`, `status` |
-| Environnement `Production` | GitHub : Settings > Environments | Garde le secret `DEPLOY_SSH_KEY`. Seule la branche `main` peut s'en servir |
-| Ruleset « main: no force-push, no deletion » | GitHub : Settings > Rules > Rulesets | Interdit de réécrire l'historique de `main` ou de la supprimer |
-| Compte `deploy` | serveur, `/var/lib/ausbildung-deploy` | Le compte avec lequel GitHub se connecte. Pas de mot de passe, pas de shell |
-| `authorized_keys` du compte `deploy` | serveur, `/var/lib/ausbildung-deploy/.ssh/` (appartient à root) | La clé publique de GitHub, avec une commande forcée : elle ne peut lancer que le script ci-dessous |
-| `ausbildung-deploy` | serveur, `/usr/local/sbin/` (copie de `deploy/ausbildung-deploy`) | Le seul script que `deploy` peut lancer en root, par une règle sudo (`/etc/sudoers.d/ausbildung-deploy`) |
-| `setup-deploy-user.sh` | `deploy/` | Installe ou réinstalle tout ce qui précède sur le serveur. Peut être relancé sans risque |
+| `ci.yml` | `.github/workflows/` | Runs the tests on a GitHub machine (Ubuntu 22.04, Python 3.10, like the server) |
+| `deploy.yml` | `.github/workflows/` | On `main`: runs the tests again, then deploys. "Run workflow" button: `deploy`, `rollback`, `status` |
+| `Production` environment | GitHub: Settings > Environments | Holds the `DEPLOY_SSH_KEY` secret. Only the `main` branch can use it |
+| Ruleset "main: no force-push, no deletion" | GitHub: Settings > Rules > Rulesets | Forbids rewriting the history of `main` or deleting it |
+| `deploy` account | server, `/var/lib/ausbildung-deploy` | The account GitHub logs in with. No password, no shell |
+| `authorized_keys` of `deploy` | server, `/var/lib/ausbildung-deploy/.ssh/` (owned by root) | GitHub's public key, with a forced command: it can only run the script below |
+| `ausbildung-deploy` | server, `/usr/local/sbin/` (copy of `deploy/ausbildung-deploy`) | The only script `deploy` may run as root, through a sudo rule (`/etc/sudoers.d/ausbildung-deploy`) |
+| `setup-deploy-user.sh` | `deploy/` | Installs or reinstalls all of the above on the server. Safe to run again |
 
-Ta clé personnelle (`oracle.key`, compte `ubuntu`) n'est utilisée nulle part par GitHub. Elle sert seulement aux opérations faites à la main.
+Your personal key (`oracle.key`, `ubuntu` account) is not used by GitHub at all. It is only for work done by hand.
 
-## Comment un fichier de workflow se lit
+## How to read a workflow file
 
-GitHub exécute chaque fichier `.yml` du dossier `.github/workflows/`. Il n'y a rien à activer : il suffit de pousser le fichier.
+GitHub runs every `.yml` file in `.github/workflows/`. Nothing has to be switched on: pushing the file is enough.
 
-- `on:` dit **quand** le workflow se lance : `push`, `pull_request`, `workflow_dispatch` (le bouton), `workflow_call` (appelé par un autre workflow).
-- `jobs:` contient les **tâches**. Chacune tourne sur une machine neuve (`runs-on`). `needs:` fait attendre une tâche après une autre.
-- `steps:` contient les **étapes** d'une tâche, dans l'ordre. `uses:` reprend une action toute faite (par exemple `actions/checkout` pour récupérer le code), `run:` lance des commandes shell.
-- `${{ secrets.X }}` lit un secret, `${{ inputs.X }}` lit un choix du bouton.
+- `on:` says **when** the workflow starts: `push`, `pull_request`, `workflow_dispatch` (the button), `workflow_call` (called by another workflow).
+- `jobs:` holds the **jobs**. Each one runs on a fresh machine (`runs-on`). `needs:` makes a job wait for another one.
+- `steps:` holds the **steps** of a job, in order. `uses:` runs a ready-made action (for example `actions/checkout` to fetch the code), `run:` runs shell commands.
+- `${{ secrets.X }}` reads a secret, `${{ inputs.X }}` reads a choice made on the button.
 
-`deploy.yml` réutilise `ci.yml` (`uses: ./.github/workflows/ci.yml`). Les tests sont donc écrits à un seul endroit.
+`deploy.yml` reuses `ci.yml` (`uses: ./.github/workflows/ci.yml`), so the tests are defined in one place only.
 
-## Voir ce qui se passe
+## See what happens
 
-- Onglet **Actions** du dépôt : un run par push ou par clic. Clique sur un run, puis sur un job, pour voir le log de chaque étape.
-- Le **résumé** d'un run Deploy affiche ce que le serveur a répondu, les commits déployés depuis la dernière fois, avec leur auteur, et les nouvelles lignes de `docs/PROGRESS.md`.
-- Dans un terminal :
+- **Actions** tab of the repository: one run per push or click. Click a run, then a job, to see the log of each step.
+- The **summary** of a Deploy run shows the server's answer, the commits deployed since the previous deploy (with their author), and the new lines of `docs/PROGRESS.md`.
+- In a terminal:
 
 ```powershell
 gh run list --repo regis37/ausbildung-bot --limit 5
 gh run view --repo regis37/ausbildung-bot --log-failed
 ```
 
-- Sur le serveur, chaque déploiement est noté dans le journal : `sudo journalctl -t ausbildung-deploy -n 20`.
+- On the server, every deploy is logged in the journal: `sudo journalctl -t ausbildung-deploy -n 20`.
 
-GitHub t'envoie un mail quand un run que tu as déclenché échoue (réglable dans les notifications de ton compte GitHub).
+GitHub e-mails you when a run you started fails (you can change this in your GitHub notification settings).
 
-## Ce que fait le serveur à chaque déploiement
+## What the server does on each deploy
 
-Ces étapes sont dans `deploy/ausbildung-deploy`.
+These steps are in `deploy/ausbildung-deploy`.
 
-1. Il refuse s'il y a un envoi automatique en cours. Le workflow réessaie alors toutes les 2 minutes, pendant une heure au maximum.
-2. Il refuse l'archive si elle dépasse 50 Mo, si elle contient des liens ou des chemins qui sortent du dossier, ou si `requirements.txt` contient des URL ou des options.
-3. Il installe les paquets Python en paquets déjà compilés (« wheels ») seulement, avec le compte `deploy`, jamais en root.
-4. Il remplace `/opt/ausbildung-bot` et garde la version d'avant dans `/opt/ausbildung-bot.old`.
-5. Il redémarre l'app et vérifie qu'elle répond. Si elle ne répond pas, il revient tout seul à la version d'avant et le run devient rouge.
-6. Il écrit le numéro du commit dans `/opt/ausbildung-bot/.release`.
-7. Il ne touche **jamais** à Caddy, aux fichiers systemd, au script `ausbildung-bot` ni à lui-même. Si une de ces copies a changé dans le dépôt, le run affiche `NOTE: ... install it by hand`.
+1. It refuses while an automatic sending run is in progress. The workflow then retries every 2 minutes, for at most one hour.
+2. It refuses the archive if it is larger than 50 MB, holds links or paths outside its folder, or if `requirements.txt` holds URLs or options.
+3. It installs the Python packages from ready-built wheels only, as the `deploy` account, never as root.
+4. It replaces `/opt/ausbildung-bot` and keeps the previous version in `/opt/ausbildung-bot.old`.
+5. It restarts the app and checks that it answers. If it does not, it goes back to the previous version by itself and the run turns red.
+6. It writes the commit id to `/opt/ausbildung-bot/.release`.
+7. It **never** touches Caddy, the systemd units, the `ausbildung-bot` wrapper or itself. When one of them changed in the repository, the run prints `NOTE: ... install it by hand`.
 
-Un `rollback` échange la version en ligne et celle d'avant. Deux `rollback` de suite remettent donc la version du départ. Les paquets Python, eux, ne reviennent pas en arrière.
+A `rollback` swaps the live version and the previous one, so two `rollback`s in a row bring back the starting version. Python packages are not rolled back.
 
-## Changer des choses plus tard
+## Changing things later
 
-| Je veux… | Faire |
+| I want to… | Do this |
 |---|---|
-| Arrêter un moment les déploiements automatiques | Actions > Deploy > bouton « … » > **Disable workflow** (puis Enable pour reprendre). Les tests continuent |
-| Demander mon accord avant chaque déploiement | Settings > Environments > Production > coche **Required reviewers** et mets ton compte. GitHub t'enverra une demande à chaque déploiement |
-| Redéployer, revenir en arrière, voir l'état | Actions > Deploy > **Run workflow**, choisis `deploy`, `rollback` ou `status` (branche `main`) |
-| Ajouter une étape aux tests (un linter par exemple) | Ajoute une étape `- name: … / run: …` dans `ci.yml`. Pousse d'abord sur une branche pour l'essayer |
-| Changer la version de Python | `python-version` dans `ci.yml`. Le serveur doit avoir la même : sinon, les tests passent sur GitHub mais pas forcément sur le serveur |
-| Modifier `deploy/ausbildung-deploy` | Pousse le changement (le déploiement l'apporte dans `/opt/ausbildung-bot`, et le run affiche une `NOTE`), puis installe-le : `ssh … ubuntu@152.70.21.255 "sudo bash /opt/ausbildung-bot/deploy/setup-deploy-user.sh"` |
-| Changer un fichier systemd ou le Caddyfile | Pousse, puis à la main avec `ubuntu` : `sudo install -m 644 /opt/ausbildung-bot/deploy/systemd/<fichier> /etc/systemd/system/ && sudo systemctl daemon-reload`, ou pour Caddy `sudo install -m 644 /opt/ausbildung-bot/deploy/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy`. Ou lance `scripts\deploy.ps1`, qui installe tout |
-| Changer la clé de déploiement (perdue ou volée) | 1. `ssh-keygen -t ed25519 -N '""' -C github-actions-deploy -f C:\Users\regis\.ssh\ausbildung-deploy` · 2. sur le serveur, remplace la ligne de `/var/lib/ausbildung-deploy/.ssh/authorized_keys` par `command="sudo -n /usr/local/sbin/ausbildung-deploy ${SSH_ORIGINAL_COMMAND:-deploy}",restrict ` suivi de la nouvelle clé publique · 3. `Get-Content -Raw C:\Users\regis\.ssh\ausbildung-deploy \| gh secret set DEPLOY_SSH_KEY --env Production --repo regis37/ausbildung-bot` · 4. supprime le fichier de la clé privée |
-| Couper tout de suite l'accès de GitHub au serveur | Sur le serveur : vide `/var/lib/ausbildung-deploy/.ssh/authorized_keys` (`sudo truncate -s 0 …`) |
-| Changer de serveur (IP, port) | `SERVER`, `PORT` et `HOST_KEY` en haut de `deploy.yml`. `HOST_KEY` se lit sur le serveur : `cut -d" " -f1,2 /etc/ssh/ssh_host_ed25519_key.pub`, précédé de `[IP]:port` |
-| Protéger `main` davantage (PR obligatoire, tests verts avant de merger) | Settings > Rules > Rulesets > la règle de `main` : coche « Require a pull request » ou « Require status checks » (check `tests`). Mets-toi dans « Bypass list » pour continuer à pousser directement |
-| Déployer sans GitHub (urgence) | `powershell -ExecutionPolicy Bypass -File "D:\Github\ausbildung-bot\scripts\deploy.ps1" -Server "ubuntu@152.70.21.255"`, avec ta clé personnelle |
+| Pause the automatic deploys for a while | Actions > Deploy > "…" button > **Disable workflow** (Enable to resume). The tests keep running |
+| Approve every deploy myself | Settings > Environments > Production > tick **Required reviewers** and add your account. GitHub then asks you before each deploy |
+| Deploy again, roll back, see the status | Actions > Deploy > **Run workflow**, pick `deploy`, `rollback` or `status` (branch `main`) |
+| Add a step to the tests (a linter, say) | Add a `- name: … / run: …` step to `ci.yml`. Push it to a branch first to try it |
+| Change the Python version | `python-version` in `ci.yml`. The server must have the same one, or tests pass on GitHub but not necessarily on the server |
+| Change `deploy/ausbildung-deploy` | Push the change (the deploy brings it to `/opt/ausbildung-bot` and the run prints a `NOTE`), then install it: `ssh … ubuntu@152.70.21.255 "sudo bash /opt/ausbildung-bot/deploy/setup-deploy-user.sh"` |
+| Change a systemd unit or the Caddyfile | Push, then by hand as `ubuntu`: `sudo install -m 644 /opt/ausbildung-bot/deploy/systemd/<file> /etc/systemd/system/ && sudo systemctl daemon-reload`, or for Caddy `sudo install -m 644 /opt/ausbildung-bot/deploy/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy`. Or run `scripts\deploy.ps1`, which installs everything |
+| Replace the deploy key (lost or stolen) | 1. `ssh-keygen -t ed25519 -N '""' -C github-actions-deploy -f C:\Users\regis\.ssh\ausbildung-deploy` · 2. on the server, replace the line in `/var/lib/ausbildung-deploy/.ssh/authorized_keys` with `command="sudo -n /usr/local/sbin/ausbildung-deploy ${SSH_ORIGINAL_COMMAND:-deploy}",restrict ` followed by the new public key · 3. `Get-Content -Raw C:\Users\regis\.ssh\ausbildung-deploy \| gh secret set DEPLOY_SSH_KEY --env Production --repo regis37/ausbildung-bot` · 4. delete the private key file |
+| Cut GitHub's access to the server at once | On the server: empty `/var/lib/ausbildung-deploy/.ssh/authorized_keys` (`sudo truncate -s 0 …`) |
+| Move to another server (IP, port) | `SERVER`, `PORT` and `HOST_KEY` at the top of `deploy.yml`. Read `HOST_KEY` on the server: `cut -d" " -f1,2 /etc/ssh/ssh_host_ed25519_key.pub`, preceded by `[IP]:port` |
+| Protect `main` more (pull request required, green tests before merging) | Settings > Rules > Rulesets > the `main` rule: tick "Require a pull request" or "Require status checks" (check `tests`). Add yourself to the "Bypass list" to keep pushing directly |
+| Deploy without GitHub (emergency) | `powershell -ExecutionPolicy Bypass -File "D:\Github\ausbildung-bot\scripts\deploy.ps1" -Server "ubuntu@152.70.21.255"`, with your personal key |
 
-## Ce que ça protège, et ce que ça ne protège pas
+## What this protects, and what it does not
 
-- **Protégé** : un test cassé ne part pas en production. Une version qui ne démarre pas est retirée toute seule. La clé de GitHub ne peut rien faire d'autre que déployer, revenir en arrière ou afficher l'état. Une PR venant d'un fork du dépôt public n'a pas accès au secret.
-- **Pas protégé** : une personne qui a le droit d'écrire dans le dépôt peut changer le code ou les workflows, et ce code tourne sur le serveur avec l'accès aux boîtes mail. Le système protège contre les erreurs, pas contre un collaborateur malveillant. Donne le droit d'écriture seulement à des gens de confiance (Settings > Collaborators).
-- **Pas couvert par les tests** : un bug que les tests ne voient pas. C'est pour ça que `rollback` existe.
+- **Protected:** a broken test never reaches production. A version that does not start is removed by itself. GitHub's key can do nothing but deploy, roll back or show the status. A pull request from a fork of the public repository has no access to the secret.
+- **Not protected:** anyone with write access to the repository can change the code or the workflows, and that code runs on the server with access to the mailboxes. This guards against mistakes, not against a malicious collaborator. Give write access only to people you trust (Settings > Collaborators).
+- **Not covered by the tests:** a bug the tests do not see. That is what `rollback` is for.
 
-## Coût
+## Cost
 
-GitHub Actions est gratuit pour un dépôt public. Un déploiement prend environ 1 à 2 minutes.
+GitHub Actions is free for a public repository. A deploy takes about 1 to 2 minutes.
