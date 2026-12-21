@@ -724,3 +724,13 @@ Never write passwords in code or in any versioned file.
 - [x] Reply detection with notifications, list of sent applications per candidate
 - [x] Runs 4 times a day without a window, wake-up from sleep (Windows Task Scheduler)
 - [ ] Status tracking (`rejected`, `interview`) and automatic follow-ups
+
+---
+
+## License
+
+Copyright (C) 2026 Regis Tsafack and the ausbildung-bot contributors.
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed WITHOUT ANY WARRANTY; see [LICENSE](LICENSE) for the full text.
+
+In short: anyone may use, change and share the code, but whoever runs a changed version as an online service must publish its source code under the same license.
