@@ -4,6 +4,8 @@ Command-line tool that **finds, scores and ranks German apprenticeship (Ausbildu
 
 It is built for candidates who still live abroad (e.g. Cameroon). The score favours employers that are most likely to accept an international application: accommodation offered, visa support, foreign applicants welcome, e-mail contact, and a start date late enough to obtain a visa.
 
+> New here? Install and contribute: [CONTRIBUTING.md](CONTRIBUTING.md). Tests and deploys on GitHub Actions: [GITHUB-ACTIONS.md](GITHUB-ACTIONS.md).
+
 > Status: search, scoring, Excel report, CV, application PDF, e-mail drafts and **fully automatic applications** (`auto`) are working.
 
 ---
