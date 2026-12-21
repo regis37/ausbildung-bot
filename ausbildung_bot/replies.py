@@ -110,6 +110,7 @@ def match_application(sender: str, subject: str, own_address: str, known: list[A
     return bool(REPLY_SUBJECT.search(subject or "")), None
 
 
+HIDDEN_HTML = re.compile(r"<(style|script|head)\b.*?</\1\s*>|<!--.*?-->", re.IGNORECASE | re.DOTALL)
 META_CHARSET = re.compile(rb"<meta[^>]+charset=[\"']?([A-Za-z0-9_-]+)", re.IGNORECASE)
 
 
@@ -134,6 +135,8 @@ def _snippet(message: email.message.EmailMessage, limit: int = 700) -> str:
     except (LookupError, UnicodeDecodeError):
         return ""
     if part.get_content_type() == "text/html":
+        # rexx mails start with a <style> block: its CSS filled the 700-character snippet and hid « Leider » (21.12.2026).
+        text = HIDDEN_HTML.sub(" ", text)
         text = re.sub(r"<[^>]+>", " ", text)
     quoted = QUOTE_START.search(text)
     if quoted and quoted.start() > 0:

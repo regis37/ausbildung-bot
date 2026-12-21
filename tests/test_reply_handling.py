@@ -72,6 +72,15 @@ def test_snippet_reads_umlauts_when_only_the_html_names_the_charset():
     assert classify("Ihre Bewerbung um einen Ausbildungsplatz zur Heilerziehungspflegerin (m/w/d)", snippet) == "rejection"
 
 
+def test_snippet_skips_the_style_block_of_an_html_mail():
+    css = ".ck_content{ margin: 0px; font-family: Arial; font-size: 10pt; } " * 20
+    html = f'<html><head><style>@import url("https://x.rexx-systems.com/a.css"); {css}</style></head><body><!-- layout --><p>Ihre Bewerbung vom 16.12.2026</p><p>Leider müssen wir Ihnen mitteilen, dass wir Ihre Bewerbung nicht weiter berücksichtigen können.</p></body></html>'
+    message = email.message_from_string(f"Content-Type: text/html; charset=utf-8\n\n{html}", policy=policy.default)
+    snippet = _snippet(message)
+    assert snippet.startswith("Ihre Bewerbung vom 16.12.2026 Leider") and "ck_content" not in snippet
+    assert classify("Ihre Bewerbung", snippet) == "rejection"
+
+
 def test_snippet_drops_the_quoted_application():
     message = email.message_from_string("Content-Type: text/plain\n\nVielen Dank, wir melden uns.\n\nVon: Maria\nGesendet: Montag\nÜber eine Einladung würde ich mich freuen.", policy=policy.default)
     assert _snippet(message) == "Vielen Dank, wir melden uns."
