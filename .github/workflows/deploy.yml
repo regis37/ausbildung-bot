@@ -1,0 +1,97 @@
+# Deploys main to the server: on every push or merge to main, once the tests pass.
+# Also a "Run workflow" button in the Actions tab: deploy again, roll back, or show the status.
+#
+# The job logs in as the server's `deploy` account, whose key (secret DEPLOY_SSH_KEY of the
+# Production environment) can only run /usr/local/sbin/ausbildung-deploy deploy|rollback|status.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "What to do on the server"
+        type: choice
+        options: [deploy, rollback, status]
+        default: deploy
+
+permissions:
+  contents: read
+
+# One deploy at a time; a new one waits for the running one instead of cancelling it.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  SERVER: deploy@152.70.21.255
+  PORT: "2222"
+  # The server's own key: the job refuses any other machine answering at that address.
+  HOST_KEY: "[152.70.21.255]:2222 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMj/hccqVlPGja1m+r+2ZQGFR2T7BQg2N8PIcXBc/AEp"
+
+jobs:
+  tests:
+    if: github.event_name == 'push' || inputs.action == 'deploy'
+    uses: ./.github/workflows/ci.yml
+
+  server:
+    needs: tests
+    # Runs after green tests; a rollback or a status has no tests to wait for.
+    if: ${{ !cancelled() && (needs.tests.result == 'success' || needs.tests.result == 'skipped') }}
+    runs-on: ubuntu-22.04
+    environment: Production
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # the whole history, to list what changed since the last deploy
+
+      - name: SSH key
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          echo "$HOST_KEY" > ~/.ssh/known_hosts
+
+      - name: Run on the server
+        env:
+          ACTION: ${{ inputs.action || 'deploy' }}
+        run: |
+          remote() { ssh -p "$PORT" -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes "$SERVER" "$@"; }
+
+          if [ "$ACTION" != deploy ]; then
+            remote "$ACTION" | tee out.txt
+            { echo "### $ACTION"; echo '```'; cat out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          previous=$(remote status | sed -n 's/^release: //p')
+          git archive --format=tar.gz -o release.tar.gz HEAD
+
+          # The server refuses to deploy during an automatic sending run: wait for it to finish.
+          for attempt in $(seq 1 30); do
+            if remote deploy < release.tar.gz > out.txt 2>&1; then cat out.txt; break; fi
+            cat out.txt
+            grep -q "automatic run is in progress" out.txt || exit 1
+            [ "$attempt" -lt 30 ] || exit 1
+            echo "Waiting 2 minutes for the automatic run to finish (attempt $attempt of 30)"
+            sleep 120
+          done
+
+          {
+            echo "### Deployed $(git log -1 --format='%h %s')"
+            echo '```'; cat out.txt; echo '```'
+            if git cat-file -e "$previous^{commit}" 2>/dev/null; then
+              echo "#### Commits since the previous deploy ($previous)"
+              git log --format='- %h %s (%an)' "$previous..HEAD"
+              echo "#### New lines in docs/PROGRESS.md"
+              git diff "$previous..HEAD" -- docs/PROGRESS.md | sed -n 's/^+- /- /p'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

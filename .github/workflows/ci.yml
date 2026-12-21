@@ -1,16 +1,19 @@
-# Runs the tests on every push and every pull request, on GitHub's machines.
+# Runs the tests on GitHub's machines: on every push to a branch other than main, and on every
+# pull request. On main, deploy.yml runs these same tests itself, then deploys if they pass.
 # Python 3.10 is the version of the server (Ubuntu 22.04).
 name: CI
 
 on:
   push:
+    branches-ignore: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-tests-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

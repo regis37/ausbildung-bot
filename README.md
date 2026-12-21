@@ -25,12 +25,14 @@ The app runs on `candidatures.registsafack.duckdns.org` (the old `candidatures.r
 
 | I want to… | Do this |
 |---|---|
-| Deploy the committed code | `powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1` |
+| Deploy the committed code | Push or merge to `main`: GitHub Actions runs the tests, then deploys (`.github/workflows/deploy.yml`, server account `deploy`). By hand: Actions tab > Deploy > Run workflow |
+| Deploy without GitHub Actions (emergency) | `powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1` (Regis's own key) |
+| Set up the `deploy` account (once) | `sudo bash /opt/ausbildung-bot/deploy/setup-deploy-user.sh`, then add the key line in `/var/lib/ausbildung-deploy/.ssh/authorized_keys` |
 | Prepare a new server (updates, swap, venv, Caddy, firewall) | `ssh … 'bash -s' < deploy/server-setup.sh`, then open TCP 80 and 443 in the Oracle Security List |
 | See the web app status / logs | `systemctl status ausbildung-web`, `journalctl -u ausbildung-web -n 50` |
 | See the next runs | `systemctl list-timers 'ausbildung-*'` |
 | Read the bot log | `sudo tail -f /srv/ausbildung-bot/data/auto.log` |
-| Go back to the previous version | `sudo mv /opt/ausbildung-bot /opt/ausbildung-bot.bad && sudo mv /opt/ausbildung-bot.old /opt/ausbildung-bot && sudo systemctl restart ausbildung-web` |
+| Go back to the previous version | Actions tab > Deploy > Run workflow > `rollback` (or on the server: `sudo ausbildung-deploy rollback`) |
 
 The automatic runs (`ausbildung-auto.timer`) run on the server since 2026-11-17; the PC stays paused (never `resume` it, or both would send).
 

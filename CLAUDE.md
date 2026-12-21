@@ -14,13 +14,14 @@ A bot and a team web app that apply for German Ausbildung places on behalf of ca
 - Settings: `config/automation.yaml`. Admins can override some of them on the Réglages page (`services/settings.py`, stored in `run_state` as `setting:<name>`).
 - Reply rules (`reply_kinds.py`): before deploying a change, dry-run it on the replies stored on the server.
 - Keep changes small and readable. Commit to `main` directly (no PR needed; force-push and deletion are blocked).
+- **A push to `main` deploys to production** once the tests pass (`.github/workflows/deploy.yml`). Push to `main` only what is ready to go live; unfinished work goes on a branch (the tests run there too, without a deploy). The Actions tab also has a button to deploy again, roll back or show the status.
 
 ## Rules
 
 - Never send an e-mail from a test, and never on a candidate's behalf without the owner's explicit OK.
 - Never invent personal data (an address, a phone number) on a form.
 - Mailbox passwords are entered by people in the app, never pasted in chat or written in files.
-- Production data changes and deploys need the owner's OK.
+- Production data changes need the owner's OK. Deploys happen by pushing to `main` (see above).
 
 ## Private notes
 
