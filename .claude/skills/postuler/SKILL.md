@@ -16,15 +16,23 @@ Server access and portal traps are in the project memory (`serveur.md`, `portail
 
 ## Launcher
 
-1. Run `ausbildung-bot portal-claims` on the server. If it fails with "invalid choice", the command is not deployed: say so and stop.
+1. Run `ausbildung-bot portal-claims` on the server. If it fails with "invalid choice", the command is not deployed: say so and stop. Then check that Google Chrome answers (`tabs_context_mcp` of Claude in Chrome). If it does not, ask Regis to open Chrome with the Claude extension, and start no session.
 2. Start N sessions with `start_session` (`user_asked`, `fresh`, `use_worktree: false`), titled `Candidatures pX`. Worker names are `p1-<tag>`, `p2-<tag>`…, with one new tag of four random characters per launch: a name is never used twice. Brief: "Use the `postuler` skill as worker `pX-<tag>`, target M applications", plus Regis's own words. Give no candidate and no offer: the server spreads them.
-3. Tell Regis in French, in three lines: the sessions are running; they work in the browser built into the Claude app, not in his Chrome, so to watch them he opens a session and shows its browser pane; he only has to step in to solve the CAPTCHAs a session lists, in that same pane. Do not poll them.
+3. Tell Regis in French, in three lines: the sessions are running; they work in his Google Chrome, each in its own tab group, so Chrome must stay open; he only has to step in for the CAPTCHAs and passwords a session lists, in that session's tabs. Do not poll them.
 
 ## Worker
 
-Your name goes in `--worker`. Without one, make it up: `w-` and four random characters. If `portal-next` says you hold an offer you never took, another session has your name: make up a new one and leave that offer alone. Work in the built-in browser with your own tabs. Its cookies are shared with the other sessions: never clear them, never sign out.
+Your name goes in `--worker`. Without one, make it up: `w-` and four random characters. If `portal-next` says you hold an offer you never took, another session has your name: make up a new one and leave that offer alone.
 
-Close each tab as soon as you no longer need it: an ad you have read, an employer's site, an offer skipped or given to the bot, an application sent and recorded. Only the form you are filling and your parked tabs stay open, so Regis finds the CAPTCHAs at once. Close only your own tabs, never one you are unsure about.
+Work in Regis's Google Chrome with the Claude in Chrome tools (`mcp__claude-in-chrome__*`), not in the built-in browser: he follows the work there. Load them in one ToolSearch call and open your own tabs. Before you take the first offer, check that Chrome answers; if it does not, tell him to open Chrome with the Claude extension and stop. Never switch to the built-in browser on your own.
+
+If Chrome stops answering later, or your tab group is gone, take no new offer. Run `portal-wait` on the offer you hold, with a note that says whether it was already sent and that the form has to be filled again. Then stop and report that offer and every parked one whose tab is lost, so nobody looks for forms that no longer exist.
+
+Chrome's cookies and sign-ins are shared with the other sessions and with Regis: never clear them, never sign out. A portal can therefore open with another candidate's account or draft: if the name on the page is not your candidate's, change nothing there and park the offer.
+
+The page does not always show whose account it is: with the shared mailbox, some portals only ask for a code, and the code opens the profile of the candidate who used that address first. Whenever a portal sends a code or a link by e-mail, name the candidate in the `portal-wait` note and in your report, and ask Regis to compare it with the name in the mail. If the mail greets someone else, nobody enters the code or clicks the link. Once the portal is open, check the profile's name again before you fill anything.
+
+Close each tab as soon as you no longer need it: an ad you have read, an employer's site, an offer skipped or given to the bot, an application sent and recorded. Only the form you are filling and your parked tabs stay open, so Regis finds the CAPTCHAs at once. Close only the tabs you opened, never one of Regis's or one you are unsure about.
 
 Repeat until M applications are sent or the queue is empty. Do not stop to report between two offers.
 
