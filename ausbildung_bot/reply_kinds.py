@@ -16,7 +16,8 @@ OUT_OF_OFFICE_TEXT = re.compile(r"abwesen|nicht im büro|out of office|urlaub|ab
 REJECTION_TEXT = re.compile(
     r"\babsage\b|leider (?:müssen|haben|können|ist|sind|mitteilen)|nicht (?:möglich, )?.{0,40}berücksichtig|anderweitig (?:zu )?(?:besetzt|besetzen|vergeben|entschieden|eingestellt)|keinen (?:entsprechenden |passenden |freien |)(?:ausbildungs)?platz (?:zu )?anbieten|bereits (?:alle |)(?:vergeben|besetzt)"
     r"|keine (?:weiteren |freien |)ausbildungspl|nicht (?:in die engere|weiter) |entschieden, (?:uns|ihre bewerbung)|nicht für sie entschieden"
-    r"|wir bedauern|zu unserem bedauern|keine einsatzmöglichkeit|keine günstigere nachricht|mit (?:einer|einem) anderen (?:person|bewerber\w*|kandidat\w*) (?:zu )?besetz",
+    r"|wir bedauern|zu unserem bedauern|keine einsatzmöglichkeit|keine günstigere nachricht|mit (?:einer|einem) anderen (?:person|bewerber\w*|kandidat\w*) (?:zu )?besetz"
+    r"|in die engere (?:vor)?(?:aus)?wahl konnten wir .{0,30}nicht|nicht in die vorstellungsrunde|bedauern wir,? ihnen",
     re.IGNORECASE,
 )
 INVITATION_TEXT = re.compile(
@@ -42,6 +43,9 @@ TRAVEL_FIRST = re.compile(
 )
 # "Anderweitige Anhänge können nicht berücksichtigt werden": what is not taken into account is a file, not the application.
 NOT_THE_APPLICATION = re.compile(r"\banh[äa]ng|\bdateien?\b|dateiformat|pdf-format|\bformat\b", re.IGNORECASE)
+# "Ein Masernschutznachweis ist vor Aufnahme der Tätigkeit/der Hospitation vorzulegen" is a standard notice, and "stelle mich
+# gerne in einem Videogespräch vor" is our own text sent back by a web form: such a sentence invites no one.
+NOT_AN_INVITATION = re.compile(r"\bmasern|\bvor aufnahme der\b|\bstelle mich\b", re.IGNORECASE)
 BOUNCE_SUBJECT = re.compile(r"unzustellbar|undeliver|delivery status notification|mail delivery failed|returned mail|failure notice|non remis", re.IGNORECASE)
 
 
@@ -82,10 +86,22 @@ def _own_part(text: str) -> str:
 def _invited(text: str) -> bool:
     if OWN_LETTER.search(text):
         return False
-    return _unconditional(INVITATION_TEXT, text, negation=True)
+    return _unconditional(INVITATION_TEXT, text, negation=True, not_about=NOT_AN_INVITATION)
+
+
 ACKNOWLEDGEMENT_TEXT = re.compile(
-    r"eingang ihrer bewerbung|ihre bewerbung (?:ist|wurde) .{0,30}eingegangen|haben ihre bewerbung erhalten|bewerbung (?:erhalten|eingegangen)|eingangsbestätigung"
-    r"|bitten (?:wir )?sie (?:noch )?um (?:etwas |ein wenig )?geduld|sobald wir neuigkeiten",
+    r"(?:eingang|erhalt) (?:ihrer|deiner|der) (?:online-?)?(?:bewerbung|nachricht)|(?:bewerbung|unterlagen) (?:ist|sind|wurden?|dankend|erfolgreich)\b.{0,30}(?:eingegangen|angekommen|erhalten)"
+    r"|(?:bewerbung|unterlagen) (?:erhalten|eingegangen)|eingangs?bestätigung|bewerbungsformular .{0,30}gesendet|received your .{0,30}application"
+    r"|\bum (?:etwas |ein wenig |ihre |deine )?geduld|sobald wir neuigkeiten|zeit in anspruch"
+    r"|(?:bewerbung|unterlagen) .{0,40}(?:prüfen|geprüft|sichten|anschauen)"
+    r"|(?:so (?:schnell|bald|zeitnah) wie möglich|schnellstmöglich|in kürze|zeitnah) .{0,40}(?:melden|in verbindung|von uns)|melden uns (?:so |schnellst|in kürze|zeitnah)",
+    re.IGNORECASE,
+)
+# An acknowledgement is not forwarded to anyone, so a mail that also asks the candidate for something must not become one.
+ACTION_TEXT = re.compile(
+    r"bitte bestätigen sie|bestätigen sie bitte|bitte verifizier|benötigen wir (?:noch|von ihnen)|fehlende (?:unterlagen|nachweise)|formular aus\b"
+    r"|\bbewirb dich\b|\bbitten\b[^.!?]{0,60}\bsich .{0,60}zu bewerben\b|bitte (?:bewerben sie sich|nutzen sie|laden sie|reichen sie|senden sie|schicken sie)|(?:(?<!jederzeit )hochzuladen|nachzureichen|einzureichen)\b"
+    r"|(?:ausschließlich|nur|direkt) (?:online |digital )?über (?:unser|das|die)|keine bewerbungen",
     re.IGNORECASE,
 )
 
@@ -93,6 +109,10 @@ ACKNOWLEDGEMENT_TEXT = re.compile(
 def _plain(text: str) -> str:
     """HTML mails arrive with entities ("f&uuml;r", "&nbsp;") that the patterns would not match."""
     return html.unescape(text or "").replace("\xa0", " ")
+
+
+def asks_for_action(text: str) -> bool:
+    return bool(ACTION_TEXT.search(_plain(text)))
 
 
 def classify(subject: str, text: str = "", automatic: bool = False) -> str:
@@ -109,6 +129,8 @@ def classify(subject: str, text: str = "", automatic: bool = False) -> str:
         return OTHER
     if _invited(combined):
         return INVITATION
+    if asks_for_action(_own_part(combined)):
+        return OTHER
     if automatic or ACKNOWLEDGEMENT_TEXT.search(combined):
         return ACKNOWLEDGEMENT
     return OTHER

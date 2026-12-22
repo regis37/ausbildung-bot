@@ -10,7 +10,7 @@ from pathlib import Path
 from . import storage
 from .config import Candidate
 from .mail import IMAP_HOSTS
-from .reply_kinds import classify, is_automatic_header
+from .reply_kinds import ACKNOWLEDGEMENT, OTHER, asks_for_action, classify, is_automatic_header
 
 APPLIED_STATES = ("sent", "drafted", "eml", "portal")
 FREE_MAIL_DOMAINS = {
@@ -219,6 +219,9 @@ def _read_folder(connection, folder: str, candidate: Candidate, address: str, kn
             received = datetime.now().isoformat(timespec="minutes")
         snippet = _snippet(body)
         kind = classify(subject, snippet, is_automatic_header(body))
+        # Acknowledgements are not forwarded: a request further down than the snippet must not be missed.
+        if kind == ACKNOWLEDGEMENT and asks_for_action(text):
+            kind = OTHER
         replies.append(Reply(message_id, sender, subject, received, snippet, application, kind, raw))
     return replies
 

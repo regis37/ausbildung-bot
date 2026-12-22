@@ -82,6 +82,13 @@ def test_same_domain_without_references_needs_the_candidates_name(monkeypatch, t
     assert [r.application.folder.name for r in found] == ["10000-1208195680-S"]
 
 
+def test_a_request_below_the_snippet_keeps_the_reply_out_of_the_acknowledgements(monkeypatch, tmp_path):
+    thanks = "Sehr geehrte Frau Becker, wir bestätigen den Eingang Ihrer Bewerbung. " + "Unser Haus liegt im Grünen. " * 40
+    assert [r.kind for r in fetch(monkeypatch, tmp_path, LEA, reply("n.leschke@asklepios.com", thanks, LEA_ID))] == ["acknowledgement"]
+    asking = thanks + "Bitte senden Sie uns noch Ihr Zeugnis."
+    assert [r.kind for r in fetch(monkeypatch, tmp_path, LEA, reply("n.leschke@asklepios.com", asking, LEA_ID))] == ["other"]
+
+
 def test_received_is_in_local_time(monkeypatch, tmp_path):
     """A bounce dated -0800 (Google) looked nine hours older than the application it answered."""
     from datetime import datetime, timezone

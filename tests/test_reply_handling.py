@@ -52,6 +52,17 @@ RAW = b"From: personal@klinik.de\r\nTo: maria@example.org\r\nSubject: Einladung\
     ("Hospital - Ihre Bewerbung", "wir freuen uns sehr &uuml;ber Ihre Bewerbung.&nbsp;Sobald wir Neuigkeiten f&uuml;r Sie haben, werden wir uns melden.", False, "acknowledgement"),
     ("Ihre Bewerbung", "Leider m&uuml;ssen wir Ihnen mitteilen, dass wir Sie nicht ber&uuml;cksichtigen k&ouml;nnen.", False, "rejection"),
     ("AW: Bewerbung", "Gerne laden wir Sie zu einem Videogespräch ein.\n\n-----Ursprüngliche Nachricht-----\nVon: Bewerber\nNach Erhalt des Vertrags beantrage ich umgehend mein Visum.", False, "invitation"),
+    ("AW: Bewerbung", "Vielen Dank für Ihre Bewerbung. In die engere Vorauswahl konnten wir Sie leider nicht nehmen.", False, "rejection"),
+    ("AW: Bewerbung", "Vielen Dank, aufgrund der Entfernung werden wir Sie nicht in die Vorstellungsrunde einladen.", False, "rejection"),
+    ("Ihre Bewerbung", "Nach Überprüfung Ihrer Unterlagen, bedauern wir Ihnen mitteilen zu m&uuml;ssen, dass wir Ihnen die Position nicht anbieten können.", False, "rejection"),
+    ("Eingangsbestätigung Ihrer Bewerbung", "Wir bestätigen den Eingang Ihrer Bewerbungsunterlagen. Es besteht eine Masernschutznachweispflicht. Ein Nachweis ist vor Aufnahme der Tätigkeit/der Hospitation vorzulegen.", False, "acknowledgement"),
+    ("Ihre Bewerbung", "Ihre Bewerbung wurde durch das Bewerbungsformular (example.org) gesendet. Guten Tag, ich lebe noch in Kamerun und stelle mich gerne in einem Videogespräch vor.", False, "acknowledgement"),
+    ("Ihre Bewerbung", "Vielen Dank. Gerne laden wir Sie zur Hospitation ein. Den Masernschutz weisen Sie bitte nach.", False, "invitation"),
+    ("Deine Bewerbung", "Deine Unterlagen sind bei uns angekommen. Wir melden uns zeitnah bei dir.", False, "acknowledgement"),
+    ("Ihre Bewerbung", "Ihre Unterlagen werden nun sorgfältig geprüft und wir werden uns so bald wie möglich mit Ihnen in Verbindung setzen.", False, "acknowledgement"),
+    ("Deine Bewerbung", "Deine Unterlagen sind bei uns angekommen. Damit wir sie bearbeiten können, fülle bitte unser Bewerbungsformular aus.", False, "other"),
+    ("Bitte bestätigen Sie Ihre Bewerbung", "wir haben eine Onlinebewerbung erhalten. Bestätigen Sie bitte zunächst durch Klick auf den folgenden Link.", False, "other"),
+    ("AW: Bewerbung", "Schau gerne vorbei und bewirb Dich direkt. Sobald Deine Bewerbung bei uns eingegangen ist, prüfen wir Deine Unterlagen und melden uns zeitnah.", False, "other"),
 ])
 def test_classify(subject, text, automatic, expected):
     assert classify(subject, text, automatic) == expected
