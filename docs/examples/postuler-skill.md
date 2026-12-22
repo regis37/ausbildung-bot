@@ -31,7 +31,8 @@ Commands run on the server: `ssh <your server> "ausbildung-bot <command>"`.
 Repeat until the target is reached or the server answers `QUEUE FINISHED`:
 
 1. **Take** an offer: `portal-next --worker <you>`. It prints the candidate, the ad and the letter.
-2. **Judge** the ad. Not possible for this candidate (language level, no applicants from abroad…): `portal-skip --candidate <id> --refnr <ref> --reason "<short>"`. E-mail only: give it to the bot with `import-priority`, then `portal-skip`.
+2. **Judge** the ad. Not possible for this candidate (language level, no applicants from abroad…): `portal-skip --candidate <id> --refnr <ref> --reason "<short>"`.
+   - E-mail only: give it to the bot. Write a YAML list with `employer` (exactly as `portal-next` printed it: the reservation goes by that name), `occupation` and `email`, copy it to the server and run `import-priority --candidate <id> <file> --approve`. Without `--approve` it stays a draft that somebody has to approve in the web app, and the bot sends nothing. Read the letter at the path it prints and correct the subject and the start date to match the ad. Only then `portal-skip --candidate <id> --refnr <ref> --reason "given to the bot"`, which frees the employer so the bot can send.
 3. **Letter**: every sentence must be true for this ad and sound like a person. After a correction, run `portal-prepare --candidate <id> --refnr <ref>`.
 4. **Fill** the form. Facts come only from the candidate's profile and documents. Never invent one.
 5. **Read back** the whole form: name, e-mail, birth date and files are those of this candidate.
@@ -39,6 +40,8 @@ Repeat until the target is reached or the server answers `QUEUE FINISHED`:
 7. **Send**, wait for the confirmation, then `portal-done --candidate <id> --refnr <ref> --url <form>`. No confirmation: do not send again, park it.
 
 Park what needs a person (CAPTCHA, password, code, missing fact): leave the tab open, run `portal-wait --candidate <id> --refnr <ref> --note "<what to do>"`, take the next offer. At 5 parked tabs, stop and report.
+
+Come back to the parked tabs after each application, and when <your name> says it is done: check the form again, run `portal-hold`, send, then `portal-done`. A parked employer stays reserved, and the bot does not write to it either, until `portal-done` or `portal-skip`: run `portal-skip` for every one you give up.
 
 Browser: use your own tabs and close them when done. Never sign out or clear cookies. If a page or a code mail shows another candidate's name, change nothing and park the offer.
 

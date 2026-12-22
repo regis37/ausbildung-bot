@@ -11,6 +11,7 @@ on:
     branches: [main]
     # No deploy (and no test run) when a push changes only these files: the server does not use them.
     # One other file in the push is enough to deploy.
+    # After a failed run repaired in .github/ only, nothing starts by itself: Run workflow > deploy.
     paths-ignore:
       - "*.md"            # README, CLAUDE, CONTRIBUTING, GITHUB-ACTIONS
       - "docs/**"

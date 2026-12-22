@@ -17,6 +17,8 @@ push or merge to main  ──►  Deploy: tests ──► green? ──► SSH t
 
 A push to `main` that changes **only** files the server does not use starts nothing at all: no tests, no deploy. The list is `paths-ignore` at the top of `deploy.yml`: the `.md` files at the root, `docs/`, `scripts/`, `.claude/`, `.github/`, `.gitignore`, `LICENSE`. One other file in the push is enough to deploy. `tests/` is not on the list on purpose: a push to `main` that changes a test must still run the tests.
 
+**After a failed run:** if the repair changes only `.github/` (a wrong Python version in `ci.yml`, an old `HOST_KEY` in `deploy.yml`…), pushing it starts nothing, and the code that failed to deploy is still waiting. Start it yourself: Actions > Deploy > **Run workflow** > `deploy`. It runs the tests, then deploys `main` as it is.
+
 ## The pieces, and where they live
 
 | Piece | Where | Role |
