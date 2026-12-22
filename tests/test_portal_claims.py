@@ -6,9 +6,10 @@ from datetime import datetime, timedelta
 import pytest
 
 from ausbildung_bot import __main__ as cli, auto, portal, storage
+from ausbildung_bot.api import JOB_PAGE_URL
 from ausbildung_bot.config import load_scoring
 from ausbildung_bot.services.portal_claims import BOT, DONE, OPEN, WAITING, PortalClaims
-from ausbildung_bot.services.priority import APPROVED, ERROR, PriorityList
+from ausbildung_bot.services.priority import APPROVED, ERROR, REMOVED, PriorityList
 
 from test_auto import JOBS, SETTINGS, TODAY, WRITER, make_candidate
 from test_portal import NO_EMAIL
@@ -174,9 +175,9 @@ def test_the_bot_does_not_write_to_an_employer_a_session_is_applying_to(store, m
     assert sent == ["r2"]
 
 
-def priority_target(store, employer="Haus Sonne"):
+def priority_target(store, employer="Haus Sonne", link=""):
     priority = PriorityList(store)
-    target = priority.add(make_candidate(), {"employer": employer, "occupation": "Pflegefachfrau", "email": "info@haus-sonne.de", "link": "",
+    target = priority.add(make_candidate(), {"employer": employer, "occupation": "Pflegefachfrau", "email": "info@haus-sonne.de", "link": link,
                                              "address": "", "salutation": "", "about": "", "personal": ""}, None)
     priority.set_state(target, APPROVED)
     return priority, target
@@ -233,6 +234,39 @@ def test_an_employer_contacted_after_the_history_was_read_is_left_out(store, mon
     found = portal.next_offer("p1", [make_candidate()], old_history, SETTINGS | {"min_score": 40}, load_scoring(), TODAY, Jobs())
     assert found.entry["refnr"] == "r3"
     assert [c.refnr for c in PortalClaims.of(store).live()] == ["r3"]
+
+
+@pytest.mark.parametrize("listed, in_ad", [
+    ("SONNE GmbH & Co. KG", "Sonne GmbH & Co.KG"),
+    ("Sonne GmbH", "Fa. Sonne GmbH"),
+    ("Sonne Pflege GmbH, Haus Sonne", "Sonne Pflege GmbH Haus Sonne"),
+    ("Berufsfachschule Sonne", "Klinikgesellschaft Musterstadt mbH"),
+])
+def test_an_ad_on_a_priority_list_is_closed_whatever_the_spelling(store, monkeypatch, listed, in_ad):
+    """The bot writes under the name on the list, and the ad stays "new" under its own name, for every candidate."""
+    fill(store, ("r1", in_ad, 80), ("r2", in_ad, 79), ("r3", "C", 78), candidate="test-lea")
+    monkeypatch.setattr(store, "candidates", lambda: [make_candidate()])
+    priority, target = priority_target(store, listed, JOB_PAGE_URL.format(refnr="r1"))
+    lea = replace(make_candidate(), id="test-lea")
+    assert ask(store, "p1", candidates=[lea]).entry["refnr"] == "r3"
+    priority.set_state(target, REMOVED)
+    assert ask(store, "p2", candidates=[lea]).entry["refnr"] == "r1"
+
+
+def test_only_a_job_board_link_names_an_ad():
+    assert portal.ad_refnr(JOB_PAGE_URL.format(refnr="10000-1-S") + "?from=x") == "10000-1-S"
+    assert portal.ad_refnr("https://karriere.klinik-muster.de/jobdetail/5") == ""
+    assert portal.ad_refnr("") == ""
+
+
+def test_hold_refuses_when_the_employer_was_contacted_since_the_reservation(store, monkeypatch):
+    fill(store, ("r1", "Fa. Sonne GmbH", 80))
+    monkeypatch.setattr(store, "candidates", lambda: [make_candidate()])
+    PortalClaims.of(store).claim("p1", "test-maria", "r1", "Fa. Sonne GmbH")
+    assert portal.hold("p1", make_candidate(), "r1", store.history())
+    priority_target(store, "Sonne GmbH", JOB_PAGE_URL.format(refnr="r1"))
+    assert not portal.hold("p1", make_candidate(), "r1", store.history())
+    assert PortalClaims.of(store).live() == []
 
 
 def first_call_empty(function):

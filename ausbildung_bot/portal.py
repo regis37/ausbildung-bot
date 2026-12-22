@@ -147,6 +147,7 @@ def checked_queue(history: History, candidate: Candidate, settings: dict, scorin
     return kept
 
 
+AD_LINK = re.compile(re.escape(JOB_PAGE_URL.format(refnr="")) + r"([^/?#\s]+)")
 GENERIC_WORDS ={"ggmbh", "gmbh", "mbh", "e.v.", "ev", "ag", "kg", "co.", "&", "und", "der", "die", "das", "für", "fuer", "-", "–", "gemeinnützige", "gesellschaft"}
 
 
@@ -167,14 +168,24 @@ def similar_contacted(employer: str, contacted: list[str]) -> list[str]:
     return sorted({name for name in contacted if same_start(_signature(name))})
 
 
+def ad_refnr(link: str) -> str:
+    """The reference number in a link to an ad on the job board, empty for any other link."""
+    found = AD_LINK.match(link or "")
+    return found.group(1) if found else ""
+
+
 def contacted_employers(history: History, store) -> list[str]:
-    """Names of every employer already applied to (by e-mail or on a portal) or planned on a priority list."""
-    from .services.priority import REMOVED, PriorityList
+    """Names of every employer already applied to (by e-mail or on a portal) or planned on a priority list. A priority
+    list often spells the employer differently from its ad ("KLIMOS GmbH", "Fa. KLIMOS GmbH"), so the name in the ad
+    it links to counts too."""
+    from .services.priority import PriorityList
     names = {e.get("employer", "") for e in history.entries.values() if e.get("status") in ("selected", "applied")}
     priority = PriorityList.of(store)
     if priority:
-        for candidate in store.candidates():
-            names |= {t.employer for t in priority.for_candidate(candidate.id) if t.employer and t.state != REMOVED}
+        targets = [t for candidate in store.candidates() for t in priority.for_candidate(candidate.id)]
+        ads = {ad_refnr(t.link) for t in targets} - {""}
+        names |= {t.employer for t in targets}
+        names |= {e.get("employer", "") for e in history.entries.values() if e["refnr"] in ads}
     return sorted(n for n in names if n)
 
 
@@ -303,14 +314,14 @@ def next_offer(worker: str, candidates: list[Candidate], history: History, setti
 
 
 def hold(worker: str, candidate: Candidate, refnr: str, history: History) -> bool:
-    """Right before sending a form: is the offer still this session's? An expired reservation is taken again when
-    nobody applied meanwhile."""
+    """Right before sending a form: is the offer still this session's, and has nobody applied there meanwhile? An
+    expired reservation is taken again when the employer is still free."""
     store = storage.current()
     claims = PortalClaims.of(store)
-    if claims.renew(worker, candidate.id, refnr):
-        return True
     entry = history.entries.get(History.key(candidate.id, refnr))
-    if entry is None or not claims.claim(worker, candidate.id, refnr, entry.get("employer", "")):
+    if entry is None:
+        return False
+    if not claims.renew(worker, candidate.id, refnr) and not claims.claim(worker, candidate.id, refnr, entry.get("employer", "")):
         return False
     history.refresh(candidate.id, refnr)
     if history.entries[History.key(candidate.id, refnr)].get("status") != "new" or employer_taken(entry.get("employer", ""), history, store):

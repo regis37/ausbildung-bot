@@ -18,7 +18,7 @@ Server access and portal traps are in the project memory (`serveur.md`, `portail
 
 1. Run `ausbildung-bot portal-claims` on the server. If it fails with "invalid choice", the command is not deployed: say so and stop.
 2. Start N sessions with `start_session` (`user_asked`, `fresh`, `use_worktree: false`), titled `Candidatures pX`. Worker names are `p1-<tag>`, `p2-<tag>`…, with one new tag of four random characters per launch: a name is never used twice. Brief: "Use the `postuler` skill as worker `pX-<tag>`, target M applications", plus Regis's own words. Give no candidate and no offer: the server spreads them.
-3. Tell Regis in French, in two lines: the sessions are running, and he only opens a session to solve the CAPTCHAs it lists. Do not poll them.
+3. Tell Regis in French, in three lines: the sessions are running; they work in the browser built into the Claude app, not in his Chrome, so to watch them he opens a session and shows its browser pane; he only has to step in to solve the CAPTCHAs a session lists, in that same pane. Do not poll them.
 
 ## Worker
 
