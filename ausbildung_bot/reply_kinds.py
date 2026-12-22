@@ -14,7 +14,7 @@ OUTCOMES = ("", "interview", "rejected", "offer", "accepted", "withdrawn")
 AUTOMATIC_SUBJECT = re.compile(r"automatische antwort|auto(matic)?[ -]?reply|autoreply|abwesenheit|out of office|nicht im büro|eingangsbestätigung|empfangsbestätigung", re.IGNORECASE)
 OUT_OF_OFFICE_TEXT = re.compile(r"abwesen|nicht im büro|out of office|urlaub|ab dem \d|bin ab|wieder erreichbar|ausser haus|außer haus", re.IGNORECASE)
 REJECTION_TEXT = re.compile(
-    r"(?<!mitteilung der )(?<!versand der )\babsage\b|leider (?:müssen|haben|können|ist|sind|mitteilen)|nicht (?:möglich, )?.{0,40}berücksichtig|anderweitig (?:zu )?(?:besetzt|besetzen|vergeben|entschieden|eingestellt)|keinen (?:entsprechenden |passenden |freien |)(?:ausbildungs)?platz (?:zu )?anbieten|bereits (?:alle |)(?:vergeben|besetzt)"
+    r"\babsage\b|leider (?:müssen|haben|können|ist|sind|mitteilen)|nicht (?:möglich, )?.{0,40}berücksichtig|anderweitig (?:zu )?(?:besetzt|besetzen|vergeben|entschieden|eingestellt)|keinen (?:entsprechenden |passenden |freien |)(?:ausbildungs)?platz (?:zu )?anbieten|bereits (?:alle |)(?:vergeben|besetzt)"
     r"|keine (?:weiteren |freien |)ausbildungspl|nicht (?:in die engere|weiter) |entschieden, (?:uns|ihre bewerbung)|nicht für sie entschieden"
     r"|wir bedauern|zu unserem bedauern|keine einsatzmöglichkeit|keine günstigere nachricht|mit (?:einer|einem) anderen (?:person|bewerber\w*|kandidat\w*) (?:zu )?besetz"
     r"|in die engere (?:vor)?(?:aus)?wahl konnten wir .{0,30}nicht|nicht in die vorstellungsrunde|bedauern wir,? ihnen (?:mitteilen|absagen|kein\w* [^.!?]{0,30}platz)",
@@ -46,6 +46,12 @@ NOT_THE_APPLICATION = re.compile(r"\banh[äa]ng|\bdateien?\b|dateiformat|pdf-for
 # Neither invites anyone: the standard notice "Ein Masernschutznachweis ist vor Aufnahme der Tätigkeit/der Hospitation vorzulegen",
 # and our own "stelle mich gerne in einem Videogespräch vor" sent back by a web form. Only these words are left out, not the sentence.
 NOT_AN_INVITATION = re.compile(r"vor aufnahme der tätigkeit\W+(?:(?:bzw\.|oder|und) )?(?:der )?hospitation|\bstelle mich [^.!?]{0,60}\bvor\b|vorstellungsgespräch für mich\b", re.IGNORECASE)
+# Small print of a receipt, which decides nothing: "nach Mitteilung der Absage werden Ihre Daten gelöscht" and "im Fall der Einladung
+# zum Vorstellungsgespräch keine Fahrtkosten". Only these words are left out, and only in a sentence about deleting data or unpaid costs.
+DELETION = re.compile(r"lösch|vernicht", re.IGNORECASE)
+DELETION_NOTICE = re.compile(r"\b(?:im falle?|nach|bei|ab|seit)(?: (?:der |dem )?(?:mitteilung|versand|erhalt|zugang))?(?: (?:der|einer|ihrer))? absage\b", re.IGNORECASE)
+UNPAID_COSTS = re.compile(r"^(?=.*(?:kosten|spesen)\b)(?=.*\b(?:kein\w*|nicht)\b)(?!.*(?:\d|\buhr\b|tag\b|\bladen\b|einladen|anbei))", re.IGNORECASE)
+COSTS_NOTICE = re.compile(r"\bim falle? (?:der|einer) einladung(?: zu\w* (?:\w+ )?\w+)?|(?:kosten|spesen)\b.{0,60}?(?:vorstellungsgespräch|bewerbungsgespräch|hospitation|probearbeit)\w*", re.IGNORECASE)
 BOUNCE_SUBJECT = re.compile(r"unzustellbar|undeliver|delivery status notification|mail delivery failed|returned mail|failure notice|non remis", re.IGNORECASE)
 
 
@@ -77,6 +83,16 @@ def _unconditional(pattern: re.Pattern, text: str, negation: bool = False, not_a
 QUOTED = re.compile(r"^\s*(?:-{2,}\s*(?:Ursprüngliche Nachricht|Original Message)|Von:|From:|Am .{5,80} schrieb|On .{5,80} wrote)", re.IGNORECASE | re.MULTILINE)
 
 
+def _without_small_print(text: str) -> str:
+    parts = re.split(r"([.!?\n])", text)
+    for i, part in enumerate(parts):
+        if DELETION.search(part):
+            parts[i] = DELETION_NOTICE.sub(" ", part)
+        elif UNPAID_COSTS.search(part):
+            parts[i] = COSTS_NOTICE.sub(" ", part)
+    return "".join(parts)
+
+
 def _own_part(text: str) -> str:
     """The employer's own words, without our quoted application (which mentions the visa itself)."""
     quoted = QUOTED.search(text)
@@ -104,9 +120,10 @@ NOT_A_RECEIPT = re.compile(
     r"\bzusage\b|glückwunsch|überzeugt|platz (?:\w+ )?an(?:zu)?bieten|(?<!erhalt des )\b(?:ausbildungs)?vertrag(?:s|es)?\b|\b(?:sie|dich) [^.!?]{0,30}(?:einstellen|einzustellen)\b|für (?:sie|dich) entschieden|bei uns [^.!?]{0,30}(?:anfangen|beginnen|starten)"
     # a request
     r"|\bbitte (?!haben\b|hab\b|beachte|sie\b|dich\b|um\b|nicht\b|sehen sie\b|(?:antworten?|klicken|teilen) (?:sie )?(?:\w+[ -]){0,4}nicht\b)"
-    r"|\b(?!ändern|beachten)\w+n sie (?:\w+ ){0,6}bitte\b|(?:^|[.!?] )(?:rufen|melden|senden|schicken|nennen|teilen|laden) sie\b|\bbewirb dich\b"
+    r"|\b(?!ändern|beachten)\w+n sie (?:\w+ ){0,6}bitte\b|(?:^|[.!?] )(?:rufen|melden|senden|schicken|nennen|teilen|laden|füllen|bestätigen|klicken|reichen|vervollständigen) sie\b|\bbewirb dich\b"
     r"|\bbitten (?![^.!?]{0,40}(?:geduld|verständnis))|\b(?:wenn|sobald|damit) (?:sie|du) (?:uns|mir)\b|(?:(?<!jederzeit )hochzuladen|nachzureichen|einzureichen)\b"
-    r"|benötigen wir (?:noch|von ihnen)(?! (?:etwas|einige|ein wenig) )|keine bewerbungen"
+    r"|benötigen wir (?:noch|von ihnen)(?! (?:etwas|einige|ein wenig) )|keine bewerbungen|formular aus\b"
+    r"|(?:ausschließlich|nur|direkt) (?:online |digital )?über (?:unser|das|die)[^.!?]{0,80}(?:portal|formular|website|webseite|homepage|karriereseite|internetseite|bewerbungstool|online)"
     # a question
     r"|(?:^|[.!?,:\n] ?)(?:haben|hätten|können|könnten|sind|wären|würden|möchten|passt|hast|hättest|kannst|könntest|bist|wärst|möchtest|wann|wie (?:sieh|wär|pass)\w*) [^.!?]{3,200}\?(?=\s|$)"
     # something is missing or did not arrive
@@ -114,7 +131,11 @@ NOT_A_RECEIPT = re.compile(
     re.IGNORECASE,
 )
 # Standard sentences that ask something of a wrong recipient or about the spam folder, not of the candidate.
-DISCLAIMER = re.compile(r"\b(?:adressat|irrt(?:ü|ue)mlich|versehentlich|angegebene empfänger)\b|\bspam\b|an die umwelt", re.IGNORECASE)
+DISCLAIMER = re.compile(
+    r"\b(?:richtige|vorgesehene|bezeichnete|angegebene) (?:adressat|empfänger)|\bnicht der .{0,20}(?:adressat|empfänger)\b|(?:irrt(?:ü|ue)mlich|versehentlich) (?:erhalten|zugesandt|zugestellt)"
+    r"|\b(?:prüfen|überprüfen|kontrollieren|schauen) sie (?:bitte )?(?:regelmäßig )?(?:auch )?(?:in )?(?:ihr\w* )?spam|an die umwelt",
+    re.IGNORECASE,
+)
 
 
 def _asks_or_offers(text: str) -> bool:
@@ -128,6 +149,7 @@ def _plain(text: str) -> str:
 
 def _more_than_a_receipt(combined: str) -> str | None:
     """The kind of a mail that decides, offers or asks something; None when it holds nothing of the sort."""
+    combined = _without_small_print(combined)
     if _unconditional(REJECTION_TEXT, combined, not_about=NOT_THE_APPLICATION):
         return REJECTION
     if TRAVEL_FIRST.search(_own_part(combined)):

@@ -91,7 +91,20 @@ RAW = b"From: personal@klinik.de\r\nTo: maria@example.org\r\nSubject: Einladung\
     ("AW: Bewerbung", "Wir bestätigen den Eingang Ihrer Bewerbung. Wir müssen Ihnen eine Absage erteilen und haben Ihre Unterlagen gelöscht.", False, "rejection"),
     ("AW: Bewerbung", "Wir bestätigen den Eingang Ihrer Bewerbung. Nach der Prüfung bedauern wir, Ihnen absagen zu müssen.", False, "rejection"),
     ("AW: Bewerbung", "Wir bestätigen den Eingang Ihrer Bewerbung. Bitte haben Sie etwas Geduld.", False, "acknowledgement"),
-    ("Eingangsbestätigung", "Wir bestätigen den Eingang Ihrer Bewerbung. Wenn Sie diese E-Mail irrtümlich erhalten haben, informieren Sie bitte sofort den Absender. Bitte prüfen Sie auch Ihren Spam-Ordner.", False, "acknowledgement"),
+    ("Eingangsbestätigung", "Wir bestätigen den Eingang Ihrer Bewerbung. Wenn Sie diese E-Mail irrtümlich erhalten haben, informieren Sie bitte sofort den Absender. Bitte prüfen Sie auch Ihr Spam-Postfach.", False, "acknowledgement"),
+    ("AW: Bewerbung", "Wir bestätigen den Eingang Ihrer Bewerbung. Wir nehmen Bewerbungen ausschließlich über unser Online-Portal entgegen.", False, "other"),
+    ("AW: Bewerbung", "Wir bestätigen den Eingang Ihrer Bewerbung. Füllen Sie das Formular aus.", False, "other"),
+    ("AW: Bewerbung", "Wir bestätigen den Eingang Ihrer Bewerbung. Klicken Sie auf den Link, um die Bewerbung abzuschließen.", False, "other"),
+    ("AW: Bewerbung", "Wir bestätigen den Eingang Ihrer Bewerbung. Bitte schicken Sie uns Ihr Zeugnis, wir haben Ihre erste Mail versehentlich gelöscht.", False, "other"),
+    ("AW: Bewerbung", "Wir bestätigen den Eingang Ihrer Bewerbung. Bitte senden Sie Ihr Zeugnis erneut, es landete im Spam.", False, "other"),
+    ("AW: Bewerbung", "Wir bestätigen den Eingang Ihrer Bewerbung. Im Falle einer Absage werden Ihre Daten gelöscht.", False, "acknowledgement"),
+    ("AW: Bewerbung", "Wir bestätigen den Eingang Ihrer Bewerbung. Ihre Daten löschen wir nach Versand der Absage.", False, "acknowledgement"),
+    ("AW: Bewerbung", "Wir bestätigen den Eingang Ihrer Bewerbung. Wir schreiben Ihnen wegen der Mitteilung der Absage: Ihre Bewerbung war nicht erfolgreich.", False, "rejection"),
+    ("AW: Bewerbung", "Wir bestätigen den Eingang Ihrer Bewerbung. Im Fall der Einladung zum Vorstellungsgespräch übernehmen wir keine Fahrtkosten.", False, "acknowledgement"),
+    ("AW: Bewerbung", "Wir bestätigen den Eingang Ihrer Bewerbung. Kosten, die durch ein Vorstellungsgespräch entstehen, werden nicht erstattet.", False, "acknowledgement"),
+    ("AW: Bewerbung", "Wir bestätigen den Eingang Ihrer Bewerbung. Das Vorstellungsgespräch findet am Montag statt, Fahrtkosten übernehmen wir nicht.", False, "invitation"),
+    ("AW: Bewerbung", "Wir bestätigen den Eingang Ihrer Bewerbung. Die Fahrtkosten zum Vorstellungsgespräch am Montag übernehmen wir nicht.", False, "invitation"),
+    ("AW: Bewerbung", "Wir bestätigen den Eingang Ihrer Bewerbung. Gerne laden wir Sie zum Vorstellungsgespräch ein, Fahrtkosten werden nicht erstattet.", False, "invitation"),
 ])
 def test_classify(subject, text, automatic, expected):
     assert classify(subject, text, automatic) == expected
