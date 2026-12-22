@@ -24,6 +24,8 @@ Server access and portal traps are in the project memory (`serveur.md`, `portail
 
 Your name goes in `--worker`. Without one, make it up: `w-` and four random characters. If `portal-next` says you hold an offer you never took, another session has your name: make up a new one and leave that offer alone. Work in the built-in browser with your own tabs. Its cookies are shared with the other sessions: never clear them, never sign out.
 
+Close each tab as soon as you no longer need it: an ad you have read, an employer's site, an offer skipped or given to the bot, an application sent and recorded. Only the form you are filling and your parked tabs stay open, so Regis finds the CAPTCHAs at once. Close only your own tabs, never one you are unsure about.
+
 Repeat until M applications are sent or the queue is empty. Do not stop to report between two offers.
 
 1. **Take**: `ausbildung-bot portal-next --worker <you>` (give the call 5 minutes). It prints the candidate, the link, the ad and the letter. The candidate changes from one offer to the next. On `MORE TO CHECK`, run it again; the queue is empty only on `QUEUE FINISHED`.
