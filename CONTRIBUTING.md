@@ -57,7 +57,7 @@ The letters are written to `letters/<id>/`.
 2. Make your change, small and readable, then run `python -m pytest -q`.
 3. Add **one line** at the end of [docs/PROGRESS.md](docs/PROGRESS.md): the date and what changed, for someone who does not read the code. Regis reads these lines to follow what changed.
 4. Push the branch: `git push -u origin my-fix`. The tests run on GitHub (Actions tab).
-5. When it is ready, merge it into `main` (with a pull request, or directly: `git switch main`, `git pull`, `git merge my-fix`, `git push`). The deploy starts by itself. Check its result in the Actions tab, workflow **Deploy**.
+5. When it is ready, merge it into `main` (with a pull request, or directly: `git switch main`, `git pull`, `git merge my-fix`, `git push`). The deploy starts by itself, except when only files the server does not use changed (docs, `.github/`, `scripts/`…). Check its result in the Actions tab, workflow **Deploy**.
 
 If something breaks after a deploy: Actions tab, **Deploy**, **Run workflow**, pick `rollback`. The server goes back to the previous version. Then fix and push again.
 
@@ -76,3 +76,5 @@ The private notes that `CLAUDE.md` mentions (server access, candidates, past dec
 ## With Claude Code
 
 A Claude Pro plan is enough. Before merging into `main`, run `/code-review` in Claude Code to have your change reviewed. Remind it that `main` deploys to production; `CLAUDE.md` says so anyway.
+
+Personal skills stay outside git, in `~/.claude/skills/`. To write one that applies on portals, start from [docs/examples/postuler-skill.md](docs/examples/postuler-skill.md).

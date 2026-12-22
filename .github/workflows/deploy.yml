@@ -1,4 +1,5 @@
-# Deploys main to the server: on every push or merge to main, once the tests pass.
+# Deploys main to the server: on every push or merge to main that changes something the server
+# uses (see paths-ignore), once the tests pass.
 # Also a "Run workflow" button in the Actions tab: deploy again, roll back, or show the status.
 #
 # The job logs in as the server's `deploy` account, whose key (secret DEPLOY_SSH_KEY of the
@@ -8,6 +9,16 @@ name: Deploy
 on:
   push:
     branches: [main]
+    # No deploy (and no test run) when a push changes only these files: the server does not use them.
+    # One other file in the push is enough to deploy.
+    paths-ignore:
+      - "*.md"            # README, CLAUDE, CONTRIBUTING, GITHUB-ACTIONS
+      - "docs/**"
+      - "scripts/**"      # run on Regis's computer
+      - ".claude/**"
+      - ".github/**"
+      - ".gitignore"
+      - "LICENSE"
   workflow_dispatch:
     inputs:
       action:

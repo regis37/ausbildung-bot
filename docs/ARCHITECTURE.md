@@ -30,7 +30,7 @@ deploy/       server-setup.sh, install.sh, Caddyfile, systemd units (web, 4 dail
 
 The business logic never reads or writes state files directly: it asks `storage.current()`. `FileStorage` is the original files; `SqliteStorage` (`data/bot.db`, WAL mode so the web app and the worker can share it) is used as soon as the database exists, created by the one-time `migrate` command. Both pass the same test suite.
 
-Portal applications are made by several Claude sessions at the same time (skill `.claude/skills/postuler`). They do not talk to each other: `portal-next` reserves one employer per session in the table `portal_claims` (primary key: the employer), and the bot leaves a reserved employer alone too.
+Portal applications are made by several Claude sessions at the same time (a personal Claude skill, kept outside git; model in [examples/postuler-skill.md](examples/postuler-skill.md)). They do not talk to each other: `portal-next` reserves one employer per session in the table `portal_claims` (primary key: the employer), and the bot leaves a reserved employer alone too.
 
 ## Users and permissions (step 2)
 

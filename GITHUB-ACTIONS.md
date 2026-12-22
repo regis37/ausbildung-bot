@@ -15,6 +15,8 @@ push or merge to main  ──►  Deploy: tests ──► green? ──► SSH t
                                                                └─ app does not answer? back to the previous version
 ```
 
+A push to `main` that changes **only** files the server does not use starts nothing at all: no tests, no deploy. The list is `paths-ignore` at the top of `deploy.yml`: the `.md` files at the root, `docs/`, `scripts/`, `.claude/`, `.github/`, `.gitignore`, `LICENSE`. One other file in the push is enough to deploy. `tests/` is not on the list on purpose: a push to `main` that changes a test must still run the tests.
+
 ## The pieces, and where they live
 
 | Piece | Where | Role |
@@ -76,6 +78,7 @@ A `rollback` swaps the live version and the previous one, so two `rollback`s in 
 |---|---|
 | Pause the automatic deploys for a while | Actions > Deploy > "…" button > **Disable workflow** (Enable to resume). The tests keep running |
 | Approve every deploy myself | Settings > Environments > Production > tick **Required reviewers** and add your account. GitHub then asks you before each deploy |
+| Add a file to the list that never deploys, or remove one | `paths-ignore` at the top of `deploy.yml`. Only add files the server never reads |
 | Deploy again, roll back, see the status | Actions > Deploy > **Run workflow**, pick `deploy`, `rollback` or `status` (branch `main`) |
 | Add a step to the tests (a linter, say) | Add a `- name: … / run: …` step to `ci.yml`. Push it to a branch first to try it |
 | Change the Python version | `python-version` in `ci.yml`. The server must have the same one, or tests pass on GitHub but not necessarily on the server |
