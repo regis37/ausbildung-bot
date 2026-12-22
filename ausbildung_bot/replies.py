@@ -10,7 +10,7 @@ from pathlib import Path
 from . import storage
 from .config import Candidate
 from .mail import IMAP_HOSTS
-from .reply_kinds import ACKNOWLEDGEMENT, OTHER, asks_for_action, classify, is_automatic_header
+from .reply_kinds import classify, classify_long, is_automatic_header
 
 APPLIED_STATES = ("sent", "drafted", "eml", "portal")
 FREE_MAIL_DOMAINS = {
@@ -19,6 +19,7 @@ FREE_MAIL_DOMAINS = {
 }
 REPLY_SUBJECT = re.compile(r"\bBewerbung|Vorstellungsgespräch|Einladung zum|Ihre Unterlagen|Absage|Zusage|Eingangsbestätigung", re.IGNORECASE)
 MAX_LOOKBACK_DAYS = 60
+LONG_TEXT = 4000  # characters read to classify a reply; only the first 700 are stored
 QUOTE_START = re.compile(r"^\s*(?:-{2,}\s*(?:Ursprüngliche Nachricht|Original Message)|Von:|From:|Am .{5,80} schrieb|On .{5,80} wrote)", re.IGNORECASE | re.MULTILINE)
 
 
@@ -201,7 +202,7 @@ def _read_folder(connection, folder: str, candidate: Candidate, address: str, kn
         status, parts = connection.fetch(number, "(BODY.PEEK[])")
         raw = parts[0][1] if status == "OK" and parts and isinstance(parts[0], tuple) else b""
         body = email.message_from_bytes(raw, policy=policy.default) if raw else header
-        text = f"{subject} {_snippet(body, 4000)}"
+        text = f"{subject} {_snippet(body, LONG_TEXT)}"
         named = names_candidate(candidate, text) if shared else True
         # A bounce from postmaster@ names no one, but it quotes the address we wrote to (charleston.de, 17.12.2026).
         if shared and by_domain_only and not named and application.email not in text.lower():
@@ -218,10 +219,7 @@ def _read_folder(connection, folder: str, candidate: Candidate, address: str, kn
         except (TypeError, ValueError):
             received = datetime.now().isoformat(timespec="minutes")
         snippet = _snippet(body)
-        kind = classify(subject, snippet, is_automatic_header(body))
-        # Acknowledgements are not forwarded: a request further down than the snippet must not be missed.
-        if kind == ACKNOWLEDGEMENT and asks_for_action(text):
-            kind = OTHER
+        kind = classify_long(subject, snippet, _snippet(body, LONG_TEXT), is_automatic_header(body))
         replies.append(Reply(message_id, sender, subject, received, snippet, application, kind, raw))
     return replies
 
@@ -240,7 +238,7 @@ def _spam_folder(connection: imaplib.IMAP4_SSL) -> str | None:
     return None
 
 
-def read_texts(candidate: Candidate, password: str, wanted: list[tuple[str, str, str]]) -> dict[str, tuple[str, bool]]:
+def read_texts(candidate: Candidate, password: str, wanted: list[tuple[str, str, str]]) -> dict[str, tuple[str, str, bool]]:
     mailbox = candidate.mailbox or {}
     address, host = mailbox.get("address", ""), IMAP_HOSTS.get(mailbox.get("provider") or "")
     if not wanted or not address or not host:
@@ -259,7 +257,7 @@ def read_texts(candidate: Candidate, password: str, wanted: list[tuple[str, str,
             status, parts = connection.fetch(numbers[0], "(BODY.PEEK[])")
             if status == "OK" and parts and isinstance(parts[0], tuple):
                 message = email.message_from_bytes(parts[0][1], policy=policy.default)
-                found[key] = (_snippet(message), is_automatic_header(message))
+                found[key] = (_snippet(message), _snippet(message, LONG_TEXT), is_automatic_header(message))
     finally:
         try:
             connection.logout()

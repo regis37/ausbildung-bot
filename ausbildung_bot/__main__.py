@@ -368,7 +368,7 @@ def run_web(args: argparse.Namespace) -> int:
 def run_classify_replies(args: argparse.Namespace) -> int:
     from collections import Counter
 
-    from .reply_kinds import classify
+    from .reply_kinds import classify, classify_long
     from .services.reply_log import ReplyLog, status_values
 
     from .replies import read_texts
@@ -387,8 +387,8 @@ def run_classify_replies(args: argparse.Namespace) -> int:
             except Exception as error:
                 log(f"classify-replies: {candidate.id}: mailbox not read ({type(error).__name__}: {error})")
         for refnr, status in replied.items():
-            snippet, automatic = texts.get(refnr, ("", False))
-            kind = classify(status["reply_subject"], snippet, automatic) if refnr in texts else status.get("reply_kind") or classify(status["reply_subject"])
+            snippet, long_text, automatic = texts.get(refnr, ("", "", False))
+            kind = classify_long(status["reply_subject"], snippet, long_text, automatic) if refnr in texts else status.get("reply_kind") or classify(status["reply_subject"])
             kinds[kind] += 1
             values = status_values(status, status["reply_at"], status.get("reply_from", ""), status["reply_subject"], kind, replace=refnr in texts)
             if values:

@@ -2,9 +2,12 @@
 the reply to Lea must not also land with Jonas."""
 from datetime import date
 
+import pytest
+
 from ausbildung_bot import replies
 from ausbildung_bot.config import Candidate, SearchQuery
 from ausbildung_bot.replies import Application, fetch_replies
+from ausbildung_bot.reply_kinds import classify_long
 
 MAILBOX = {"provider": "gmail", "address": "shared@example.org"}
 LEA_ID, JONAS_ID = "<lea.1@example.org>", "<jonas.1@example.org>"
@@ -82,11 +85,18 @@ def test_same_domain_without_references_needs_the_candidates_name(monkeypatch, t
     assert [r.application.folder.name for r in found] == ["10000-1208195680-S"]
 
 
-def test_a_request_below_the_snippet_keeps_the_reply_out_of_the_acknowledgements(monkeypatch, tmp_path):
-    thanks = "Sehr geehrte Frau Becker, wir bestätigen den Eingang Ihrer Bewerbung. " + "Unser Haus liegt im Grünen. " * 40
-    assert [r.kind for r in fetch(monkeypatch, tmp_path, LEA, reply("n.leschke@asklepios.com", thanks, LEA_ID))] == ["acknowledgement"]
-    asking = thanks + "Bitte senden Sie uns noch Ihr Zeugnis."
-    assert [r.kind for r in fetch(monkeypatch, tmp_path, LEA, reply("n.leschke@asklepios.com", asking, LEA_ID))] == ["other"]
+@pytest.mark.parametrize("ending, kind", [
+    ("", "acknowledgement"),
+    ("Bitte senden Sie uns noch Ihr Zeugnis.", "other"),
+    ("Gerne laden wir Sie zu einem Vorstellungsgespräch ein.", "invitation"),
+    ("Leider müssen wir Ihnen absagen.", "rejection"),
+])
+def test_what_comes_below_the_snippet_decides_too(monkeypatch, tmp_path, ending, kind):
+    """Both the daily run and classify-replies --fetch: acknowledgements are not forwarded, so nothing may hide in one."""
+    raw = reply("n.leschke@asklepios.com", "Sehr geehrte Frau Becker, wir bestätigen den Eingang Ihrer Bewerbung. " + "Unser Haus liegt im Grünen. " * 40 + ending, LEA_ID)
+    assert [r.kind for r in fetch(monkeypatch, tmp_path, LEA, raw)] == [kind]
+    [(snippet, long_text, automatic)] = replies.read_texts(LEA, "x", [("ref", "n.leschke@asklepios.com", "2026-12-14T10:00")]).values()
+    assert classify_long("AW: Bewerbung", snippet, long_text, automatic) == kind
 
 
 def test_received_is_in_local_time(monkeypatch, tmp_path):
