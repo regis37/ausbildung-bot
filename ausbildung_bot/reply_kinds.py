@@ -12,12 +12,12 @@ OUTCOME_FOR_KIND = {INVITATION: "interview", REJECTION: "rejected"}
 OUTCOMES = ("", "interview", "rejected", "offer", "accepted", "withdrawn")
 
 AUTOMATIC_SUBJECT = re.compile(r"automatische antwort|auto(matic)?[ -]?reply|autoreply|abwesenheit|out of office|nicht im büro|eingangsbestätigung|empfangsbestätigung", re.IGNORECASE)
-OUT_OF_OFFICE_TEXT = re.compile(r"abwesen|nicht im (?:büro|haus)\b|out of office|urlaub|ab dem \d|bin ab|wieder erreichbar|ausser haus|außer haus", re.IGNORECASE)
+OUT_OF_OFFICE_TEXT = re.compile(r"abwesen|nicht im büro|out of office|urlaub|ab dem \d|bin ab|wieder erreichbar|ausser haus|außer haus", re.IGNORECASE)
 REJECTION_TEXT = re.compile(
-    r"\babsage\b|leider (?:müssen|haben|können|ist|sind|mitteilen)|nicht (?:möglich, )?.{0,40}berücksichtig|anderweitig (?:zu )?(?:besetzt|besetzen|vergeben|entschieden|eingestellt)|keinen (?:entsprechenden |passenden |freien |)(?:ausbildungs)?platz (?:zu )?anbieten|bereits (?:alle |)(?:vergeben|besetzt)"
+    r"(?<!mitteilung der )(?<!versand der )\babsage\b|leider (?:müssen|haben|können|ist|sind|mitteilen)|nicht (?:möglich, )?.{0,40}berücksichtig|anderweitig (?:zu )?(?:besetzt|besetzen|vergeben|entschieden|eingestellt)|keinen (?:entsprechenden |passenden |freien |)(?:ausbildungs)?platz (?:zu )?anbieten|bereits (?:alle |)(?:vergeben|besetzt)"
     r"|keine (?:weiteren |freien |)ausbildungspl|nicht (?:in die engere|weiter) |entschieden, (?:uns|ihre bewerbung)|nicht für sie entschieden"
     r"|wir bedauern|zu unserem bedauern|keine einsatzmöglichkeit|keine günstigere nachricht|mit (?:einer|einem) anderen (?:person|bewerber\w*|kandidat\w*) (?:zu )?besetz"
-    r"|in die engere (?:vor)?(?:aus)?wahl konnten wir .{0,30}nicht|nicht in die vorstellungsrunde|bedauern wir,? ihnen mitteilen",
+    r"|in die engere (?:vor)?(?:aus)?wahl konnten wir .{0,30}nicht|nicht in die vorstellungsrunde|bedauern wir,? ihnen (?:mitteilen|absagen|kein\w* [^.!?]{0,30}platz)",
     re.IGNORECASE,
 )
 INVITATION_TEXT = re.compile(
@@ -46,9 +46,6 @@ NOT_THE_APPLICATION = re.compile(r"\banh[äa]ng|\bdateien?\b|dateiformat|pdf-for
 # Neither invites anyone: the standard notice "Ein Masernschutznachweis ist vor Aufnahme der Tätigkeit/der Hospitation vorzulegen",
 # and our own "stelle mich gerne in einem Videogespräch vor" sent back by a web form. Only these words are left out, not the sentence.
 NOT_AN_INVITATION = re.compile(r"vor aufnahme der tätigkeit\W+(?:(?:bzw\.|oder|und) )?(?:der )?hospitation|\bstelle mich [^.!?]{0,60}\bvor\b|vorstellungsgespräch für mich\b", re.IGNORECASE)
-# Small print of a receipt: "im Fall der Einladung zum Vorstellungsgespräch keine Fahrtkosten", "nach Mitteilung der Absage gelöscht".
-SMALL_PRINT = re.compile(r"kosten\b|\bspesen\b|\babsage\b.*\bgelöscht", re.IGNORECASE)
-REALLY_ANSWERS = re.compile(r"\bladen\b|einladen|\bleider\b", re.IGNORECASE)
 BOUNCE_SUBJECT = re.compile(r"unzustellbar|undeliver|delivery status notification|mail delivery failed|returned mail|failure notice|non remis", re.IGNORECASE)
 
 
@@ -92,32 +89,36 @@ def _invited(text: str) -> bool:
     return _unconditional(INVITATION_TEXT, NOT_AN_INVITATION.sub(" ", text), negation=True)
 
 
+# Kept short on purpose: an acknowledgement is not forwarded to anyone. A receipt in other words stays "other", which only costs
+# a look; a wider list (22.12.2026) also caught offers and requests. Do not widen it to get fewer mails.
 ACKNOWLEDGEMENT_TEXT = re.compile(
-    r"(?:eingang|erhalt) (?:ihrer|deiner|der) (?:online-?)?(?:bewerbung|nachricht)|(?:bewerbung|unterlagen) (?:ist|sind|wurden?|dankend|erfolgreich)\b.{0,30}(?:eingegangen|angekommen|erhalten)"
-    r"|(?:bewerbung|unterlagen) (?:erhalten|eingegangen)|eingangs?bestätigung|bewerbungsformular .{0,30}gesendet|received your .{0,30}application"
-    r"|\bum (?:etwas |ein wenig |ihre |deine )?geduld|sobald wir neuigkeiten|zeit in anspruch"
-    r"|(?:bewerbung|unterlagen) .{0,40}(?:prüfen|geprüft|sichten|anschauen)"
-    r"|(?:so (?:schnell|bald|zeitnah) wie möglich|schnellstmöglich|in kürze|zeitnah) .{0,40}(?:melden|in verbindung|von uns)|melden uns (?:so |schnellst|in kürze|zeitnah)",
+    r"eingang ihrer bewerbung|ihre bewerbung (?:ist|wurde) .{0,30}eingegangen|haben ihre bewerbung erhalten|bewerbung (?:erhalten|eingegangen)|eingangsbestätigung"
+    r"|bitten (?:wir )?sie (?:noch )?um (?:etwas |ein wenig )?geduld|sobald wir neuigkeiten",
     re.IGNORECASE,
 )
-# An acknowledgement is not forwarded to anyone, so a mail that also offers, asks or reports a problem must not become one.
-# When in doubt it stays "other": one mail too many to read is better than a missed offer.
-_PORTAL = r"[^.!?]{0,80}(?:portal|formular|website|webseite|homepage|karriereseite|internetseite|bewerbungstool|online)"
-_SEND = r"(?:send|schick|reich|lad|ruf|teil|gib|geb|füll|bestätig|verifizier|bewirb|bewerben|antwort|bring|klick|vervollständig|ergänz)\w*"
+
+
+# What a receipt never holds. It can only turn an acknowledgement into "other", so a false match is harmless.
 NOT_A_RECEIPT = re.compile(
     # an offer
-    r"\bzusage\b|glückwunsch|platz (?:\w+ )?an(?:zu)?bieten|(?<!erhalt des )\b(?:ausbildungs)?vertrag(?:s|es)?\b|\b(?:sie|dich) [^.!?]{0,30}(?:einstellen|einzustellen)\b"
+    r"\bzusage\b|glückwunsch|überzeugt|platz (?:\w+ )?an(?:zu)?bieten|(?<!erhalt des )\b(?:ausbildungs)?vertrag(?:s|es)?\b|\b(?:sie|dich) [^.!?]{0,30}(?:einstellen|einzustellen)\b|für (?:sie|dich) entschieden|bei uns [^.!?]{0,30}(?:anfangen|beginnen|starten)"
     # a request
-    rf"|\bbitte (?:noch |uns )?{_SEND}(?![^.!?]{{0,40}}\bnicht\b)|\b{_SEND} (?:sie|uns|mir) (?:\w+ ){{0,6}}bitte\b|\bbewirb dich\b|\bbitten\b[^.!?]{{0,60}}\bsich [^.!?]{{0,60}}zu bewerben\b"
-    r"|\b(?:wenn|sobald|damit) (?:sie|du) (?:uns|mir) [^.!?]{0,60}(?:send|schick|reich)\w*|formular aus\b|(?:(?<!jederzeit )hochzuladen|nachzureichen|einzureichen)\b"
+    r"|\bbitte (?!haben\b|hab\b|beachte|sie\b|dich\b|um\b|nicht\b|sehen sie\b|(?:antworten?|klicken|teilen) (?:sie )?(?:\w+[ -]){0,4}nicht\b)"
+    r"|\b(?!ändern|beachten)\w+n sie (?:\w+ ){0,6}bitte\b|(?:^|[.!?] )(?:rufen|melden|senden|schicken|nennen|teilen|laden) sie\b|\bbewirb dich\b"
+    r"|\bbitten (?![^.!?]{0,40}(?:geduld|verständnis))|\b(?:wenn|sobald|damit) (?:sie|du) (?:uns|mir)\b|(?:(?<!jederzeit )hochzuladen|nachzureichen|einzureichen)\b"
     r"|benötigen wir (?:noch|von ihnen)(?! (?:etwas|einige|ein wenig) )|keine bewerbungen"
-    rf"|\bbitte nutzen sie{_PORTAL}|(?:ausschließlich|nur|direkt) (?:online |digital )?über (?:unser|das|die){_PORTAL}"
     # a question
     r"|(?:^|[.!?,:\n] ?)(?:haben|hätten|können|könnten|sind|wären|würden|möchten|passt|hast|hättest|kannst|könntest|bist|wärst|möchtest|wann|wie (?:sieh|wär|pass)\w*) [^.!?]{3,200}\?(?=\s|$)"
     # something is missing or did not arrive
     r"|unvollständig|\bfehl(?:t|en|ende\w*)\b|beschädigt|(?:bewerbung|unterlagen|anhang|anhänge|anlagen?|dateien?) [^.!?]{0,40}\bnicht\b[^.!?]{0,30}(?:eingegangen|angekommen|erhalten|prüfen|öffnen|lesbar|lesen)",
     re.IGNORECASE,
 )
+# Standard sentences that ask something of a wrong recipient or about the spam folder, not of the candidate.
+DISCLAIMER = re.compile(r"\b(?:adressat|irrt(?:ü|ue)mlich|versehentlich|angegebene empfänger)\b|\bspam\b|an die umwelt", re.IGNORECASE)
+
+
+def _asks_or_offers(text: str) -> bool:
+    return bool(NOT_A_RECEIPT.search("".join(" " if DISCLAIMER.search(part) else part for part in re.split(r"([.!?\n])", text))))
 
 
 def _plain(text: str) -> str:
@@ -125,10 +126,15 @@ def _plain(text: str) -> str:
     return html.unescape(text or "").replace("\xa0", " ")
 
 
-def _without_small_print(text: str) -> str:
-    """A sentence that really invites or refuses stays, even when it names the travel costs."""
-    parts = re.split(r"([.!?\n])", text)
-    return "".join(" " if SMALL_PRINT.search(part) and not REALLY_ANSWERS.search(part) else part for part in parts)
+def _more_than_a_receipt(combined: str) -> str | None:
+    """The kind of a mail that decides, offers or asks something; None when it holds nothing of the sort."""
+    if _unconditional(REJECTION_TEXT, combined, not_about=NOT_THE_APPLICATION):
+        return REJECTION
+    if TRAVEL_FIRST.search(_own_part(combined)):
+        return OTHER
+    if _invited(combined):
+        return INVITATION
+    return OTHER if _asks_or_offers(_own_part(combined)) else None
 
 
 def classify(subject: str, text: str = "", automatic: bool = False) -> str:
@@ -138,28 +144,20 @@ def classify(subject: str, text: str = "", automatic: bool = False) -> str:
         return OUT_OF_OFFICE
     if BOUNCE_SUBJECT.search(subject):
         return OTHER
-    combined = f"{subject}\n{_without_small_print(text)}"
-    if _unconditional(REJECTION_TEXT, combined, not_about=NOT_THE_APPLICATION):
-        return REJECTION
-    if TRAVEL_FIRST.search(_own_part(combined)):
-        return OTHER
-    if _invited(combined):
-        return INVITATION
-    if NOT_A_RECEIPT.search(_own_part(combined)):
-        return OTHER
-    if automatic or ACKNOWLEDGEMENT_TEXT.search(combined):
-        return ACKNOWLEDGEMENT
-    return OTHER
+    combined = f"{subject}\n{text}"
+    kind = _more_than_a_receipt(combined)
+    if kind:
+        return kind
+    return ACKNOWLEDGEMENT if automatic or ACKNOWLEDGEMENT_TEXT.search(combined) else OTHER
 
 
 def classify_long(subject: str, snippet: str, long_text: str, automatic: bool = False) -> str:
-    """The kind of a mail of which only the snippet is stored. A receipt must be one in the longer text too:
-    the invitation, the refusal or the request may come after the thanks."""
+    """The kind of a mail of which only the snippet is stored. The rest of the mail can turn a receipt into "other", so that
+    a person reads it, but never into a rejection or an invitation: standard text down there would set a wrong outcome."""
     kind = classify(subject, snippet, automatic)
-    if kind != ACKNOWLEDGEMENT:
-        return kind
-    longer = classify(subject, long_text, automatic)
-    return ACKNOWLEDGEMENT if longer == OUT_OF_OFFICE else longer  # "Betriebsurlaub vom …" in the signature
+    if kind == ACKNOWLEDGEMENT and _more_than_a_receipt(f"{_plain(subject)}\n{_plain(long_text)}"):
+        return OTHER
+    return kind
 
 
 def is_automatic_header(headers) -> bool:

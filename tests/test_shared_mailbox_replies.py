@@ -88,11 +88,13 @@ def test_same_domain_without_references_needs_the_candidates_name(monkeypatch, t
 @pytest.mark.parametrize("ending, kind", [
     ("", "acknowledgement"),
     ("Bitte senden Sie uns noch Ihr Zeugnis.", "other"),
-    ("Gerne laden wir Sie zu einem Vorstellungsgespräch ein.", "invitation"),
-    ("Leider müssen wir Ihnen absagen.", "rejection"),
+    ("Gerne laden wir Sie zu einem Vorstellungsgespräch ein.", "other"),
+    ("Gerne laden wir Sie zu einem Vorstellungsgespräch ein. Betriebsurlaub vom 23.12. bis 06.01.", "other"),
+    ("Leider können wir eingereichte Unterlagen nicht zurücksenden.", "other"),
 ])
-def test_what_comes_below_the_snippet_decides_too(monkeypatch, tmp_path, ending, kind):
-    """Both the daily run and classify-replies --fetch: acknowledgements are not forwarded, so nothing may hide in one."""
+def test_what_comes_below_the_snippet_only_asks_for_a_look(monkeypatch, tmp_path, ending, kind):
+    """Both the daily run and classify-replies --fetch: acknowledgements are not forwarded, so nothing may hide in one.
+    Nor may standard text down there set the outcome by itself."""
     raw = reply("n.leschke@asklepios.com", "Sehr geehrte Frau Becker, wir bestätigen den Eingang Ihrer Bewerbung. " + "Unser Haus liegt im Grünen. " * 40 + ending, LEA_ID)
     assert [r.kind for r in fetch(monkeypatch, tmp_path, LEA, raw)] == [kind]
     [(snippet, long_text, automatic)] = replies.read_texts(LEA, "x", [("ref", "n.leschke@asklepios.com", "2026-12-14T10:00")]).values()
