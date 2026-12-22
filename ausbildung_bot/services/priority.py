@@ -10,6 +10,7 @@ from ..history import History, employer_key
 from ..storage import SqliteStorage, Storage
 from ..templates import SKIP_PREFIX, build_letter, build_mail, load_template, template_path
 from ..writer import letter_problems
+from .portal_claims import OPEN, PortalClaims
 
 DRAFT, APPROVED, SENDING, SENT, MANUAL, DONE_BY_HAND, ERROR, REMOVED = "draft", "approved", "sending", "sent", "manual", "done_by_hand", "error", "removed"
 ACTIVE_STATES = (DRAFT, APPROVED, SENDING, MANUAL, ERROR)
@@ -127,6 +128,9 @@ class PriorityList:
                 continue
             if (email and (target.email or "").lower() == email) or employer_key(target.employer) == key:
                 warnings.append(f"déjà sur la liste prioritaire de {target.candidate} ({target.employer}, {target.label})")
+        holder = PortalClaims(self.store).holder(values.get("employer", ""))
+        if holder and not (holder.state == OPEN and holder.candidate == values.get("candidate")):
+            warnings.append(f"une candidature est en cours ou vient de partir sur le portail de {values['employer']}")
         return warnings
 
     def add(self, candidate: Candidate, values: dict, user_id: int | None) -> Target:

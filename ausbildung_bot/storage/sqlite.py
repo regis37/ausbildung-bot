@@ -4,7 +4,7 @@ from datetime import date
 from pathlib import Path
 
 from ..config import ROOT
-from ..history import History
+from ..history import TAKEN_STATUSES, History
 from .base import FolderLayout
 
 DATABASE_NAME = "bot.db"
@@ -93,6 +93,15 @@ CREATE TABLE IF NOT EXISTS priority_targets (
     sent_at TEXT
 );
 CREATE INDEX IF NOT EXISTS priority_candidate_state ON priority_targets (candidate, state);
+CREATE TABLE IF NOT EXISTS portal_claims (
+    employer TEXT PRIMARY KEY,
+    candidate TEXT NOT NULL,
+    refnr TEXT NOT NULL,
+    worker TEXT NOT NULL,
+    state TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS audit_log (
     id INTEGER PRIMARY KEY,
     at TEXT NOT NULL,
@@ -121,6 +130,18 @@ class SqliteHistory(History):
     def set_status(self, candidate_id: str, refnr: str, status: str) -> None:
         super().set_status(candidate_id, refnr, status)
         self._dirty.add(self.key(candidate_id, refnr))
+
+    def refresh(self, candidate_id: str, refnr: str) -> None:
+        key = self.key(candidate_id, refnr)
+        row = self.connection.execute("SELECT entry FROM history WHERE key = ?", (key,)).fetchone()
+        if row and key not in self._dirty:
+            self.entries[key] = json.loads(row[0])
+
+    def refresh_taken(self) -> None:
+        marks = ",".join("?" * len(TAKEN_STATUSES))
+        for key, entry in self.connection.execute(f"SELECT key, entry FROM history WHERE status IN ({marks})", TAKEN_STATUSES):
+            if key not in self._dirty:
+                self.entries[key] = json.loads(entry)
 
     def import_entries(self, entries: dict[str, dict]) -> None:
         self.entries.update(entries)

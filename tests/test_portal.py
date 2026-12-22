@@ -95,7 +95,8 @@ def prepared(tmp_path, monkeypatch):
     def fake_prepare(offers, client):
         for offer in offers:
             offer.folder.mkdir(parents=True, exist_ok=True)
-            (offer.folder / "offer.md").write_text(OFFER.format(refnr=offer.refnr), encoding="utf-8")
+            if not (offer.folder / "offer.md").exists():  # like the real one, which keeps an existing ad
+                (offer.folder / "offer.md").write_text(OFFER.format(refnr=offer.refnr), encoding="utf-8")
 
     def fake_pdf(application):
         (application.folder / "Anschreiben.pdf").write_bytes(b"%PDF-1.4 letter")
@@ -156,3 +157,19 @@ def test_done_needs_a_prepared_application(tmp_path):
     history = make_history(tmp_path, {"refnr": "r9"} | NO_EMAIL)
     with pytest.raises(FileNotFoundError):
         portal.mark_done(make_candidate(), "r9", history)
+
+
+def test_a_new_letter_is_written_from_the_ad_of_today(prepared):
+    history, folder, link = prepared
+    parent = folder.parent
+    (parent / "offer.md").write_text("an old ad", encoding="utf-8")
+    (parent / "letter.txt").write_text("an old letter", encoding="utf-8")
+
+    class Jobs:
+        def fetch_details(self, refnr):
+            return {"externeURL": link}
+
+    portal.prepare(make_candidate(), history.entries["test-maria:r1"], Jobs(), new_letter=True)
+    assert "old ad" not in (parent / "offer.md").read_text(encoding="utf-8")
+    assert "old letter" not in (parent / "letter.txt").read_text(encoding="utf-8")
+    assert [p.read_text(encoding="utf-8") for p in parent.glob("letter.txt.old-*")] == ["an old letter"]

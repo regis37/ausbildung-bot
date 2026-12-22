@@ -323,6 +323,7 @@ _ENTRIES: dict[str, tuple[str, str]] = {
     "avec {names}. Jamais deux candidates de cette boîte chez le même employeur ; au plus {n} envois par jour pour la boîte.": (
         "with {names}. Two candidates of this mailbox never apply to the same employer; at most {n} sends a day for the mailbox.",
         "mit {names}. Zwei Kandidatinnen dieses Postfachs bewerben sich nie beim selben Arbeitgeber; höchstens {n} Bewerbungen pro Tag für das Postfach."),
+    "une candidature vient de partir sur leur portail": ("an application was just sent on their portal", "eine Bewerbung ging gerade über ihr Portal ein"),
     "une autre candidate de la même boîte mail a déjà postulé ici": ("another candidate of the same mailbox already applied here", "eine andere Kandidatin desselben Postfachs hat sich hier schon beworben"),
 
     # Profile form

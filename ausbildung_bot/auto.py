@@ -2,6 +2,7 @@ import math
 import random
 import smtplib
 import time
+from contextlib import nullcontext
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from .mail import build_forward, build_message, build_text_message, domain_recei
 from .pdf import display_name
 from .replies import fetch_replies, forward_intro, notification, record_reply, sync_sent_drafts
 from .reply_kinds import AUTOMATIC_KINDS
+from .services.portal_claims import DONE, PortalClaims
 from .services.priority import ERROR, SENDING, SENT, PriorityList, Target
 from .services.reply_log import ReplyLog
 from .services import settings as app_settings
@@ -376,6 +378,11 @@ def run_auto(candidates: list[Candidate], history: History, dry_run: bool = Fals
 MAILBOX_REFUSED = (smtplib.SMTPAuthenticationError, smtplib.SMTPServerDisconnected, smtplib.SMTPConnectError)
 
 
+def reserve(claims: PortalClaims | None, candidate_id: str, refnr: str, employer: str):
+    """Hold the employer during one e-mail, so no session starts on its portal meanwhile."""
+    return claims.for_one_email(candidate_id, refnr, employer) if claims else nullcontext(True)
+
+
 def process_candidate(candidate: Candidate, history: History, writer, jobs: JobSearchClient, settings: dict, env: dict[str, str], dry_run: bool, today: date) -> list[str]:
     sender = (candidate.mailbox or {}).get("address")
     if not sender or (not dry_run and not env.get(password_key(candidate.id))):
@@ -408,6 +415,7 @@ def process_candidate(candidate: Candidate, history: History, writer, jobs: JobS
     problems = []
     done = 0
     priority = PriorityList.of(storage.current())
+    claims = PortalClaims.of(storage.current())
     if priority:
         approved = priority.approved(candidate.id)
         room = max(0, settings["max_priority_per_day"] - priority_sent_today(candidate, today))
@@ -424,7 +432,14 @@ def process_candidate(candidate: Candidate, history: History, writer, jobs: JobS
             if done:
                 time.sleep(random.uniform(*settings["pause_between_sends_seconds"]))
             try:
-                sent, message = send_priority(target, candidate, history, priority, env, dry_run)
+                with reserve(claims, candidate.id, target.refnr, target.employer) as free:
+                    if not free:
+                        holder = claims.holder(target.employer)
+                        if holder and holder.state == DONE:
+                            priority.set_state(target, ERROR, "une candidature vient de partir sur leur portail")
+                        log(f"{label}: left out, a session is applying (or just applied) on this employer's portal")
+                        continue
+                    sent, message = send_priority(target, candidate, history, priority, env, dry_run)
             except Exception as error:
                 problems.append(f"{target.employer}: {type(error).__name__}: {error}")
                 log(f"{label}: ERROR {type(error).__name__}: {error}")
@@ -447,7 +462,11 @@ def process_candidate(candidate: Candidate, history: History, writer, jobs: JobS
             break
         label = f"auto: {candidate.id} | {entry.get('employer', '')} | {entry['refnr']}"
         try:
-            sent, message = apply_to(entry, candidate, history, writer, jobs, settings, env, dry_run)
+            with reserve(claims, candidate.id, entry["refnr"], entry.get("employer", "")) as free:
+                if not free:
+                    log(f"{label}: left out, a session is applying (or just applied) on this employer's portal")
+                    continue
+                sent, message = apply_to(entry, candidate, history, writer, jobs, settings, env, dry_run)
         except Exception as error:
             problems.append(f"{entry.get('employer', '')}: {type(error).__name__}: {error}")
             log(f"{label}: ERROR {type(error).__name__}: {error}")

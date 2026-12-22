@@ -3,6 +3,8 @@
 portal-queue lists them, portal-prepare writes the letter and the documents to upload, portal-done records the
 application so the bot never writes to that employer again. The state "portal" is kept apart from "sent", so these
 applications do not use up the daily e-mail limits.
+
+portal-next does the first two steps for one offer and reserves its employer, so several sessions can work side by side.
 """
 import re
 import shutil
@@ -18,10 +20,14 @@ from .config import Candidate
 from .history import History, employer_key
 from .letters import SelectedOffer, prepare_letters
 from .scoring import contact_email, score_job
-from .templates import build_letter, load_template
+from .services.portal_claims import BOT, DONE, PortalClaims
+from .templates import build_letter, load_template, template_path
 from .writer import SKIP_PREFIX, letter_problems
 
 PORTAL = "portal"
+SKIPPED = "portal_skip"  # history status: a session read the ad and ruled the offer out
+MAX_CHECKS = 40  # ads read in one portal-next call, shared by the candidates, so it answers within a couple of minutes
+MIN_CHECKS = 5
 # Application systems shared by many employers: a reply from them says nothing about which employer wrote.
 SHARED_PORTAL_DOMAINS = (
     "softgarden.io", "softgarden.de", "personio.de", "personio.com", "onapply.de", "umantis.com", "successfactors.com",
@@ -92,31 +98,52 @@ def blocking_reasons(reasons: list[str]) -> list[str]:
     return blocking
 
 
+# Reasons already settled by the history itself (status, score or e-mail), or worth another try later.
+NOT_DOWNLOADED, OFFLINE, HAS_EMAIL, LOW_SCORE = "details not downloaded", "no longer online", "the ad shows an e-mail", "score too low"
+
+
+def check_offer(entry: dict, history: History, candidate: Candidate, scoring: dict, minimum: int, today: date, jobs: JobSearchClient) -> str:
+    """Read the ad again and score it with today's rules (stored scores can be older than the rules). Returns why the
+    offer is out, or an empty text when it is good. An offer gone offline is marked unavailable; one whose ad now
+    shows an e-mail is left to the bot."""
+    refnr = entry["refnr"]
+    details = jobs.fetch_details(refnr)
+    history.refresh(candidate.id, refnr)
+    if not details:
+        if jobs.last_detail_status != "not_found":
+            return NOT_DOWNLOADED
+        history.set_status(candidate.id, refnr, "unavailable")
+        history.save()
+        return OFFLINE
+    job = _job_from_search_item(details)
+    education = details.get("geforderterBildungsabschluss")
+    job.description = extract_description(details) + (f"\nGeforderter Bildungsabschluss: {education}" if education else "")
+    scored = score_job(job, candidate, scoring, today)
+    email = contact_email(scored.emails)
+    history.record(candidate.id, refnr, entry.get("employer", ""), scored.score, **({"email": email} if email else {}))
+    history.save()
+    if email:
+        return HAS_EMAIL
+    if scored.excluded:
+        return "excluded by the scoring rules"
+    if scored.score < minimum:
+        return LOW_SCORE
+    return "; ".join(blocking_reasons(scored.reasons))
+
+
 def checked_queue(history: History, candidate: Candidate, settings: dict, scoring: dict, today: date, jobs: JobSearchClient, limit: int) -> list[dict]:
-    """The best offers of the queue, each read again and scored with today's rules (stored scores can be older than
-    the rules). An offer gone offline is marked unavailable; one whose ad now shows an e-mail is left to the bot."""
+    """The best offers of the queue that nobody is working on, each read again with check_offer."""
     minimum = settings["min_score"] - email_allowance(scoring)
+    claims = PortalClaims.of(storage.current())
+    claimed = claims.employers() if claims else set()
     kept = []
     for entry in queue(history, candidate, settings, scoring, today):
         if len(kept) >= limit:
             break
-        details = jobs.fetch_details(entry["refnr"])
-        if not details:
-            if jobs.last_detail_status == "not_found":
-                history.set_status(candidate.id, entry["refnr"], "unavailable")
+        if employer_key(entry.get("employer", "")) in claimed:
             continue
-        job = _job_from_search_item(details)
-        education = details.get("geforderterBildungsabschluss")
-        job.description = extract_description(details) + (f"\nGeforderter Bildungsabschluss: {education}" if education else "")
-        scored = score_job(job, candidate, scoring, today)
-        email = contact_email(scored.emails)
-        history.record(candidate.id, entry["refnr"], entry.get("employer", ""), scored.score, **({"email": email} if email else {}))
-        if email:
-            continue
-        if scored.excluded or scored.score < minimum or blocking_reasons(scored.reasons):
-            continue
-        kept.append(entry)
-    history.save()
+        if not check_offer(entry, history, candidate, scoring, minimum, today, jobs):
+            kept.append(history.entries[History.key(candidate.id, entry["refnr"])])
     return kept
 
 
@@ -157,20 +184,25 @@ def apply_link(details: dict, refnr: str) -> str:
     return url if url.startswith("http") else JOB_PAGE_URL.format(refnr=refnr)
 
 
-def prepare(candidate: Candidate, entry: dict, jobs: JobSearchClient, upload_dir: Path | None = None) -> tuple[Path, str]:
+def prepare(candidate: Candidate, entry: dict, jobs: JobSearchClient, upload_dir: Path | None = None, new_letter: bool = False) -> tuple[Path, str]:
     """Write offer.md, the letter and the PDFs for one offer. Returns the folder of files to upload and the apply link.
 
     The folder holds the full application (letter + documents), the letter alone and each document alone, because
-    many portals ask for one file per field."""
+    many portals ask for one file per field. An existing letter is kept, unless new_letter is set: then it is moved
+    aside, and both the ad and the letter are written again."""
     start = date.fromisoformat(entry["start"]).strftime("%d.%m.%Y") if entry.get("start") else ""
     offer = SelectedOffer(candidate, entry["refnr"], entry.get("title", ""), entry.get("employer", ""), entry.get("city", ""), start, "")
     details = jobs.fetch_details(entry["refnr"])
+    if new_letter and details:
+        (offer.folder / "offer.md").unlink(missing_ok=True)
     prepare_letters([offer], jobs)
     offer_text = (offer.folder / "offer.md").read_text(encoding="utf-8")
     if "(description not available)" in offer_text:
         (offer.folder / "offer.md").unlink()
         raise RuntimeError("the offer is no longer online or its details could not be downloaded")
     application = Application(candidate, offer.folder)
+    if new_letter and application.letter_path.exists():
+        application.letter_path.replace(offer.folder / f"letter.txt.old-{datetime.now():%Y%m%d-%H%M%S}")
     if not application.letter_path.exists():
         values = parse_offer(offer.folder / "offer.md") | ({"start": start} if start else {})
         letter = build_letter(load_template(candidate), candidate, values, offer_text)
@@ -191,6 +223,117 @@ def prepare(candidate: Candidate, entry: dict, jobs: JobSearchClient, upload_dir
         shutil.copy2(document, target / document.name)
     (target / "letter.txt").write_text(application.letter_path.read_text(encoding="utf-8"), encoding="utf-8")
     return target, apply_link(details, entry["refnr"])
+
+
+@dataclass
+class NextOffer:
+    candidate: Candidate
+    entry: dict
+    folder: Path
+    link: str
+    similar: list[str]
+
+
+class QueueNotFinished(Exception):
+    """This call read as many ads as it may, and more are waiting: ask again."""
+
+
+def employer_taken(employer: str, history: History, store) -> bool:
+    """Whether somebody applied to this employer, or planned to, up to this moment."""
+    history.refresh_taken()
+    return employer_key(employer) in {employer_key(name) for name in contacted_employers(history, store)}
+
+
+def next_offer(worker: str, candidates: list[Candidate], history: History, settings: dict, scoring: dict, today: date, jobs: JobSearchClient) -> NextOffer | None:
+    """Reserve and prepare the next good offer for one session. The candidate with the fewest portal applications of
+    the last day comes first, so the sessions spread over everybody. None when no candidate has an offer left."""
+    store = storage.current()
+    claims = PortalClaims.of(store)
+    live = [claim for claim in claims.live() if claim.worker != BOT]
+    load = {c.id: sum(claim.candidate == c.id for claim in live) for c in candidates}
+    closed = {employer_key(name) for name in contacted_employers(history, store)} | {claim.employer for claim in live}
+    minimum = settings["min_score"] - email_allowance(scoring)
+    ready = []
+    for candidate in candidates:
+        if template_path(candidate).exists():
+            ready.append(candidate)
+        else:
+            print(f"{candidate.id}: left out, no letter template")
+    # Each candidate has a share of the checks, so one with many bad ads does not keep the others from being served.
+    share = max(MIN_CHECKS, MAX_CHECKS // max(1, len(ready)))
+    unfinished = False
+    for candidate in sorted(ready, key=lambda c: load[c.id]):
+        checks = 0
+        for entry in queue(history, candidate, settings, scoring, today):
+            refnr, employer = entry["refnr"], entry["employer"]
+            if employer_key(employer) in closed or entry.get("portal_failed") == today.isoformat():
+                continue
+            if checks >= share or jobs.detail_disabled:
+                unfinished = True
+                break
+            if not claims.claim(worker, candidate.id, refnr, employer):
+                continue
+            checks += 1
+            keep = False
+            try:
+                # Now that nobody else can start here, look again: the bot or a session may have applied meanwhile.
+                if employer_taken(employer, history, store):
+                    continue
+                reason = check_offer(entry, history, candidate, scoring, minimum, today, jobs)
+                if not reason:
+                    try:
+                        folder, link = prepare(candidate, entry, jobs, new_letter=True)
+                    except Exception as error:  # a problem of this offer: note it, try it again another day
+                        print(f"{candidate.id} | {refnr}: not prepared: {type(error).__name__}: {error}")
+                        current = history.entries[History.key(candidate.id, refnr)]
+                        history.record(candidate.id, refnr, employer, current.get("score", 0), portal_failed=today.isoformat())
+                        history.save()
+                        continue
+                    keep = True
+                    names = contacted_employers(history, store) + [claim.employer for claim in live]
+                    return NextOffer(candidate, entry, folder, link, similar_contacted(employer, names))
+                if reason not in (NOT_DOWNLOADED, OFFLINE, HAS_EMAIL, LOW_SCORE):  # ruled out by the text of the ad: do not read it again at every call
+                    skip(candidate, refnr, history, reason)
+            finally:
+                if not keep:
+                    claims.release(candidate.id, refnr)
+    if unfinished:
+        raise QueueNotFinished
+    return None
+
+
+def hold(worker: str, candidate: Candidate, refnr: str, history: History) -> bool:
+    """Right before sending a form: is the offer still this session's? An expired reservation is taken again when
+    nobody applied meanwhile."""
+    store = storage.current()
+    claims = PortalClaims.of(store)
+    if claims.renew(worker, candidate.id, refnr):
+        return True
+    entry = history.entries.get(History.key(candidate.id, refnr))
+    if entry is None or not claims.claim(worker, candidate.id, refnr, entry.get("employer", "")):
+        return False
+    history.refresh(candidate.id, refnr)
+    if history.entries[History.key(candidate.id, refnr)].get("status") != "new" or employer_taken(entry.get("employer", ""), history, store):
+        claims.release(candidate.id, refnr)
+        return False
+    return True
+
+
+def skip(candidate: Candidate, refnr: str, history: History, reason: str, everyone: bool = False) -> int:
+    """Never offer this ad again, to this candidate or to everyone (post only, recognition wanted first…), and free the
+    employer. Returns the number of candidates concerned."""
+    entries = [
+        e for e in history.entries.values()
+        if e["refnr"] == refnr and e.get("status") == "new" and (everyone or e["candidate"] == candidate.id)
+    ]
+    for entry in entries:
+        history.record(entry["candidate"], refnr, entry.get("employer", ""), entry.get("score", 0), portal_skip=reason)
+        history.set_status(entry["candidate"], refnr, SKIPPED)
+    history.save()
+    claims = PortalClaims.of(storage.current())
+    if claims:
+        claims.release(candidate.id, refnr)
+    return len(entries)
 
 
 SALUTATION = re.compile(r"^Sehr geehrte(?:r)? \S.*,$")
@@ -254,4 +397,7 @@ def mark_done(candidate: Candidate, refnr: str, history: History, url: str = "",
     status = store.update_status(candidate.id, refnr, **values)
     history.set_status(candidate.id, refnr, "applied")
     history.save()
+    claims = PortalClaims.of(store)
+    if claims:
+        claims.set_state(candidate.id, refnr, DONE)
     return status

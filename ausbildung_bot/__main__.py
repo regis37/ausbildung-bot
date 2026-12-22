@@ -18,6 +18,7 @@ from .auto import check_replies, is_paused, load_settings, log, mark_searched, r
 from .runtime import LOCK_FILE, keep_awake, single_run, wait_for_network, watchdog
 from .sent import sent_applications, write_sent_list
 from .mail import check_login, password_key
+from .services.portal_claims import OPEN, WAITING, PortalClaims
 from .services.secrets import runtime_env
 from .letters import latest_report, prepare_letters, read_selected_offers
 from .pdf import render_cv
@@ -480,6 +481,93 @@ def run_portal_prepare(args: argparse.Namespace) -> int:
     return 0
 
 
+def _portal_claims() -> PortalClaims | None:
+    claims = PortalClaims.of(storage.current())
+    if claims is None:
+        print("Portal reservations need the SQLite database (run migrate first)")
+    return claims
+
+
+def run_portal_next(args: argparse.Namespace) -> int:
+    claims = _portal_claims()
+    if claims is None:
+        return 1
+    held = [c for c in claims.live() if c.worker == args.worker and c.state == OPEN]
+    if held:
+        print(f"{args.worker} still holds {held[0].candidate} | {held[0].refnr} | {held[0].employer}: close it with portal-done, portal-wait or portal-skip first")
+        return 1
+    store = storage.current()
+    candidates = [c for c in store.candidates() if c.active and c.profile.get("auto_apply") and args.candidate in (None, c.id)]
+    if not candidates:
+        print("No active candidate with automatic applications" + (f" named {args.candidate}" if args.candidate else ""))
+        return 1
+    try:
+        found = portal.next_offer(args.worker, candidates, store.history(), load_settings(), load_scoring(), date.today(), JobSearchClient())
+    except portal.QueueNotFinished:
+        print("MORE TO CHECK: no good offer among the ads read in this call. Run the same command again.")
+        return 1
+    if found is None:
+        print("QUEUE FINISHED: no offer left.")
+        return 1
+    candidate, entry = found.candidate, found.entry
+    log(f"portal-next: {args.worker} | {candidate.id} | {entry['refnr']}: {entry['employer']}")
+    print(f"CANDIDATE: {candidate.id} ({candidate.profile.get('full_name') or candidate.name})")
+    print(f"Reserved for {args.worker}: {entry['refnr']} | {entry['employer']} | {entry.get('city', '')} | {entry.get('title', '')} | start {entry.get('start') or '?'}")
+    for name in found.similar[:3]:
+        print(f"! already contacted or reserved, maybe the same: {name}")
+    print(f"Apply here: {found.link}")
+    print(f"Files to upload: {found.folder}")
+    for path in sorted(found.folder.iterdir()):
+        print(f"  {path.name}")
+    print(f"Letter to correct, if needed: {found.folder.parent / 'letter.txt'} (then run portal-prepare, which builds the files again)")
+    print(f"\n===== AD =====\n{(found.folder.parent / 'offer.md').read_text(encoding='utf-8')}")
+    print(f"\n===== LETTER =====\n{(found.folder / 'letter.txt').read_text(encoding='utf-8')}")
+    return 0
+
+
+def run_portal_hold(args: argparse.Namespace) -> int:
+    candidate = _candidate(args.candidate)
+    if candidate is None or _portal_claims() is None:
+        return 1
+    if not portal.hold(args.worker, candidate, args.refnr, storage.current().history()):
+        print("DO NOT SEND: this offer is no longer yours, somebody applied or is applying to this employer.")
+        return 1
+    print("OK to send.")
+    return 0
+
+
+def run_portal_wait(args: argparse.Namespace) -> int:
+    claims = _portal_claims()
+    if claims is None:
+        return 1
+    if not claims.set_state(args.candidate, args.refnr, WAITING, args.note):
+        print(f"No reservation for {args.candidate} | {args.refnr}")
+        return 1
+    log(f"portal-wait: {args.candidate} | {args.refnr}: {args.note}")
+    return 0
+
+
+def run_portal_skip(args: argparse.Namespace) -> int:
+    candidate = _candidate(args.candidate)
+    if candidate is None:
+        return 1
+    count = portal.skip(candidate, args.refnr, storage.current().history(), args.reason, args.everyone)
+    if not count:
+        print(f"Offer {args.refnr} is not a new offer of {candidate.id}")
+        return 1
+    log(f"portal-skip: {candidate.id} | {args.refnr}: {args.reason} ({count} candidate(s))")
+    return 0
+
+
+def run_portal_claims(args: argparse.Namespace) -> int:
+    claims = _portal_claims()
+    if claims is None:
+        return 1
+    for claim in claims.live():
+        print(f"{claim.state:8} {claim.worker:10} {claim.updated_at}  {claim.candidate} | {claim.refnr} | {claim.employer}" + (f" | {claim.note}" if claim.note else ""))
+    return 0
+
+
 def run_portal_email(args: argparse.Namespace) -> int:
     from .auto import apply_to
     candidate = _candidate(args.candidate)
@@ -595,7 +683,7 @@ def run_import_priority(args: argparse.Namespace) -> int:
     checked, history = [], store.history()
     for number, entry in enumerate(entries, start=1):
         values, errors = clean_fields(entry)
-        warnings = priorities.duplicates(values, history)
+        warnings = priorities.duplicates(values | {"candidate": candidate.id}, history)
         if errors or (warnings and not args.force):
             print(f"{number}. {values['employer'] or '?'}: " + "; ".join(errors + warnings))
         checked.append((values, errors, warnings))
@@ -610,6 +698,7 @@ def run_import_priority(args: argparse.Namespace) -> int:
         approved += target.state == "approved"
         note = "; ".join(problems) or target.note
         print(f"{target.position}. {target.employer}: {target.label}{' - ' + note if note else ''}")
+        print(f"   letter: {priorities.folder(target) / 'letter.txt'}")
     kind = f"{approved} approved without review, {len(checked) - approved} to check" if args.approve else "added as drafts"
     log(f"import-priority: {candidate.id}: {len(checked)} employer(s), {kind}")
     return 0
@@ -653,6 +742,23 @@ def main() -> int:
     portal_prepare = sub.add_parser("portal-prepare", help="write the letter and the files to upload for one portal application")
     portal_prepare.add_argument("--candidate", required=True)
     portal_prepare.add_argument("--refnr", required=True)
+    portal_next = sub.add_parser("portal-next", help="reserve and prepare the next portal offer for one session (several sessions can run side by side)")
+    portal_next.add_argument("--worker", required=True, help="name of the session, different for each one")
+    portal_next.add_argument("--candidate", help="only this candidate; by default the one with the fewest portal applications today")
+    portal_hold = sub.add_parser("portal-hold", help="right before sending a form: check that the offer is still reserved for this session")
+    portal_hold.add_argument("--worker", required=True)
+    portal_hold.add_argument("--candidate", required=True)
+    portal_hold.add_argument("--refnr", required=True)
+    portal_wait = sub.add_parser("portal-wait", help="the form is filled but needs a person (CAPTCHA, password): keep the reservation and go on")
+    portal_wait.add_argument("--candidate", required=True)
+    portal_wait.add_argument("--refnr", required=True)
+    portal_wait.add_argument("--note", required=True, help="what the person has to do")
+    portal_skip = sub.add_parser("portal-skip", help="rule an offer out for good and free its employer")
+    portal_skip.add_argument("--candidate", required=True)
+    portal_skip.add_argument("--refnr", required=True)
+    portal_skip.add_argument("--reason", required=True)
+    portal_skip.add_argument("--everyone", action="store_true", help="the reason holds for every candidate, not only this one")
+    sub.add_parser("portal-claims", help="who is applying where: reserved, waiting for a person, done in the last day")
     portal_email = sub.add_parser("portal-email", help="the job board showed the employer's e-mail behind its CAPTCHA: apply to it by e-mail")
     portal_email.add_argument("--candidate", required=True)
     portal_email.add_argument("--refnr", required=True)
@@ -710,6 +816,16 @@ def main() -> int:
         return run_portal_queue(args)
     if args.command == "portal-prepare":
         return run_portal_prepare(args)
+    if args.command == "portal-next":
+        return run_portal_next(args)
+    if args.command == "portal-hold":
+        return run_portal_hold(args)
+    if args.command == "portal-wait":
+        return run_portal_wait(args)
+    if args.command == "portal-skip":
+        return run_portal_skip(args)
+    if args.command == "portal-claims":
+        return run_portal_claims(args)
     if args.command == "portal-email":
         return run_portal_email(args)
     if args.command == "portal-done":

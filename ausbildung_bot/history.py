@@ -41,6 +41,12 @@ class History:
         if entry is not None:
             entry["status"] = status
 
+    def refresh(self, candidate_id: str, refnr: str) -> None:
+        """Read one entry again before changing it, in case another process wrote it (only the database can do that)."""
+
+    def refresh_taken(self) -> None:
+        """Read again every offer applied to, whoever did it since this history was loaded (database only)."""
+
     def taken_employers(self) -> set[str]:
         return {employer_key(e.get("employer", "")) for e in self.entries.values() if e.get("status") in TAKEN_STATUSES}
 

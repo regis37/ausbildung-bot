@@ -169,6 +169,10 @@ On Linux/macOS use `source .venv/bin/activate` instead of `.venv\Scripts\activat
 | `python -m ausbildung_bot import-mail-passwords` | Encrypts the `MAIL_PASSWORD_…` values of `.env` into the database (then remove them from `.env`) |
 | `python -m ausbildung_bot backup` | Copies `data/bot.db` to `backups/bot-YYYY-MM-DD.db` (consistent even while the bot runs), keeps the last 14 |
 | `python -m ausbildung_bot check-mail` | Tests the SMTP login of every candidate mailbox; sends nothing |
+| `python -m ausbildung_bot portal-next --worker p1` | Reserves the next offer to apply to on an employer's portal, writes its letter and lists the files to upload. Several sessions can run it at the same time: each gets another employer |
+| `python -m ausbildung_bot portal-done` / `portal-wait` / `portal-skip` | Closes the reserved offer: sent, form waiting for a person (CAPTCHA), or ruled out for good |
+| `python -m ausbildung_bot portal-hold --worker p1` | Right before a form is sent: checks that the offer is still reserved for this session |
+| `python -m ausbildung_bot portal-claims` | Shows who is applying where |
 | `python -m ausbildung_bot sent` | Lists the applications sent per candidate, oldest first, and writes `output/sent/<id>.xlsx` |
 | `python -m ausbildung_bot check-replies` | Looks for employer replies in the candidate mailboxes and notifies `ALERT_TO` |
 | `python -m ausbildung_bot cv` | Generates `documents/<id>/01_Lebenslauf.pdf` from the `cv` section of each profile (photo: `documents/<id>/photo.jpg`) |
