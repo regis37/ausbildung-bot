@@ -1,10 +1,12 @@
 """One automatic run: for each candidate, the approved priority letters first, then the best offers of the job board."""
-import math
 import random
 import smtplib
 import time
+from collections.abc import Callable
 from contextlib import nullcontext
+from dataclasses import dataclass, field
 from datetime import date, datetime
+from functools import partial
 
 from .. import storage
 from ..config import Candidate
@@ -12,7 +14,7 @@ from ..core.templates import template_path
 from ..integrations.jobboard import JobSearchClient
 from ..integrations.mail import password_key
 from ..services.applications import first_email, parse_offer
-from ..services.offer_choice import mailbox_group, pick_offers, priority_sent_today, sent_today, taken_by_group
+from ..services.offer_choice import mailbox_group, pick_offers, priority_sent_today, sends_left, sent_today, taken_by_group
 from ..services.portal_claims import DONE, PortalClaims
 from ..services.priority import ERROR, PriorityList
 from ..services.secrets import runtime_env
@@ -24,7 +26,8 @@ from .run_log import log
 from .run_settings import load_settings
 
 STATE_TO_HISTORY = {"sent": "applied", "portal": "applied", "sending": "selected", "drafted": "selected", "eml": "selected"}
-# Errors that mean the mailbox itself refuses us (wrong app password, blocked account): retrying other offers cannot help.
+# Errors that mean the mailbox itself refuses us (wrong app password, blocked account): every further offer would fail the
+# same way, so the run stops and the provider does not see a burst of failed logins.
 MAILBOX_REFUSED = (smtplib.SMTPAuthenticationError, smtplib.SMTPServerDisconnected, smtplib.SMTPConnectError)
 
 
@@ -83,113 +86,112 @@ def run_auto(candidates: list[Candidate], history: History, dry_run: bool = Fals
     return 1 if failures else 0
 
 
-def reserve(claims: PortalClaims | None, candidate_id: str, refnr: str, employer: str):
-    """Hold the employer during one e-mail, so no session starts on its portal meanwhile."""
-    return claims.for_one_email(candidate_id, refnr, employer) if claims else nullcontext(True)
+@dataclass
+class CandidateRun:
+    """The sends of one candidate in one run: counts them, spaces them out, and stops when the mailbox refuses us."""
+    candidate: Candidate
+    history: History
+    settings: dict
+    env: dict[str, str]
+    dry_run: bool
+    today: date
+    claims: PortalClaims | None
+    done: int = 0
+    refused: bool = False
+    problems: list[str] = field(default_factory=list)
+    pause_due: bool = False
 
-
-def process_candidate(candidate: Candidate, history: History, writer, jobs: JobSearchClient, settings: dict, env: dict[str, str], dry_run: bool, today: date) -> list[str]:  # noqa: C901
-    sender = (candidate.mailbox or {}).get("address")
-    if not sender or (not dry_run and not env.get(password_key(candidate.id))):
-        problem = f"missing mailbox address or {password_key(candidate.id)} in .env"
-        log(f"auto: {candidate.id}: {problem}, skipped")
-        return [problem]
-    if writer is None and not template_path(candidate).exists():
-        problem = f"no letter template {template_path(candidate)}"
-        log(f"auto: {candidate.id}: {problem}, skipped")
-        return [problem]
-    left_today = settings["daily_limit"] - sent_today(candidate, today)
-    if left_today <= 0:
-        log(f"auto: {candidate.id}: daily limit reached")
-        return []
-    group = mailbox_group(candidate)
-    if len(group) > 1:
-        mailbox_left = settings["max_per_mailbox_per_day"] - sum(sent_today(c, today) for c in group)
-        if mailbox_left <= 0:
-            log(f"auto: {candidate.id}: daily limit of the shared mailbox reached")
-            return []
-        # Each candidate of the mailbox who sends automatically gets an equal share, or the first ones in the list
-        # would take the whole day. One without automatic sending (auto_apply off, paused) takes no share.
-        senders = [c for c in group if c.id == candidate.id or (c.active and c.profile.get("auto_apply"))]
-        share_left = math.ceil(settings["max_per_mailbox_per_day"] / len(senders)) - sent_today(candidate, today)
-        if share_left <= 0:
-            log(f"auto: {candidate.id}: own share of the shared mailbox reached")
-            return []
-        left_today = min(left_today, mailbox_left, share_left)
-    to_send = min(left_today, settings["max_per_run"])
-    problems = []
-    done = 0
-    priority = PriorityList.of(storage.current())
-    claims = PortalClaims.of(storage.current())
-    if priority:
-        approved = priority.approved(candidate.id)
-        room = max(0, settings["max_priority_per_day"] - priority_sent_today(candidate, today))
-        if approved:
-            log(f"auto: {candidate.id}: {len(approved)} approved priority application(s), up to {min(room, to_send)} sent first in this run")
-        if len(group) > 1:
-            group_employers, group_emails = taken_by_group(history, group)
-            for target in [t for t in approved if (t.email or "").lower() in group_emails or employer_key(t.employer) in group_employers]:
-                priority.set_state(target, ERROR, "another candidate of the same mailbox already applied here")
-                log(f"auto: {candidate.id} | priority | {target.employer}: skipped, another candidate of the same mailbox already applied there")
-            approved = priority.approved(candidate.id)
-        for target in approved[:min(to_send, room)]:
-            label = f"auto: {candidate.id} | priority | {target.employer}"
-            if done:
-                time.sleep(random.uniform(*settings["pause_between_sends_seconds"]))
-            try:
-                with reserve(claims, candidate.id, target.refnr, target.employer) as free:
-                    if not free:
-                        holder = claims.holder(target.employer)
-                        if holder and holder.state == DONE:
-                            priority.set_state(target, ERROR, "an application was just sent on their portal")
-                        log(f"{label}: left out, a session is applying (or just applied) on this employer's portal")
-                        continue
-                    sent, message = send_priority(target, candidate, history, priority, env, dry_run)
-            except Exception as error:
-                problems.append(f"{target.employer}: {type(error).__name__}: {error}")
-                log(f"{label}: ERROR {type(error).__name__}: {error}")
-                if isinstance(error, MAILBOX_REFUSED):
-                    log(f"auto: {candidate.id}: the mailbox refused the connection, nothing more tried in this run")
-                    return problems
-                continue
-            log(f"{label}: {message}")
-            if sent or dry_run and message.startswith("dry run"):
-                done += 1
-    if done >= to_send:
-        return problems
-    reserved = priority.reserved_emails() if priority else set()
-    offers = pick_offers(history, candidate, settings, today, reserved)[: to_send - done + settings["max_attempts_per_candidate"]]
-    log(f"auto: {candidate.id}: {to_send - done} to send in this run ({left_today - done} left today), {len(offers)} offer(s) eligible")
-    if done and offers and not dry_run:
-        time.sleep(random.uniform(*settings["pause_between_sends_seconds"]))
-    for entry in offers:
-        if done >= to_send:
-            break
-        label = f"auto: {candidate.id} | {entry.get('employer', '')} | {entry['refnr']}"
+    def attempt(self, label: str, refnr: str, employer: str, send: Callable[[], tuple[bool, str]]) -> bool:
+        """One send, with the employer reserved meanwhile so no session starts on its portal. False when a session has it."""
+        if self.pause_due:
+            time.sleep(random.uniform(*self.settings["pause_between_sends_seconds"]))
+            self.pause_due = False
         try:
-            with reserve(claims, candidate.id, entry["refnr"], entry.get("employer", "")) as free:
+            with self.claims.for_one_email(self.candidate.id, refnr, employer) if self.claims else nullcontext(True) as free:
                 if not free:
                     log(f"{label}: left out, a session is applying (or just applied) on this employer's portal")
-                    continue
-                sent, message = apply_to(entry, candidate, history, writer, jobs, settings, env, dry_run)
+                    return False
+                sent, message = send()
         except Exception as error:
-            problems.append(f"{entry.get('employer', '')}: {type(error).__name__}: {error}")
+            self.problems.append(f"{employer}: {type(error).__name__}: {error}")
             log(f"{label}: ERROR {type(error).__name__}: {error}")
             if isinstance(error, MAILBOX_REFUSED):
-                # every further offer would fail the same way: stop, so the provider does not see a burst of failed logins
-                log(f"auto: {candidate.id}: the mailbox refused the connection, nothing more tried in this run")
-                return problems
-            continue
+                self.refused = True
+                log(f"auto: {self.candidate.id}: the mailbox refused the connection, nothing more tried in this run")
+            return True
         finally:
-            history.save()
+            self.history.save()
         log(f"{label}: {message}")
-        if sent or dry_run and message.startswith("dry run"):
-            done += 1
-            if sent and done < to_send:
-                time.sleep(random.uniform(*settings["pause_between_sends_seconds"]))
-    if done < to_send:
-        log(f"auto: {candidate.id}: only {done} of {to_send} done in this run, not enough eligible offers")
-    return problems
+        self.pause_due = sent
+        self.done += sent or self.dry_run and message.startswith("dry run")
+        return True
+
+
+def send_priority_letters(run: CandidateRun, priority: PriorityList, group: list[Candidate], to_send: int) -> None:
+    candidate = run.candidate
+    room = max(0, run.settings["max_priority_per_day"] - priority_sent_today(candidate, run.today))
+    approved = priority.approved(candidate.id)
+    if approved:
+        log(f"auto: {candidate.id}: {len(approved)} approved priority application(s), up to {min(room, to_send)} sent first in this run")
+    if len(group) > 1:
+        employers, emails = taken_by_group(run.history, group)
+        for target in approved:
+            if (target.email or "").lower() in emails or employer_key(target.employer) in employers:
+                priority.set_state(target, ERROR, "another candidate of the same mailbox already applied here")
+                log(f"auto: {candidate.id} | priority | {target.employer}: skipped, another candidate of the same mailbox already applied there")
+        approved = priority.approved(candidate.id)
+    for target in approved[:min(to_send, room)]:
+        if run.refused:
+            break
+        send = partial(send_priority, target, candidate, run.history, priority, run.env, run.dry_run)
+        if not run.attempt(f"auto: {candidate.id} | priority | {target.employer}", target.refnr, target.employer, send):
+            holder = run.claims.holder(target.employer)
+            if holder and holder.state == DONE:
+                priority.set_state(target, ERROR, "an application was just sent on their portal")
+
+
+def send_offers(run: CandidateRun, reserved_emails: set[str], writer, jobs: JobSearchClient, to_send: int, left_today: int) -> None:
+    candidate, wanted = run.candidate, to_send - run.done
+    offers = pick_offers(run.history, candidate, run.settings, run.today, reserved_emails)[: wanted + run.settings["max_attempts_per_candidate"]]
+    log(f"auto: {candidate.id}: {wanted} to send in this run ({left_today - run.done} left today), {len(offers)} offer(s) eligible")
+    for entry in offers:
+        if run.done >= to_send or run.refused:
+            break
+        employer = entry.get("employer", "")
+        send = partial(apply_to, entry, candidate, run.history, writer, jobs, run.settings, run.env, run.dry_run)
+        run.attempt(f"auto: {candidate.id} | {employer} | {entry['refnr']}", entry["refnr"], employer, send)
+    if run.done < to_send and not run.refused:
+        log(f"auto: {candidate.id}: only {run.done} of {to_send} done in this run, not enough eligible offers")
+
+
+def not_ready(candidate: Candidate, writer, env: dict[str, str], dry_run: bool) -> str:
+    if not (candidate.mailbox or {}).get("address") or (not dry_run and not env.get(password_key(candidate.id))):
+        return f"missing mailbox address or {password_key(candidate.id)} in .env"
+    if writer is None and not template_path(candidate).exists():
+        return f"no letter template {template_path(candidate)}"
+    return ""
+
+
+def process_candidate(candidate: Candidate, history: History, writer, jobs: JobSearchClient, settings: dict, env: dict[str, str], dry_run: bool, today: date) -> list[str]:
+    """Everything one candidate sends in this run. Returns the problems met."""
+    problem = not_ready(candidate, writer, env, dry_run)
+    if problem:
+        log(f"auto: {candidate.id}: {problem}, skipped")
+        return [problem]
+    group = mailbox_group(candidate)
+    left_today, why_none = sends_left(candidate, group, settings, today)
+    if why_none:
+        log(f"auto: {candidate.id}: {why_none}")
+        return []
+    to_send = min(left_today, settings["max_per_run"])
+    store = storage.current()
+    priority = PriorityList.of(store)
+    run = CandidateRun(candidate, history, settings, env, dry_run, today, PortalClaims.of(store))
+    if priority:
+        send_priority_letters(run, priority, group, to_send)
+    if run.done < to_send and not run.refused:
+        send_offers(run, priority.reserved_emails() if priority else set(), writer, jobs, to_send, left_today)
+    return run.problems
 
 
 def update_sent_lists(candidates: list[Candidate]) -> None:

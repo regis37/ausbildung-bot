@@ -17,8 +17,8 @@ from ..storage import Storage
 
 LOG_TAIL_LINES = 400
 LOG_LINES_SHOWN = 30
-DAILY_LIMIT = 10  # used when config/automation.yaml does not set one, as in auto.py
-MAILBOX_LIMIT = 30  # same default as auto.py
+DAILY_LIMIT = 10  # used when config/automation.yaml does not set one
+MAILBOX_LIMIT = 30  # when config/automation.yaml does not set one
 
 
 def _setting(key: str, default: int) -> int:

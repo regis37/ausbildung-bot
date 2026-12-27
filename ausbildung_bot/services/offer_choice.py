@@ -1,4 +1,5 @@
 """Which offers a candidate may apply to today: what was already sent, who shares the mailbox, which offers are left."""
+import math
 from datetime import date, timedelta
 
 from .. import storage
@@ -29,6 +30,25 @@ def mailbox_group(candidate: Candidate) -> list[Candidate]:
         return [candidate]
     group = [c for c in storage.current().candidates() if ((c.mailbox or {}).get("address") or "").strip().lower() == address]
     return group if any(c.id == candidate.id for c in group) else [candidate, *group]
+
+
+def sends_left(candidate: Candidate, group: list[Candidate], settings: dict, today: date) -> tuple[int, str]:
+    """How many applications this candidate may still send today, and why when it is none."""
+    left = settings["daily_limit"] - sent_today(candidate, today)
+    if left <= 0:
+        return 0, "daily limit reached"
+    if len(group) == 1:
+        return left, ""
+    mailbox_left = settings["max_per_mailbox_per_day"] - sum(sent_today(c, today) for c in group)
+    if mailbox_left <= 0:
+        return 0, "daily limit of the shared mailbox reached"
+    # Each candidate of the mailbox who sends automatically gets an equal share, or the first ones in the list
+    # would take the whole day. One without automatic sending (auto_apply off, paused) takes no share.
+    senders = [c for c in group if c.id == candidate.id or (c.active and c.profile.get("auto_apply"))]
+    share_left = math.ceil(settings["max_per_mailbox_per_day"] / len(senders)) - sent_today(candidate, today)
+    if share_left <= 0:
+        return 0, "own share of the shared mailbox reached"
+    return min(left, mailbox_left, share_left), ""
 
 
 def taken_by_group(history: History, group: list[Candidate]) -> tuple[set[str], set[str]]:

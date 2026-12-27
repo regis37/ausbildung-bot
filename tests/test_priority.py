@@ -272,7 +272,7 @@ def test_at_most_five_priority_applications_a_day(priorities, tmp_path, monkeypa
     sent, applied = [], []
     monkeypatch.setattr(sending, "send_message", lambda message, *args: sent.append(message["To"]))
     monkeypatch.setattr(auto, "apply_to", lambda entry, *args: (applied.append(entry["refnr"]) or True, "sent"))
-    monkeypatch.setattr(auto, "sent_today", lambda candidate, today: len(sent) + len(applied))
+    monkeypatch.setattr(offer_choice, "sent_today", lambda candidate, today: len(sent) + len(applied))
     history = make_history(tmp_path, *({"refnr": f"r{n}", "employer": f"E{n}", "email": f"e{n}@x.de"} for n in range(8)))
     settings = SETTINGS | {"daily_limit": 10, "max_per_run": 4, "max_priority_per_day": 5}
     from datetime import date as real_date
@@ -315,7 +315,7 @@ def test_shared_mailbox_has_one_daily_cap_and_no_shared_employer(priorities, tmp
     assert sent == []
     target = priorities.get("test-maria", target.id)
     assert target.state == ERROR and "same mailbox" in target.note
-    monkeypatch.setattr(auto, "sent_today", lambda c, today: 15)
+    monkeypatch.setattr(offer_choice, "sent_today", lambda c, today: 15)
     log = []
     monkeypatch.setattr(auto, "log", lambda message, *args: log.append(message))
     assert auto.process_candidate(candidate, history, WRITER, JOBS(), SETTINGS | {"daily_limit": 20}, ENV, False, TODAY) == []
@@ -335,7 +335,7 @@ def test_each_candidate_of_a_shared_mailbox_gets_an_equal_share(priorities, tmp_
     settings = SETTINGS | {"daily_limit": 20, "max_per_run": 6, "max_per_mailbox_per_day": 10}
     auto.process_candidate(candidate, history, WRITER, JOBS(), settings, ENV, False, TODAY)
     assert len(sent) == 4  # ceil(10 / 3), not the 6 of a run
-    monkeypatch.setattr(auto, "sent_today", lambda c, today: 4 if c.id == candidate.id else 0)
+    monkeypatch.setattr(offer_choice, "sent_today", lambda c, today: 4 if c.id == candidate.id else 0)
     sent.clear()
     assert auto.process_candidate(candidate, history, WRITER, JOBS(), settings, ENV, False, TODAY) == []
     assert sent == [] and any("own share of the shared mailbox reached" in line for line in log)

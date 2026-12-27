@@ -1,6 +1,8 @@
 """Sends one application by e-mail: an offer of the job board, or an approved employer of the priority list."""
 import smtplib
+from dataclasses import dataclass
 from datetime import date, datetime
+from email.message import EmailMessage
 
 import anthropic
 
@@ -43,6 +45,88 @@ def _skip(application: Application, history: History, status: str, reason: str) 
     return f"skipped: {reason}"
 
 
+def _error_text(error: Exception) -> str:
+    return f"{type(error).__name__}: {error}"
+
+
+@dataclass
+class Mail:
+    """The e-mail of one application, and what is recorded about it."""
+    application: Application
+    recipient: str
+    message: EmailMessage
+    attachment: str
+    sent_at: str = ""
+
+    @classmethod
+    def build(cls, application: Application, recipient: str, draft: bool) -> "Mail":
+        candidate = application.candidate
+        attachment = build_pdf(application)
+        subject, _ = split_letter(application.letter_path.read_text(encoding="utf-8"))
+        sender = (candidate.mailbox or {}).get("address")
+        message = build_message(display_name(candidate.profile), sender, recipient, subject, message_body(application), attachment, draft=draft)
+        return cls(application, recipient, message, attachment.name)
+
+    def save_draft(self) -> str:
+        path = self.application.folder / "draft.eml"
+        save_eml(self.message, path)
+        return f"dry run: {path} for {self.recipient}"
+
+    def mark_sending(self) -> None:
+        """Before the send: if the server stops now, nobody knows whether the mail left, so it must never be sent again."""
+        self.sent_at = datetime.now().isoformat(timespec="seconds")
+        self.application.save_status(state="sending", recipient=self.recipient, attachment=self.attachment, sent_at=self.sent_at)
+
+    def send(self, env: dict[str, str]) -> None:
+        candidate = self.application.candidate
+        mailbox = candidate.mailbox or {}
+        try:
+            send_message(self.message, mailbox.get("provider") or "", mailbox.get("address"), env[password_key(candidate.id)])
+        except Exception as error:
+            self.application.save_status(state="error", error=_error_text(error), sent_at=None)
+            raise
+
+    def mark_sent(self) -> None:
+        """Kept out of send(): an error here must not make the callers believe the mail did not leave."""
+        save_eml(self.message, self.application.folder / "sent.eml")
+        self.application.save_status(state="sent", sent_at=self.sent_at)
+
+
+def _unusable_offer(application: Application, offer_text: str, jobs: JobSearchClient) -> tuple[str, str] | None:
+    """The history status and the reason when nothing can be sent for this offer."""
+    offer_file = application.folder / "offer.md"
+    if "(description not available)" in offer_text:
+        offer_file.unlink()
+        if jobs.last_detail_status == "not_found":
+            return "unavailable", "offer no longer online"
+        raise RuntimeError("offer details could not be downloaded, tried again at the next run")
+    if not parse_offer(offer_file).get("employer"):
+        return "skipped", "no employer name in the ad"
+    return None
+
+
+def _write_letter(application: Application, offer_text: str, start: str, writer) -> tuple[str, str] | None:
+    """Writes letter.txt, from the template or with the API. Returns the history status and the reason when there is no good letter."""
+    candidate, folder = application.candidate, application.folder
+    if writer is None:
+        details = parse_offer(folder / "offer.md") | ({"start": start} if start else {})
+        template = load_template(candidate)
+        letter = build_letter(template, candidate, details, offer_text)
+        mail = build_mail(template, candidate, details, offer_text)
+        if mail and not letter.startswith(SKIP_PREFIX):
+            (folder / "email.txt").write_text(mail + "\n", encoding="utf-8")
+    else:
+        letter = generate_letter(writer, candidate, offer_text, candidate_documents(candidate), _examples(candidate))
+    if letter.startswith(SKIP_PREFIX):
+        return "skipped", letter[len(SKIP_PREFIX):].strip()
+    problems = letter_problems(letter, candidate)
+    if problems:
+        (folder / "letter_rejected.txt").write_text(letter + "\n", encoding="utf-8")
+        return "letter_failed", "generated letter failed checks: " + "; ".join(problems)
+    application.letter_path.write_text(letter + "\n", encoding="utf-8")
+    return None
+
+
 def apply_to(
     entry: dict,
     candidate: Candidate,
@@ -53,69 +137,41 @@ def apply_to(
     env: dict[str, str],
     dry_run: bool = False,
 ) -> tuple[bool, str]:
+    refnr = entry["refnr"]
     start = date.fromisoformat(entry["start"]).strftime("%d.%m.%Y") if entry.get("start") else ""
-    offer = SelectedOffer(candidate, entry["refnr"], entry.get("title", ""), entry.get("employer", ""), entry.get("city", ""), start, entry["email"])
+    offer = SelectedOffer(candidate, refnr, entry.get("title", ""), entry.get("employer", ""), entry.get("city", ""), start, entry["email"])
     jobs.last_detail_status = ""
     prepare_letters([offer], jobs)
     application = Application(candidate, offer.folder)
     offer_text = (offer.folder / "offer.md").read_text(encoding="utf-8")
-    if "(description not available)" in offer_text:
-        (offer.folder / "offer.md").unlink()
-        if jobs.last_detail_status == "not_found":
-            return False, _skip(application, history, "unavailable", "offer no longer online")
-        raise RuntimeError("offer details could not be downloaded, tried again at the next run")
-    if not parse_offer(offer.folder / "offer.md").get("employer"):
-        return False, _skip(application, history, "skipped", "no employer name in the ad")
-
-    if not application.letter_path.exists():
-        if writer is None:
-            details = parse_offer(offer.folder / "offer.md") | ({"start": start} if start else {})
-            template = load_template(candidate)
-            letter = build_letter(template, candidate, details, offer_text)
-            mail = build_mail(template, candidate, details, offer_text)
-            if mail and not letter.startswith(SKIP_PREFIX):
-                (offer.folder / "email.txt").write_text(mail + "\n", encoding="utf-8")
-        else:
-            letter = generate_letter(writer, candidate, offer_text, candidate_documents(candidate), _examples(candidate))
-        if letter.startswith(SKIP_PREFIX):
-            return False, _skip(application, history, "skipped", letter[len(SKIP_PREFIX):].strip())
-        problems = letter_problems(letter, candidate)
-        if problems:
-            (offer.folder / "letter_rejected.txt").write_text(letter + "\n", encoding="utf-8")
-            return False, _skip(application, history, "letter_failed", "generated letter failed checks: " + "; ".join(problems))
-        application.letter_path.write_text(letter + "\n", encoding="utf-8")
+    left_out = _unusable_offer(application, offer_text, jobs)
+    if not left_out and not application.letter_path.exists():
+        left_out = _write_letter(application, offer_text, start, writer)
+    if left_out:
+        return False, _skip(application, history, *left_out)
 
     recipient = first_email(entry["email"])
-    sender = (candidate.mailbox or {}).get("address")
-    provider = (candidate.mailbox or {}).get("provider") or ""
-    attachment = build_pdf(application)
-    subject, _ = split_letter(application.letter_path.read_text(encoding="utf-8"))
-    message = build_message(display_name(candidate.profile), sender, recipient, subject, message_body(application), attachment, draft=dry_run)
+    mail = Mail.build(application, recipient, draft=dry_run)
     if dry_run:
-        save_eml(message, offer.folder / "draft.eml")
-        application.save_status(state="dry_run", recipient=recipient, attachment=attachment.name)
-        return False, f"dry run: {offer.folder / 'draft.eml'} for {recipient}"
-
+        message = mail.save_draft()
+        application.save_status(state="dry_run", recipient=recipient, attachment=mail.attachment)
+        return False, message
     # A DNS outage (None) does not stop the send; only a domain that clearly takes no mail does.
     if domain_receives_mail(recipient) is False:
         return False, _skip(application, history, "skipped", f"address {recipient}: the domain does not receive mail")
 
-    now = datetime.now().isoformat(timespec="seconds")
-    application.save_status(state="sending", recipient=recipient, attachment=attachment.name, sent_at=now)
-    history.set_status(candidate.id, entry["refnr"], "selected")
+    mail.mark_sending()
+    history.set_status(candidate.id, refnr, "selected")
     history.save()
     try:
-        send_message(message, provider, sender, env[password_key(candidate.id)])
-    except smtplib.SMTPRecipientsRefused as error:
-        application.save_status(state="error", error=f"{type(error).__name__}: {error}", sent_at=None)
+        mail.send(env)
+    except smtplib.SMTPRecipientsRefused:
         return False, _skip(application, history, "skipped", f"address {recipient} refused by the mail server")
-    except Exception as error:
-        application.save_status(state="error", error=f"{type(error).__name__}: {error}", sent_at=None)
-        history.set_status(candidate.id, entry["refnr"], "new")
+    except Exception:
+        history.set_status(candidate.id, refnr, "new")
         raise
-    save_eml(message, offer.folder / "sent.eml")
-    application.save_status(state="sent", sent_at=now)
-    history.set_status(candidate.id, entry["refnr"], "applied")
+    mail.mark_sent()
+    history.set_status(candidate.id, refnr, "applied")
     history.save()
     return True, f"sent to {recipient}"
 
@@ -127,33 +183,24 @@ def send_priority(target: Target, candidate: Candidate, history: History, priori
         priority.set_state(target, ERROR, "the letter is missing")
         return False, "not sent: the letter is missing"
     recipient = target.email
-    sender = (candidate.mailbox or {}).get("address")
-    provider = (candidate.mailbox or {}).get("provider") or ""
-    attachment = build_pdf(application)
-    subject, _ = split_letter(application.letter_path.read_text(encoding="utf-8"))
-    message = build_message(display_name(candidate.profile), sender, recipient, subject, message_body(application), attachment, draft=dry_run)
+    mail = Mail.build(application, recipient, draft=dry_run)
     if dry_run:
-        save_eml(message, application.folder / "draft.eml")
-        return False, f"dry run: {application.folder / 'draft.eml'} for {recipient}"
-
+        return False, mail.save_draft()
     if domain_receives_mail(recipient) is False:
         priority.set_state(target, ERROR, "the address's domain does not receive mail")
         return False, f"not sent: the domain of {recipient} does not receive mail"
 
-    now = datetime.now().isoformat(timespec="seconds")
-    application.save_status(state="sending", recipient=recipient, attachment=attachment.name, sent_at=now)
+    mail.mark_sending()
     priority.set_state(target, SENDING)
     try:
-        send_message(message, provider, sender, env[password_key(candidate.id)])
+        mail.send(env)
+    except smtplib.SMTPRecipientsRefused:
+        priority.set_state(target, ERROR, "address refused by the mail server")
+        return False, f"not sent: address {recipient} refused by the mail server"
     except Exception as error:
-        application.save_status(state="error", error=f"{type(error).__name__}: {error}", sent_at=None)
-        refused = isinstance(error, smtplib.SMTPRecipientsRefused)
-        priority.set_state(target, ERROR, "address refused by the mail server" if refused else f"{type(error).__name__}: {error}")
-        if refused:
-            return False, f"not sent: address {recipient} refused by the mail server"
+        priority.set_state(target, ERROR, _error_text(error))
         raise
-    save_eml(message, application.folder / "sent.eml")
-    application.save_status(state="sent", sent_at=now)
+    mail.mark_sent()
     priority.set_state(target, SENT)
     history.record(candidate.id, target.refnr, target.employer, 0, email=recipient, title=f"Initiativbewerbung {target.occupation}", priority=True)
     history.set_status(candidate.id, target.refnr, "applied")

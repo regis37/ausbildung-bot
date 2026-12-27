@@ -1,6 +1,8 @@
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 from ausbildung_bot import storage
 from ausbildung_bot.config import Candidate, SearchQuery
 from ausbildung_bot.core.letter_checks import letter_problems
@@ -128,6 +130,20 @@ def test_apply_sends_and_records(tmp_path, monkeypatch):
     assert storage.current().status("test-maria", "r1")["state"] == "sent"
     assert (folder / "sent.eml").exists()
     assert history.entries["test-maria:r1"]["status"] == "applied"
+
+
+def test_an_error_after_the_send_never_leads_to_a_second_one(tmp_path, monkeypatch):
+    history, sent, folder = setup_apply(tmp_path, monkeypatch, LETTER)
+
+    def disk_full(message, path):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(sending, "save_eml", disk_full)
+    with pytest.raises(OSError):
+        sending.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "x"})
+    assert len(sent) == 1
+    assert storage.current().status("test-maria", "r1")["state"] == "sending"
+    assert offer_choice.pick_offers(history, make_candidate(), SETTINGS, TODAY) == []
 
 
 def test_apply_skips_a_domain_that_receives_no_mail(tmp_path, monkeypatch):

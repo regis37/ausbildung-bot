@@ -24,7 +24,7 @@ class Setting:
     help: str
     minimum: int
     maximum: int
-    default: int  # when neither the file nor the app sets it, as in auto.DEFAULTS
+    default: int  # when neither the file nor the app sets it
 
 
 SETTINGS = (

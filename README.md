@@ -295,6 +295,8 @@ ausbildung-bot/
 │   │   ├── candidates.py    Candidate creation: id generation, validation, file creation
 │   │   ├── letters.py       Reads offers marked "x" in the report and exports them for letter writing
 │   │   ├── applications.py  Builds the application PDF and the e-mail draft per letter
+│   │   ├── offer_choice.py  What a candidate may still send today, and which offers come next
+│   │   ├── sending.py       Writes, checks and sends one application (job board or priority list)
 │   │   ├── portal.py        Applications on employer portals (`portal-…` commands)
 │   │   ├── replies.py       Reply detection in the candidate inboxes, drafts found in the Sent folder
 │   │   ├── sent.py          Per-candidate list of sent applications (output/sent/<id>.xlsx)
@@ -304,7 +306,11 @@ ausbildung-bot/
 │   │   ├── audit.py         Log of account and permission changes
 │   │   └── …                Profiles, documents, letter templates, priority list, portal reservations, settings, passwords
 │   ├── worker/
-│   │   ├── auto.py          Daily automatic applications: offer choice, quota, sending
+│   │   ├── auto.py          One automatic run: priority letters first, then the best offers
+│   │   ├── reply_check.py   Reads the replies, forwards and notifies each of them once
+│   │   ├── alerts.py        E-mails that warn when a candidate's sending does not work
+│   │   ├── run_settings.py  Settings of a run: defaults, automation.yaml, Settings page
+│   │   ├── run_log.py       The bot's log (data/auto.log)
 │   │   └── runtime.py       One run at a time, keep the computer awake, wait for the internet
 │   └── web/                 FastAPI app: login, sign-up, admin page, dashboard, candidate page (Jinja2 templates in web/templates/)
 ├── candidates/              Candidate profiles (YAML) — NOT versioned except example.yaml
