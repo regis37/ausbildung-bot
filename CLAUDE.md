@@ -8,7 +8,12 @@ A bot and a team web app that apply for German Ausbildung places on behalf of ca
 ## Working on the code
 
 - Python, FastAPI with Jinja2 and HTMX, SQLite. No separate frontend.
-- Tests: `python -m pytest -q` with the project venv (`.venv`). Keep them green before every commit.
+- Tests: `python -m pytest -q` with the project venv (`.venv`). Keep them green before every commit. `ruff check .` must pass too (rules in `ruff.toml`, run by GitHub before the tests).
+- One file, one job; one function, one step. Split a function when it needs comments to mark its parts, not to reach a line count.
+- Each layer imports only the ones below it (`docs/ARCHITECTURE.md`, checked by `tests/test_layers.py`). SQL belongs in `storage/`.
+- A comment says why, not what. Do not add an option, a layer or a dependency before something needs it.
+- Moving code and changing what it does are two separate commits.
+- Code that sends e-mail: write the state "sending" before the send, and never retry when it is unknown whether the mail left.
 - The UI texts are written in English in the code. Every new text needs FR and DE entries in `ausbildung_bot/web/i18n_catalog.py`, otherwise `tests/test_i18n.py` fails.
 - State goes through `storage.current()`. Never read or write the state files directly.
 - Settings: `config/automation.yaml`. Admins can override some of them on the Settings page (`services/settings.py`, stored in `run_state` as `setting:<name>`).

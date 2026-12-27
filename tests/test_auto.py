@@ -1,12 +1,11 @@
 from datetime import date
 from pathlib import Path
 
-from ausbildung_bot.worker import auto
-
 from ausbildung_bot import storage
 from ausbildung_bot.config import Candidate, SearchQuery
-from ausbildung_bot.storage.history import History
 from ausbildung_bot.core.letter_checks import letter_problems
+from ausbildung_bot.storage.history import History
+from ausbildung_bot.worker import auto
 
 TODAY = date(2026, 10, 25)
 SETTINGS = auto.DEFAULTS
@@ -181,6 +180,7 @@ class FakeMessages:
 
 def test_generate_letter_uses_fallbacks_only_where_supported():
     from types import SimpleNamespace
+
     from ausbildung_bot.integrations.writer import ApiWriter, generate_letter
     plain, beta = FakeMessages(), FakeMessages()
     client = SimpleNamespace(messages=plain, beta=SimpleNamespace(messages=beta))

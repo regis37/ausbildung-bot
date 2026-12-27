@@ -5,9 +5,9 @@ from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
 
 from .. import storage
+from ..config import OUTPUT_DIR, Candidate
 from ..core.jobs import JOB_PAGE_URL
 from .applications import parse_offer
-from ..config import OUTPUT_DIR, Candidate
 from .reply_log import reply_kind
 
 SENT_DIR = OUTPUT_DIR / "sent"

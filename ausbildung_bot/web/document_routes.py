@@ -1,9 +1,8 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse
 
-from ..services import audit
+from ..services import audit, profiles
 from ..services import documents as docs
-from ..services import profiles
 from ..services.users import User
 from . import auth
 from .candidate_routes import accessible, store

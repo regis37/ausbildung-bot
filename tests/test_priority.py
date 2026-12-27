@@ -4,19 +4,17 @@ from datetime import date
 import pytest
 import yaml
 from fastapi.testclient import TestClient
-
-from ausbildung_bot.worker import auto
+from test_auto import JOBS, SETTINGS, TEMPLATE, TODAY, WRITER, make_candidate, make_history
 
 from ausbildung_bot import storage
+from ausbildung_bot.core.templates import build_letter, build_mail
 from ausbildung_bot.services.access import Access
 from ausbildung_bot.services.priority import APPROVED, DRAFT, ERROR, MANUAL, SENDING, SENT, PriorityList, clean_fields
 from ausbildung_bot.services.secrets import KEY_FILE_VARIABLE
 from ausbildung_bot.services.users import Users
-from ausbildung_bot.core.templates import build_letter, build_mail
 from ausbildung_bot.web import create_app
 from ausbildung_bot.web.routes import login_limiter
-
-from test_auto import JOBS, SETTINGS, TEMPLATE, TODAY, WRITER, make_candidate, make_history
+from ausbildung_bot.worker import auto
 
 FILLER = "Ich bringe Erfahrung aus meinem Praktikum in der Pflege mit und arbeite gerne im Team. " * 12
 PRIORITY_TEMPLATE = TEMPLATE | {
@@ -286,6 +284,7 @@ def test_at_most_five_priority_applications_a_day(priorities, tmp_path, monkeypa
 
 def test_import_can_approve_without_review(priorities, tmp_path, monkeypatch):
     from argparse import Namespace
+
     from ausbildung_bot import __main__ as cli
     profile = {"id": "test-maria", "name": "Maria Test", "full_name": "Maria Anna Test", "domain": "nursing", "status": "active", "german_level": "B2",
                "earliest_start": "2027-04-01", "mailbox": {"provider": "gmail", "address": "maria@example.org"}}

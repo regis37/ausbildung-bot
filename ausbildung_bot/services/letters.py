@@ -4,9 +4,9 @@ from pathlib import Path
 from openpyxl import load_workbook
 
 from .. import storage
+from ..config import OUTPUT_DIR, Candidate
 from ..core.jobs import JOB_PAGE_URL
 from ..integrations.jobboard import JobSearchClient, extract_description
-from ..config import OUTPUT_DIR, Candidate
 
 APPLY_COLUMN = "Apply (x)"
 

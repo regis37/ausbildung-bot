@@ -4,8 +4,8 @@ from datetime import date
 from pathlib import Path
 
 from ..config import ROOT
-from .history import TAKEN_STATUSES, History
 from .base import FolderLayout
+from .history import TAKEN_STATUSES, History
 
 DATABASE_NAME = "bot.db"
 SCHEMA = """

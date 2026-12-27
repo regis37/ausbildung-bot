@@ -4,12 +4,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from .applications import first_email, parse_offer
 from ..config import Candidate
-from ..storage.history import History, employer_key
-from ..storage import SqliteStorage, Storage
-from ..core.templates import SKIP_PREFIX, build_letter, build_mail, load_template, template_path
 from ..core.letter_checks import letter_problems
+from ..core.templates import SKIP_PREFIX, build_letter, build_mail, load_template, template_path
+from ..storage import SqliteStorage, Storage
+from ..storage.history import History, employer_key
+from .applications import first_email, parse_offer
 from .portal_claims import OPEN, PortalClaims
 
 DRAFT, APPROVED, SENDING, SENT, MANUAL, DONE_BY_HAND, ERROR, REMOVED = "draft", "approved", "sending", "sent", "manual", "done_by_hand", "error", "removed"
@@ -198,7 +198,10 @@ class PriorityList:
 
     def letter(self, target: Target) -> tuple[str, str]:
         folder = self.folder(target)
-        read = lambda name: (folder / name).read_text(encoding="utf-8").strip() if (folder / name).exists() else ""
+
+        def read(name: str) -> str:
+            return (folder / name).read_text(encoding="utf-8").strip() if (folder / name).exists() else ""
+
         return read("letter.txt"), read("email.txt")
 
     def save_texts(self, candidate: Candidate, target: Target, letter: str, mail: str) -> list[str]:

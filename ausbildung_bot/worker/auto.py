@@ -10,25 +10,25 @@ import anthropic
 import yaml
 
 from .. import storage
-from ..integrations.jobboard import JobSearchClient
-from ..services.applications import Application, build_pdf, candidate_documents, first_email, message_body, parse_offer, split_letter
 from ..config import CONFIG_DIR, DATA_DIR, Candidate
-from ..storage.history import History, employer_key
-from ..services.letters import SelectedOffer, prepare_letters
+from ..core.letter_checks import SKIP_PREFIX, letter_problems
+from ..core.reply_kinds import AUTOMATIC_KINDS
+from ..core.templates import build_letter, build_mail, load_template, template_path
+from ..integrations.jobboard import JobSearchClient
 from ..integrations.mail import build_forward, build_message, build_text_message, domain_receives_mail, password_key, save_eml, send_message
 from ..integrations.pdf import display_name
-from ..services.replies import fetch_replies, forward_intro, notification, record_reply, sync_sent_drafts
-from ..core.reply_kinds import AUTOMATIC_KINDS
+from ..integrations.writer import DEFAULT_API_MODEL, ApiWriter, generate_letter
+from ..services import settings as app_settings
+from ..services.applications import Application, build_pdf, candidate_documents, first_email, message_body, parse_offer, split_letter
+from ..services.letters import SelectedOffer, prepare_letters
 from ..services.portal_claims import DONE, PortalClaims
 from ..services.priority import ERROR, SENDING, SENT, PriorityList, Target
-from ..services.reply_log import ReplyLog
-from ..services import settings as app_settings
-from ..services.secrets import runtime_env
 from ..services.replies import applications as reply_applications
+from ..services.replies import fetch_replies, forward_intro, notification, record_reply, sync_sent_drafts
+from ..services.reply_log import ReplyLog
+from ..services.secrets import runtime_env
 from ..services.sent import sent_applications, write_sent_list
-from ..core.templates import build_letter, build_mail, load_template, template_path
-from ..integrations.writer import DEFAULT_API_MODEL, ApiWriter, generate_letter
-from ..core.letter_checks import SKIP_PREFIX, letter_problems
+from ..storage.history import History, employer_key
 
 AUTOMATION_FILE = CONFIG_DIR / "automation.yaml"
 LOG_FILE = DATA_DIR / "auto.log"
@@ -384,7 +384,7 @@ def reserve(claims: PortalClaims | None, candidate_id: str, refnr: str, employer
     return claims.for_one_email(candidate_id, refnr, employer) if claims else nullcontext(True)
 
 
-def process_candidate(candidate: Candidate, history: History, writer, jobs: JobSearchClient, settings: dict, env: dict[str, str], dry_run: bool, today: date) -> list[str]:
+def process_candidate(candidate: Candidate, history: History, writer, jobs: JobSearchClient, settings: dict, env: dict[str, str], dry_run: bool, today: date) -> list[str]:  # noqa: C901
     sender = (candidate.mailbox or {}).get("address")
     if not sender or (not dry_run and not env.get(password_key(candidate.id))):
         problem = f"missing mailbox address or {password_key(candidate.id)} in .env"

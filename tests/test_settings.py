@@ -1,11 +1,10 @@
 import pytest
-
-from ausbildung_bot.worker import auto
+from test_web import app, client_for, csrf_of, users  # noqa: F401 (fixtures)
 
 from ausbildung_bot import storage
 from ausbildung_bot.services import settings as app_settings
 from ausbildung_bot.web import views
-from test_web import app, client_for, csrf_of, users  # noqa: F401 (fixtures)
+from ausbildung_bot.worker import auto
 
 
 def file_value(key):

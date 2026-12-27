@@ -25,6 +25,7 @@ def test_stale_lock_is_ignored(tmp_path):
 def test_lock_of_a_dead_process_is_removed(tmp_path):
     import subprocess
     import sys
+
     from ausbildung_bot.worker.runtime import pid_alive
 
     finished = subprocess.run([sys.executable, "-c", "pass"])
@@ -47,6 +48,7 @@ def test_lock_of_a_living_process_is_kept(tmp_path):
 
 def test_watchdog_stops_a_stuck_run(monkeypatch):
     import threading
+
     from ausbildung_bot.worker import runtime
 
     stopped, exited = threading.Event(), threading.Event()

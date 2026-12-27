@@ -9,8 +9,8 @@ from pathlib import Path
 
 from .. import storage
 from ..config import Candidate
-from ..integrations.mail import IMAP_HOSTS
 from ..core.reply_kinds import classify, classify_long, is_automatic_header
+from ..integrations.mail import IMAP_HOSTS
 
 APPLIED_STATES = ("sent", "drafted", "eml", "portal")
 FREE_MAIL_DOMAINS = {

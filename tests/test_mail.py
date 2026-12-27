@@ -43,6 +43,7 @@ def test_password_key():
 def test_long_subject_with_umlauts_keeps_its_spaces(tmp_path):
     import email as email_lib
     from email import policy as email_policy
+
     from ausbildung_bot.integrations.mail import build_message
 
     subject = "Bewerbung um einen Ausbildungsplatz als Anlagenmechaniker für Sanitär-, Heizungs- und Klimatechnik ab 01.09.2027"
@@ -58,7 +59,9 @@ def test_long_subject_with_umlauts_keeps_its_spaces(tmp_path):
 
 def test_connect_retries_once_on_dns_error(monkeypatch):
     import socket
+
     import pytest
+
     from ausbildung_bot.integrations import mail
 
     calls = []

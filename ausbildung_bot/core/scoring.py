@@ -2,8 +2,8 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 
-from .jobs import Job
 from ..config import Candidate
+from .jobs import Job
 
 IGNORED_EMAIL_DOMAINS = ("arbeitsagentur.de", "jobcenter-ge.de", "example.com")
 IGNORED_EMAIL_LOCAL_PARTS = r"(no-?reply|do-?not-?reply|datenschutz|privacy|dsb|webmaster|newsletter)"
@@ -66,7 +66,7 @@ def _apply_keywords(rules: dict, text: str, reasons: list[str]) -> int:
     return total
 
 
-def score_job(job: Job, candidate: Candidate, rules: dict, today: date | None = None) -> ScoredJob:
+def score_job(job: Job, candidate: Candidate, rules: dict, today: date | None = None) -> ScoredJob:  # noqa: C901 - one branch per scoring rule
     today = today or date.today()
     text = " ".join([job.title, job.occupation, job.employer, job.description])
     reasons: list[str] = []

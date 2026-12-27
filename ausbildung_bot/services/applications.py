@@ -89,7 +89,6 @@ def clear_old_pdfs(folder: Path) -> None:
 
 def build_pdf(application: Application) -> Path:
     candidate = application.candidate
-    offer = application.offer
     subject, body = split_letter(application.letter_path.read_text(encoding="utf-8"))
     recipient = application.recipient
     clear_old_pdfs(application.folder)

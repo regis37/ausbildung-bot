@@ -2,8 +2,8 @@ from datetime import date
 
 import yaml
 
-from ausbildung_bot.services.candidates import NewCandidate, create_candidate, make_candidate_id, validate
 from ausbildung_bot.config import Domain, _parse_candidate
+from ausbildung_bot.services.candidates import NewCandidate, create_candidate, make_candidate_id, validate
 
 
 def make_new(**overrides) -> NewCandidate:

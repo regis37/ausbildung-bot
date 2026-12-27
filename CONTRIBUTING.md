@@ -32,6 +32,8 @@ python -m pytest -q
 
 All tests must pass (a few are skipped, that is expected).
 
+GitHub also checks the code with Ruff. To run the same check before pushing: `pip install ruff==0.17.8` once, then `ruff check .` (`--fix` repairs the import order).
+
 ## Run the web app locally
 
 ```powershell

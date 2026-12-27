@@ -182,6 +182,7 @@ def test_import_mail_passwords_from_env(setup, tmp_path, monkeypatch, capsys):
     profiles.save_profile(store, "doe-jane", {"name": "Jane Doe", "domain": "nursing"})
     (tmp_path / ".env").write_text("MAIL_PASSWORD_DOE_JANE=abcdefghijklmnop\n", encoding="utf-8")
     from argparse import Namespace
+
     from ausbildung_bot.__main__ import run_import_mail_passwords
     monkeypatch.setattr("ausbildung_bot.worker.auto.LOG_FILE", tmp_path / "auto.log")
     assert run_import_mail_passwords(Namespace()) == 0

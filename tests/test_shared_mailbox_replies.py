@@ -4,10 +4,10 @@ from datetime import date
 
 import pytest
 
-from ausbildung_bot.services import replies
 from ausbildung_bot.config import Candidate, SearchQuery
-from ausbildung_bot.services.replies import Application, fetch_replies
 from ausbildung_bot.core.reply_kinds import classify_long
+from ausbildung_bot.services import replies
+from ausbildung_bot.services.replies import Application, fetch_replies
 
 MAILBOX = {"provider": "gmail", "address": "shared@example.org"}
 LEA_ID, JONAS_ID = "<lea.1@example.org>", "<jonas.1@example.org>"

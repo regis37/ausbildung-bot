@@ -178,6 +178,7 @@ def test_activity_feed_reads_the_log_for_visible_candidates_only(temporary_stora
 
 def test_todos_list_drafts_portals_replies_and_blockers():
     from types import SimpleNamespace
+
     from ausbildung_bot.web.views import todos
     maria = SimpleNamespace(id="maria", name="Maria Test", status="active")
     nora = SimpleNamespace(id="nora", name="Nora Neu", status="active")

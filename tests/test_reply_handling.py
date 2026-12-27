@@ -1,17 +1,14 @@
 import email
-from datetime import date
 from email import policy
 
 import pytest
-
-from ausbildung_bot.worker import auto
+from test_auto import TODAY, make_candidate
 
 from ausbildung_bot import storage
 from ausbildung_bot.core.reply_kinds import classify, is_automatic_header
 from ausbildung_bot.services.replies import Application, Reply, _snippet
 from ausbildung_bot.services.reply_log import ReplyLog
-
-from test_auto import TODAY, make_candidate
+from ausbildung_bot.worker import auto
 
 RAW = b"From: personal@klinik.de\r\nTo: maria@example.org\r\nSubject: Einladung\r\nMessage-ID: <m1@klinik.de>\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nGuten Tag, wir laden Sie zu einem Videogespraech ein.\r\n"
 
@@ -246,7 +243,8 @@ def test_acknowledgement_is_logged_but_not_forwarded(replies_setup):
 
 
 def test_reply_is_matched_by_the_id_of_the_mail_it_answers(tmp_path):
-    from ausbildung_bot.services.replies import Application as Sent, by_reference, match_application, sent_message_id
+    from ausbildung_bot.services.replies import Application as Sent
+    from ausbildung_bot.services.replies import by_reference, match_application, sent_message_id
     folder = tmp_path / "r1"
     folder.mkdir()
     (folder / "sent.eml").write_bytes(b"From: maria@example.org\r\nMessage-ID: <abc.123@example.org>\r\nSubject: Bewerbung\r\n\r\nbody Message-ID: <wrong@x>\r\n")

@@ -1,10 +1,10 @@
 from datetime import date
 
-from ausbildung_bot.core.jobs import Job
 from ausbildung_bot.config import Candidate, SearchQuery
+from ausbildung_bot.core.jobs import Job
+from ausbildung_bot.core.scoring import ScoredJob
 from ausbildung_bot.services.letters import read_selected_offers, render_offer
 from ausbildung_bot.services.report import write_report
-from ausbildung_bot.core.scoring import ScoredJob
 
 
 def make_candidate() -> Candidate:

@@ -7,26 +7,25 @@ from pathlib import Path
 
 import requests
 
-from .services import portal
-
 from . import storage
-from .core.jobs import Job
-from .integrations.jobboard import JobSearchClient
-from .services.candidates import FEDERAL_STATES, LANGUAGE_LEVELS, MAIL_PROVIDERS, NewCandidate, create_candidate, make_candidate_id, validate
 from .config import DOCUMENTS_DIR, OUTPUT_DIR, Candidate, load_domains, load_scoring
+from .core.jobs import Job
+from .core.scoring import ScoredJob, contact_email, score_job
+from .integrations.jobboard import JobSearchClient
+from .integrations.mail import check_login, password_key
+from .integrations.pdf import render_cv
 from .prompts import ask, ask_date, ask_list, choose, choose_many
-from .storage.history import History
+from .services import portal
 from .services.applications import create_draft, find_applications
+from .services.candidates import FEDERAL_STATES, LANGUAGE_LEVELS, MAIL_PROVIDERS, NewCandidate, create_candidate, make_candidate_id, validate
+from .services.letters import latest_report, prepare_letters, read_selected_offers
+from .services.portal_claims import OPEN, WAITING, PortalClaims
+from .services.report import write_report
+from .services.secrets import runtime_env
+from .services.sent import sent_applications, write_sent_list
+from .storage.history import History
 from .worker.auto import check_replies, is_paused, load_settings, log, mark_searched, run_auto, searched_today, update_sent_lists
 from .worker.runtime import LOCK_FILE, keep_awake, single_run, wait_for_network, watchdog
-from .services.sent import sent_applications, write_sent_list
-from .integrations.mail import check_login, password_key
-from .services.portal_claims import OPEN, WAITING, PortalClaims
-from .services.secrets import runtime_env
-from .services.letters import latest_report, prepare_letters, read_selected_offers
-from .integrations.pdf import render_cv
-from .services.report import write_report
-from .core.scoring import ScoredJob, contact_email, score_job
 
 
 def collect_jobs(client: JobSearchClient, candidate: Candidate, days: int, failures: list[str] | None = None, max_pages: int = 50) -> list[Job]:
@@ -372,9 +371,8 @@ def run_classify_replies(args: argparse.Namespace) -> int:
     from collections import Counter
 
     from .core.reply_kinds import classify, classify_long
-    from .services.reply_log import ReplyLog, status_values
-
     from .services.replies import read_texts
+    from .services.reply_log import ReplyLog, status_values
 
     store = storage.current()
     reply_log = ReplyLog.of(store)
@@ -707,7 +705,7 @@ def run_import_priority(args: argparse.Namespace) -> int:
     return 0
 
 
-def main() -> int:
+def main() -> int:  # noqa: C901 - one branch per command
     parser = argparse.ArgumentParser(prog="ausbildung_bot")
     sub = parser.add_subparsers(dest="command", required=True)
     search = sub.add_parser("search", help="find and score apprenticeship offers")

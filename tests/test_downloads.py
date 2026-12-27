@@ -3,11 +3,10 @@ from types import SimpleNamespace
 
 import pytest
 import requests
-
-from ausbildung_bot.worker import auto
-from ausbildung_bot.integrations.jobboard import MAX_DETAIL_FAILURES, JobSearchClient
-
 from test_auto import LETTER, SETTINGS, WRITER, make_candidate, setup_apply
+
+from ausbildung_bot.integrations.jobboard import MAX_DETAIL_FAILURES, JobSearchClient
+from ausbildung_bot.worker import auto
 
 
 def http_error(status: int) -> requests.HTTPError:

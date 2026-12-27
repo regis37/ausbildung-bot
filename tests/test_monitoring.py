@@ -1,11 +1,10 @@
 from datetime import date
 
-from ausbildung_bot.worker import auto
+from test_auto import TODAY, make_candidate
 
 from ausbildung_bot import storage
 from ausbildung_bot.storage.history import History
-
-from test_auto import TODAY, make_candidate
+from ausbildung_bot.worker import auto
 
 SETTINGS = auto.DEFAULTS
 
@@ -42,6 +41,7 @@ def test_match_reply_to_application(tmp_path):
 
 def test_sent_list_in_order(tmp_path):
     from openpyxl import load_workbook
+
     from ausbildung_bot.services.sent import sent_applications, write_sent_list
     letters = tmp_path / "letters"
     for refnr, status, employer in (("b", {"state": "sent", "sent_at": "2026-10-23T08:30:00", "recipient": "b@b.de", "reply_at": "2026-10-24T10:00"}, "B GmbH"), ("a", {"state": "sent", "sent_at": "2026-10-20T08:30:00", "recipient": "a@a.de"}, "A GmbH"), ("c", {"state": "drafted"}, "C GmbH")):
@@ -91,6 +91,7 @@ def test_reply_from_a_subdomain_matches_the_application(tmp_path):
 
 def test_dashboard_shows_the_daily_limit_of_the_config():
     import yaml
+
     from ausbildung_bot.config import CONFIG_DIR
     from ausbildung_bot.web import views
     configured = yaml.safe_load((CONFIG_DIR / "automation.yaml").read_text(encoding="utf-8"))["daily_limit"]

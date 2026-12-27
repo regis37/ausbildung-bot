@@ -1,13 +1,13 @@
 import email
 import html
 import imaplib
-from email import policy
-from email.header import decode_header, make_header
 import re
 import smtplib
 import socket
 import ssl
 import time
+from email import policy
+from email.header import decode_header, make_header
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
 from pathlib import Path

@@ -1,9 +1,8 @@
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from ..services import audit
+from ..services import audit, profiles
 from ..services import letter_templates as lt
-from ..services import profiles
 from ..services.users import User
 from . import auth
 from .candidate_routes import accessible, store

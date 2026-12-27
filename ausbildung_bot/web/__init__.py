@@ -9,9 +9,9 @@ from . import auth, i18n
 from .candidate_routes import router as candidate_router
 from .document_routes import router as document_router
 from .priority_routes import router as priority_router
+from .routes import router
 from .settings_routes import router as settings_router
 from .template_routes import router as template_router
-from .routes import router
 
 STATIC_DIR = Path(__file__).parent / "static"
 # The browser tab icon: public (browsers ask for it before login) and cacheable, unlike the pages.

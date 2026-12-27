@@ -4,19 +4,17 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 
 import pytest
-
-from ausbildung_bot import __main__ as cli, storage
-
-from ausbildung_bot.worker import auto
-
-from ausbildung_bot.services import portal
-from ausbildung_bot.core.jobs import JOB_PAGE_URL
-from ausbildung_bot.config import load_scoring
-from ausbildung_bot.services.portal_claims import BOT, DONE, OPEN, WAITING, PortalClaims
-from ausbildung_bot.services.priority import APPROVED, ERROR, REMOVED, PriorityList
-
 from test_auto import JOBS, SETTINGS, TODAY, WRITER, make_candidate
 from test_portal import NO_EMAIL
+
+from ausbildung_bot import __main__ as cli
+from ausbildung_bot import storage
+from ausbildung_bot.config import load_scoring
+from ausbildung_bot.core.jobs import JOB_PAGE_URL
+from ausbildung_bot.services import portal
+from ausbildung_bot.services.portal_claims import BOT, DONE, OPEN, WAITING, PortalClaims
+from ausbildung_bot.services.priority import APPROVED, ERROR, REMOVED, PriorityList
+from ausbildung_bot.worker import auto
 
 NOW = datetime(2026, 10, 25, 10, 0)
 GOOD = "Wir freuen uns auf Bewerbungen aus dem Ausland und helfen beim Visum."

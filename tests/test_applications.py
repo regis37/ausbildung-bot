@@ -2,9 +2,9 @@ from pathlib import Path
 
 from pypdf import PdfReader
 
-from ausbildung_bot.services import applications
 from ausbildung_bot.config import Candidate, SearchQuery
 from ausbildung_bot.integrations.pdf import render_cv
+from ausbildung_bot.services import applications
 
 OFFER = """# Ausbildung Anlagenmechaniker SHK (m/w/d)
 

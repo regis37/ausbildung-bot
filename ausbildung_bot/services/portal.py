@@ -14,16 +14,16 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from .. import storage
-from ..core.jobs import JOB_PAGE_URL
-from ..integrations.jobboard import JobSearchClient, _job_from_search_item, extract_description
-from .applications import Application, build_pdf, candidate_documents, parse_offer
 from ..config import Candidate
-from ..storage.history import History, employer_key
-from .letters import SelectedOffer, prepare_letters
-from ..core.scoring import contact_email, score_job
-from .portal_claims import BOT, DONE, PortalClaims
-from ..core.templates import build_letter, load_template, template_path
+from ..core.jobs import JOB_PAGE_URL
 from ..core.letter_checks import SKIP_PREFIX, letter_problems
+from ..core.scoring import contact_email, score_job
+from ..core.templates import build_letter, load_template, template_path
+from ..integrations.jobboard import JobSearchClient, _job_from_search_item, extract_description
+from ..storage.history import History, employer_key
+from .applications import Application, build_pdf, candidate_documents, parse_offer
+from .letters import SelectedOffer, prepare_letters
+from .portal_claims import BOT, DONE, PortalClaims
 
 PORTAL = "portal"
 SKIPPED = "portal_skip"  # history status: a session read the ad and ruled the offer out

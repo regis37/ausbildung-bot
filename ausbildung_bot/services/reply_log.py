@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from ..core.reply_kinds import AUTOMATIC_KINDS, OUTCOME_FOR_KIND, classify
-from ..storage import Storage, SqliteStorage
+from ..storage import SqliteStorage, Storage
 
 COLUMNS = "candidate, message_id, refnr, received, sender, subject, kind, snippet, forwarded_at, notified_at"
 KIND_PRIORITY = {"out_of_office": 0, "acknowledgement": 1, "other": 2, "invitation": 3, "rejection": 4}

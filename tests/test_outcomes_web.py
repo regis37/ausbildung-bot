@@ -3,14 +3,13 @@ from argparse import Namespace
 import pytest
 from fastapi.testclient import TestClient
 
-from ausbildung_bot.worker import auto
-
 from ausbildung_bot import storage
 from ausbildung_bot.__main__ import run_classify_replies
 from ausbildung_bot.services.reply_log import ReplyLog
 from ausbildung_bot.services.users import Users
 from ausbildung_bot.web import create_app
 from ausbildung_bot.web.routes import login_limiter
+from ausbildung_bot.worker import auto
 
 
 @pytest.fixture

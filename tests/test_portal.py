@@ -1,15 +1,12 @@
 from datetime import datetime
 
 import pytest
-
-from ausbildung_bot.worker import auto
+from test_auto import OFFER, SETTINGS, TEMPLATE, TODAY, make_candidate, make_history
 
 from ausbildung_bot.services import portal
-
-from ausbildung_bot import storage
-from ausbildung_bot.services.replies import applications as reply_applications, match_application
-
-from test_auto import OFFER, SETTINGS, TEMPLATE, TODAY, make_candidate, make_history
+from ausbildung_bot.services.replies import applications as reply_applications
+from ausbildung_bot.services.replies import match_application
+from ausbildung_bot.worker import auto
 
 SCORING = {"contact": {"email_found": 15, "no_email": -10}}
 NO_EMAIL = {"email": None, "title": "Ausbildung Pflegefachfrau"}

@@ -4,12 +4,11 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from .. import storage
-from ..services.candidates import FEDERAL_STATES, LANGUAGE_LEVELS, MAIL_PROVIDERS
 from ..config import load_domains
-from ..integrations.mail import check_login
 from ..core.reply_kinds import OUTCOMES
-from ..services import audit
-from ..services import profiles
+from ..integrations.mail import check_login
+from ..services import audit, profiles
+from ..services.candidates import FEDERAL_STATES, LANGUAGE_LEVELS, MAIL_PROVIDERS
 from ..services.secrets import MailSecrets, MissingKey, has_password
 from ..services.users import User
 from . import auth
