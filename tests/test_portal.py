@@ -3,10 +3,9 @@ from datetime import datetime
 import pytest
 from test_auto import OFFER, SETTINGS, TEMPLATE, TODAY, make_candidate, make_history
 
-from ausbildung_bot.services import portal
+from ausbildung_bot.services import offer_choice, portal
 from ausbildung_bot.services.replies import applications as reply_applications
 from ausbildung_bot.services.replies import match_application
-from ausbildung_bot.worker import auto
 
 SCORING = {"contact": {"email_found": 15, "no_email": -10}}
 NO_EMAIL = {"email": None, "title": "Ausbildung Pflegefachfrau"}
@@ -135,7 +134,7 @@ def test_done_marks_the_employer_taken_without_counting_as_an_email(prepared):
     status = portal.mark_done(make_candidate(), "r1", history, link, now=now)
     assert status["state"] == "portal" and status["recipient"] == "@karriere.klinik-muster.de"
     assert history.entries["test-maria:r1"]["status"] == "applied"
-    assert auto.sent_today(make_candidate(), TODAY) == 0
+    assert offer_choice.sent_today(make_candidate(), TODAY) == 0
     known = reply_applications(make_candidate())
     assert match_application("bewerbung@klinik-muster.de", "Ihre Bewerbung", "maria@example.org", known) == (True, known[0])
 
@@ -151,7 +150,7 @@ def test_email_found_behind_the_captcha_sends_the_offer_by_email(prepared):
     assert "\nSehr geehrter Herr Köhn,\n" in letter and "Damen und Herren" not in letter
     assert (folder.parent / "letter.txt").read_text(encoding="utf-8").strip() == letter
     assert history.entries["test-maria:r1"]["email"] == "personal@klinik.de"
-    assert auto.pick_offers(history, make_candidate(), SETTINGS, TODAY)[0]["refnr"] == "r1"
+    assert offer_choice.pick_offers(history, make_candidate(), SETTINGS, TODAY)[0]["refnr"] == "r1"
 
 
 def test_done_needs_a_prepared_application(tmp_path):

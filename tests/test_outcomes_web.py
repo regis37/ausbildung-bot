@@ -9,14 +9,14 @@ from ausbildung_bot.services.reply_log import ReplyLog
 from ausbildung_bot.services.users import Users
 from ausbildung_bot.web import create_app
 from ausbildung_bot.web.routes import login_limiter
-from ausbildung_bot.worker import auto
+from ausbildung_bot.worker import run_log
 
 
 @pytest.fixture
 def setup(temporary_storage, tmp_path, monkeypatch):
     if not isinstance(temporary_storage, storage.SqliteStorage):
         pytest.skip("the web app needs SQLite")
-    monkeypatch.setattr(auto, "LOG_FILE", tmp_path / "auto.log")
+    monkeypatch.setattr(run_log, "LOG_FILE", tmp_path / "auto.log")
     (tmp_path / "candidates").mkdir()
     (tmp_path / "candidates" / "doe-jane.yaml").write_text("name: Jane Doe\ndomain: nursing\n", encoding="utf-8")
     for refnr, subject in (("r1", "Automatische Antwort: Bewerbung"), ("r2", "Einladung zum Vorstellungsgespräch"), ("r3", "Absage"), ("r4", None)):

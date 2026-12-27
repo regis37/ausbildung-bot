@@ -14,7 +14,7 @@ from ausbildung_bot.core.jobs import JOB_PAGE_URL
 from ausbildung_bot.services import portal
 from ausbildung_bot.services.portal_claims import BOT, DONE, OPEN, WAITING, PortalClaims
 from ausbildung_bot.services.priority import APPROVED, ERROR, REMOVED, PriorityList
-from ausbildung_bot.worker import auto
+from ausbildung_bot.worker import auto, run_log
 
 NOW = datetime(2026, 10, 25, 10, 0)
 GOOD = "Wir freuen uns auf Bewerbungen aus dem Ausland und helfen beim Visum."
@@ -169,7 +169,7 @@ def test_the_bot_does_not_write_to_an_employer_a_session_is_applying_to(store, m
     history.record("test-maria", "r2", "B", 79, email="b@b.de", title="Ausbildung", start="2027-09-01", published="2026-10-20")
     PortalClaims.of(store).claim("p1", "test-lea", "x", "A")
     sent = []
-    monkeypatch.setattr(auto, "LOG_FILE", tmp_path / "auto.log")
+    monkeypatch.setattr(run_log, "LOG_FILE", tmp_path / "auto.log")
     monkeypatch.setattr(auto, "apply_to", lambda entry, *args: (sent.append(entry["refnr"]) or True, "sent"))
     monkeypatch.setattr(auto.time, "sleep", lambda seconds: None)
     settings = SETTINGS | {"daily_limit": 10}
@@ -192,7 +192,7 @@ def run_bot(store, monkeypatch, tmp_path):
         sent.append((target.employer, [c.worker for c in PortalClaims.of(store).live()]))
         return True, "sent"
 
-    monkeypatch.setattr(auto, "LOG_FILE", tmp_path / "auto.log")
+    monkeypatch.setattr(run_log, "LOG_FILE", tmp_path / "auto.log")
     monkeypatch.setattr(auto, "send_priority", record)
     monkeypatch.setattr(auto.time, "sleep", lambda seconds: None)
     auto.process_candidate(make_candidate(), store.history(), WRITER, JOBS(), SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "x"}, False, TODAY)

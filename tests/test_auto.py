@@ -4,11 +4,12 @@ from pathlib import Path
 from ausbildung_bot import storage
 from ausbildung_bot.config import Candidate, SearchQuery
 from ausbildung_bot.core.letter_checks import letter_problems
+from ausbildung_bot.services import offer_choice, sending
 from ausbildung_bot.storage.history import History
-from ausbildung_bot.worker import auto
+from ausbildung_bot.worker import auto, run_log, run_settings
 
 TODAY = date(2026, 10, 25)
-SETTINGS = auto.DEFAULTS
+SETTINGS = run_settings.DEFAULTS
 WRITER = object()
 
 
@@ -58,7 +59,7 @@ def test_pick_offers_filters_and_sorts(tmp_path):
         {"refnr": "ok", "score": 65, "employer": "G", "email": "g@g.de"},
     )
     history.set_status("other", "taken", "applied")
-    picked = auto.pick_offers(history, make_candidate(), SETTINGS, TODAY)
+    picked = offer_choice.pick_offers(history, make_candidate(), SETTINGS, TODAY)
     assert [e["refnr"] for e in picked] == ["best", "ok"]
 
 
@@ -66,7 +67,7 @@ def test_pick_offers_respects_earliest_start(tmp_path):
     history = make_history(tmp_path, {"refnr": "r1", "start": "2027-04-01"})
     candidate = make_candidate()
     candidate.earliest_start = date(2027, 8, 1)
-    assert auto.pick_offers(history, candidate, SETTINGS, TODAY) == []
+    assert offer_choice.pick_offers(history, candidate, SETTINGS, TODAY) == []
 
 
 def test_sync_history_and_sent_today(tmp_path):
@@ -82,8 +83,8 @@ def test_sync_history_and_sent_today(tmp_path):
     assert history.entries["test-maria:sent-1"]["status"] == "applied"
     assert history.entries["test-maria:draft-1"]["status"] == "selected"
     assert history.taken_emails() == {"ausbildung@klinik-muster.de"}
-    assert auto.sent_today(candidate, TODAY) == 1
-    assert auto.sent_today(candidate, date(2026, 10, 26)) == 0
+    assert offer_choice.sent_today(candidate, TODAY) == 1
+    assert offer_choice.sent_today(candidate, date(2026, 10, 26)) == 0
 
 
 def test_letter_problems():
@@ -109,11 +110,11 @@ def setup_apply(tmp_path, monkeypatch, letter: str):
         return path
 
     sent = []
-    monkeypatch.setattr(auto, "prepare_letters", fake_prepare)
-    monkeypatch.setattr(auto, "build_pdf", fake_pdf)
-    monkeypatch.setattr(auto, "candidate_documents", lambda candidate: [])
-    monkeypatch.setattr(auto, "generate_letter", lambda *args, **kwargs: letter)
-    monkeypatch.setattr(auto, "send_message", lambda message, *args: sent.append(message))
+    monkeypatch.setattr(sending, "prepare_letters", fake_prepare)
+    monkeypatch.setattr(sending, "build_pdf", fake_pdf)
+    monkeypatch.setattr(sending, "candidate_documents", lambda candidate: [])
+    monkeypatch.setattr(sending, "generate_letter", lambda *args, **kwargs: letter)
+    monkeypatch.setattr(sending, "send_message", lambda message, *args: sent.append(message))
     history = make_history(tmp_path, {"refnr": "r1"})
     return history, sent, letters / "test-maria" / "r1"
 
@@ -121,7 +122,7 @@ def setup_apply(tmp_path, monkeypatch, letter: str):
 def test_apply_sends_and_records(tmp_path, monkeypatch):
     history, sent, folder = setup_apply(tmp_path, monkeypatch, LETTER)
     env = {"MAIL_PASSWORD_TEST_MARIA": "secret"}
-    ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, env)
+    ok, message = sending.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, env)
     assert ok and message == "sent to ausbildung@klinik-muster.de"
     assert len(sent) == 1 and sent[0]["X-Unsent"] is None
     assert storage.current().status("test-maria", "r1")["state"] == "sent"
@@ -131,22 +132,22 @@ def test_apply_sends_and_records(tmp_path, monkeypatch):
 
 def test_apply_skips_a_domain_that_receives_no_mail(tmp_path, monkeypatch):
     history, sent, folder = setup_apply(tmp_path, monkeypatch, LETTER)
-    monkeypatch.setattr(auto, "domain_receives_mail", lambda address: False)
-    ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "secret"})
+    monkeypatch.setattr(sending, "domain_receives_mail", lambda address: False)
+    ok, message = sending.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "secret"})
     assert not ok and "does not receive mail" in message
     assert sent == [] and history.entries["test-maria:r1"]["status"] == "skipped"
 
 
 def test_apply_sends_when_dns_gives_no_clear_answer(tmp_path, monkeypatch):
     history, sent, folder = setup_apply(tmp_path, monkeypatch, LETTER)
-    monkeypatch.setattr(auto, "domain_receives_mail", lambda address: None)
-    ok, _ = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "secret"})
+    monkeypatch.setattr(sending, "domain_receives_mail", lambda address: None)
+    ok, _ = sending.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "secret"})
     assert ok and len(sent) == 1
 
 
 def test_apply_dry_run_sends_nothing(tmp_path, monkeypatch):
     history, sent, folder = setup_apply(tmp_path, monkeypatch, LETTER)
-    ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {}, dry_run=True)
+    ok, message = sending.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {}, dry_run=True)
     assert not ok and message.startswith("dry run")
     assert sent == [] and (folder / "draft.eml").exists()
     assert history.entries["test-maria:r1"]["status"] == "new"
@@ -154,7 +155,7 @@ def test_apply_dry_run_sends_nothing(tmp_path, monkeypatch):
 
 def test_apply_skips_when_model_declines(tmp_path, monkeypatch):
     history, sent, folder = setup_apply(tmp_path, monkeypatch, "SKIP: work permit required")
-    ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {})
+    ok, message = sending.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {})
     assert not ok and message == "skipped: work permit required"
     assert sent == [] and (folder / "skipped.txt").exists()
     assert history.entries["test-maria:r1"]["status"] == "skipped"
@@ -162,7 +163,7 @@ def test_apply_skips_when_model_declines(tmp_path, monkeypatch):
 
 def test_apply_rejects_bad_letter(tmp_path, monkeypatch):
     history, sent, folder = setup_apply(tmp_path, monkeypatch, "Hallo, ich will [Beruf] werden.")
-    ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {})
+    ok, message = sending.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {})
     assert not ok and "failed checks" in message
     assert sent == [] and not (folder / "letter.txt").exists() and (folder / "letter_rejected.txt").exists()
     assert history.entries["test-maria:r1"]["status"] == "letter_failed"
@@ -231,9 +232,9 @@ def test_salutation_falls_back_when_unsure():
 
 def test_apply_with_template(tmp_path, monkeypatch):
     history, sent, folder = setup_apply(tmp_path, monkeypatch, "unused")
-    monkeypatch.setattr(auto, "load_template", lambda candidate: TEMPLATE)
+    monkeypatch.setattr(sending, "load_template", lambda candidate: TEMPLATE)
     entry = history.entries["test-maria:r1"] | {"title": "Ausbildung Pflegefachfrau"}
-    ok, message = auto.apply_to(entry, make_candidate(), history, None, JOBS(), SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "x"})
+    ok, message = sending.apply_to(entry, make_candidate(), history, None, JOBS(), SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "x"})
     assert ok, message
     assert (folder / "letter.txt").read_text(encoding="utf-8").startswith("Betreff: Bewerbung um einen Ausbildungsplatz zur Pflegefachfrau ab 01.09.2027")
 
@@ -241,7 +242,7 @@ def test_apply_with_template(tmp_path, monkeypatch):
 def test_one_run_sends_at_most_max_per_run_with_pauses(tmp_path, monkeypatch):
     history = make_history(tmp_path, *({"refnr": f"r{n}", "employer": f"E{n}", "email": f"e{n}@x.de"} for n in range(8)))
     sent, pauses = [], []
-    monkeypatch.setattr(auto, "LOG_FILE", tmp_path / "auto.log")
+    monkeypatch.setattr(run_log, "LOG_FILE", tmp_path / "auto.log")
     monkeypatch.setattr(auto, "apply_to", lambda entry, *args: (sent.append(entry["refnr"]) or True, "sent"))
     monkeypatch.setattr(auto.time, "sleep", lambda seconds: pauses.append(seconds))
     settings = SETTINGS | {"daily_limit": 10, "max_per_run": 4, "pause_between_sends_seconds": [60, 180]}
@@ -259,7 +260,7 @@ def test_a_refused_mailbox_stops_the_run_after_one_try(tmp_path, monkeypatch):
         tried.append(entry["refnr"])
         raise smtplib.SMTPServerDisconnected("Connection unexpectedly closed")
 
-    monkeypatch.setattr(auto, "LOG_FILE", tmp_path / "auto.log")
+    monkeypatch.setattr(run_log, "LOG_FILE", tmp_path / "auto.log")
     monkeypatch.setattr(auto, "apply_to", refused)
     monkeypatch.setattr(auto.time, "sleep", lambda seconds: None)
     problems = auto.process_candidate(make_candidate(), history, WRITER, JOBS(), SETTINGS | {"max_per_run": 4}, {"MAIL_PASSWORD_TEST_MARIA": "x"}, False, TODAY)
@@ -275,7 +276,7 @@ def test_other_errors_still_try_the_next_offer(tmp_path, monkeypatch):
         tried.append(entry["refnr"])
         raise ValueError("broken ad")
 
-    monkeypatch.setattr(auto, "LOG_FILE", tmp_path / "auto.log")
+    monkeypatch.setattr(run_log, "LOG_FILE", tmp_path / "auto.log")
     monkeypatch.setattr(auto, "apply_to", bad_offer)
     auto.process_candidate(make_candidate(), history, WRITER, JOBS(), SETTINGS | {"max_per_run": 4}, {"MAIL_PASSWORD_TEST_MARIA": "x"}, False, TODAY)
     assert len(tried) == 3
@@ -296,6 +297,6 @@ def test_offer_without_employer_name_is_skipped(tmp_path, monkeypatch):
             offer.folder.mkdir(parents=True, exist_ok=True)
             (offer.folder / "offer.md").write_text("# Ausbildung\n\n- Employer: \n- Address: 04860 Torgau\n\n## Description\n\nText\n", encoding="utf-8")
 
-    monkeypatch.setattr(auto, "prepare_letters", prepare)
-    ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "x"})
+    monkeypatch.setattr(sending, "prepare_letters", prepare)
+    ok, message = sending.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "x"})
     assert not ok and message == "skipped: no employer name in the ad" and sent == []

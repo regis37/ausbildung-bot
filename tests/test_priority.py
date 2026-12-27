@@ -8,13 +8,14 @@ from test_auto import JOBS, SETTINGS, TEMPLATE, TODAY, WRITER, make_candidate, m
 
 from ausbildung_bot import storage
 from ausbildung_bot.core.templates import build_letter, build_mail
+from ausbildung_bot.services import offer_choice, sending
 from ausbildung_bot.services.access import Access
 from ausbildung_bot.services.priority import APPROVED, DRAFT, ERROR, MANUAL, SENDING, SENT, PriorityList, clean_fields
 from ausbildung_bot.services.secrets import KEY_FILE_VARIABLE
 from ausbildung_bot.services.users import Users
 from ausbildung_bot.web import create_app
 from ausbildung_bot.web.routes import login_limiter
-from ausbildung_bot.worker import auto
+from ausbildung_bot.worker import auto, run_log
 
 FILLER = "Ich bringe Erfahrung aus meinem Praktikum in der Pflege mit und arbeite gerne im Team. " * 12
 PRIORITY_TEMPLATE = TEMPLATE | {
@@ -47,8 +48,8 @@ def priorities(temporary_storage, tmp_path, monkeypatch):
     templates = temporary_storage.root / "templates"
     templates.mkdir(parents=True, exist_ok=True)
     (templates / "test-maria.yaml").write_text(yaml.safe_dump(PRIORITY_TEMPLATE, allow_unicode=True), encoding="utf-8")
-    monkeypatch.setattr(auto, "LOG_FILE", tmp_path / "auto.log")
-    monkeypatch.setattr(auto, "build_pdf", fake_pdf)
+    monkeypatch.setattr(run_log, "LOG_FILE", tmp_path / "auto.log")
+    monkeypatch.setattr(sending, "build_pdf", fake_pdf)
     monkeypatch.setattr(auto.time, "sleep", lambda seconds: None)
     return PriorityList(temporary_storage)
 
@@ -123,7 +124,7 @@ def test_approved_priority_is_sent_first_then_the_job_board(priorities, tmp_path
     priorities.move(priorities.get("test-maria", second.id), -1)
     history = make_history(tmp_path, *({"refnr": f"r{n}", "employer": f"E{n}", "email": f"e{n}@x.de"} for n in range(5)), {"refnr": "same", "employer": "Haus Stern Ad", "email": "info@haus-stern.de", "score": 99})
     sent, applied = [], []
-    monkeypatch.setattr(auto, "send_message", lambda message, *args: sent.append(message))
+    monkeypatch.setattr(sending, "send_message", lambda message, *args: sent.append(message))
     monkeypatch.setattr(auto, "apply_to", lambda entry, *args: (applied.append(entry["refnr"]) or True, "sent"))
     problems = auto.process_candidate(candidate, history, WRITER, JOBS(), SETTINGS | {"max_per_run": 4}, ENV, False, TODAY)
     assert problems == []
@@ -141,12 +142,12 @@ def test_daily_limit_counts_priority_sends(priorities, tmp_path, monkeypatch):
     candidate = maria()
     for n in range(3):
         priorities.approve(candidate, add(priorities, employer=f"Haus {n}", email=f"h{n}@x.de"), None)
-    monkeypatch.setattr(auto, "send_message", lambda message, *args: None)
+    monkeypatch.setattr(sending, "send_message", lambda message, *args: None)
     history = make_history(tmp_path, {"refnr": "r1"})
     auto.process_candidate(candidate, history, WRITER, JOBS(), SETTINGS | {"daily_limit": 2, "max_per_run": 4}, ENV, False, TODAY)
     states = [t.state for t in priorities.for_candidate("test-maria")]
     assert states == [SENT, SENT, APPROVED]
-    assert auto.sent_today(candidate, date.today()) == 2
+    assert offer_choice.sent_today(candidate, date.today()) == 2
 
 
 def test_failed_priority_send_is_not_retried_blindly(priorities, tmp_path, monkeypatch):
@@ -160,7 +161,7 @@ def test_failed_priority_send_is_not_retried_blindly(priorities, tmp_path, monke
             raise smtplib.SMTPRecipientsRefused({"info@haus-sonne.de": (550, b"no such user")})
         raise OSError("network down")
 
-    monkeypatch.setattr(auto, "send_message", send)
+    monkeypatch.setattr(sending, "send_message", send)
     monkeypatch.setattr(auto, "apply_to", lambda *args: (False, "none"))
     problems = auto.process_candidate(candidate, make_history(tmp_path), WRITER, JOBS(), SETTINGS, ENV, False, TODAY)
     assert len(problems) == 1 and "network down" in problems[0]
@@ -174,8 +175,8 @@ def test_priority_to_a_domain_without_mail_is_not_sent(priorities, tmp_path, mon
     candidate = maria()
     target = add(priorities)
     priorities.approve(candidate, target, None)
-    monkeypatch.setattr(auto, "domain_receives_mail", lambda address: False)
-    monkeypatch.setattr(auto, "send_message", lambda *args: pytest.fail("sent to a domain without mail"))
+    monkeypatch.setattr(sending, "domain_receives_mail", lambda address: False)
+    monkeypatch.setattr(sending, "send_message", lambda *args: pytest.fail("sent to a domain without mail"))
     monkeypatch.setattr(auto, "apply_to", lambda *args: (False, "none"))
     auto.process_candidate(candidate, make_history(tmp_path), WRITER, JOBS(), SETTINGS, ENV, False, TODAY)
     target = priorities.get("test-maria", target.id)
@@ -194,7 +195,7 @@ def test_dry_run_sends_nothing(priorities, tmp_path, monkeypatch):
     candidate = maria()
     target = add(priorities)
     priorities.approve(candidate, target, None)
-    monkeypatch.setattr(auto, "send_message", lambda *args: pytest.fail("sent during a dry run"))
+    monkeypatch.setattr(sending, "send_message", lambda *args: pytest.fail("sent during a dry run"))
     monkeypatch.setattr(auto, "apply_to", lambda *args: (False, "dry run: x"))
     auto.process_candidate(candidate, make_history(tmp_path), WRITER, JOBS(), SETTINGS, {}, True, TODAY)
     assert priorities.get("test-maria", target.id).state == APPROVED
@@ -269,7 +270,7 @@ def test_at_most_five_priority_applications_a_day(priorities, tmp_path, monkeypa
     for n in range(7):
         priorities.approve(candidate, add(priorities, employer=f"Heim {n}", email=f"heim{n}@x.de"), None)
     sent, applied = [], []
-    monkeypatch.setattr(auto, "send_message", lambda message, *args: sent.append(message["To"]))
+    monkeypatch.setattr(sending, "send_message", lambda message, *args: sent.append(message["To"]))
     monkeypatch.setattr(auto, "apply_to", lambda entry, *args: (applied.append(entry["refnr"]) or True, "sent"))
     monkeypatch.setattr(auto, "sent_today", lambda candidate, today: len(sent) + len(applied))
     history = make_history(tmp_path, *({"refnr": f"r{n}", "employer": f"E{n}", "email": f"e{n}@x.de"} for n in range(8)))
@@ -308,7 +309,7 @@ def test_shared_mailbox_has_one_daily_cap_and_no_shared_employer(priorities, tmp
     history = make_history(tmp_path, {"refnr": "n1", "candidate": "test-nora", "employer": "Haus Sonne Ad", "email": "info@haus-sonne.de"})
     history.set_status("test-nora", "n1", "applied")
     sent = []
-    monkeypatch.setattr(auto, "send_message", lambda message, *args: sent.append(message["To"]))
+    monkeypatch.setattr(sending, "send_message", lambda message, *args: sent.append(message["To"]))
     monkeypatch.setattr(auto, "apply_to", lambda *args: (False, "none"))
     auto.process_candidate(candidate, history, WRITER, JOBS(), SETTINGS, ENV, False, TODAY)
     assert sent == []

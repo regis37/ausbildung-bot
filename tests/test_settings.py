@@ -4,7 +4,7 @@ from test_web import app, client_for, csrf_of, users  # noqa: F401 (fixtures)
 from ausbildung_bot import storage
 from ausbildung_bot.services import settings as app_settings
 from ausbildung_bot.web import views
-from ausbildung_bot.worker import auto
+from ausbildung_bot.worker import run_settings
 
 
 def file_value(key):
@@ -29,15 +29,15 @@ def test_a_higher_daily_limit_raises_the_sends_per_run():
 
 def test_the_bot_uses_the_values_set_in_the_app(temporary_storage):
     if not isinstance(temporary_storage, storage.SqliteStorage):
-        assert auto.load_settings()["daily_limit"] == file_value("daily_limit")
+        assert run_settings.load_settings()["daily_limit"] == file_value("daily_limit")
         return
     app_settings.save(temporary_storage.connection, "daily_limit", 33)
     app_settings.save(temporary_storage.connection, "min_score", 40)
-    loaded = auto.load_settings()
+    loaded = run_settings.load_settings()
     assert loaded["daily_limit"] == 33 and loaded["min_score"] == 40 and loaded["max_per_run"] >= 10
     assert views.daily_limit() == 33
     app_settings.save(temporary_storage.connection, "daily_limit", None)
-    assert auto.load_settings()["daily_limit"] == file_value("daily_limit")
+    assert run_settings.load_settings()["daily_limit"] == file_value("daily_limit")
 
 
 def test_only_admins_see_the_settings_page(app, users):  # noqa: F811

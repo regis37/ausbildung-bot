@@ -24,7 +24,10 @@ from .services.report import write_report
 from .services.secrets import runtime_env
 from .services.sent import sent_applications, write_sent_list
 from .storage.history import History
-from .worker.auto import check_replies, is_paused, load_settings, log, mark_searched, run_auto, searched_today, update_sent_lists
+from .worker.auto import is_paused, mark_searched, run_auto, searched_today, update_sent_lists
+from .worker.reply_check import check_replies
+from .worker.run_log import log
+from .worker.run_settings import load_settings
 from .worker.runtime import LOCK_FILE, keep_awake, single_run, wait_for_network, watchdog
 
 
@@ -570,7 +573,7 @@ def run_portal_claims(args: argparse.Namespace) -> int:
 
 
 def run_portal_email(args: argparse.Namespace) -> int:
-    from .worker.auto import apply_to
+    from .services.sending import apply_to
     candidate = _candidate(args.candidate)
     if candidate is None:
         return 1

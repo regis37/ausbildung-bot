@@ -4,22 +4,22 @@ from test_auto import TODAY, make_candidate
 
 from ausbildung_bot import storage
 from ausbildung_bot.storage.history import History
-from ausbildung_bot.worker import auto
+from ausbildung_bot.worker import alerts, auto, run_log, run_settings
 
-SETTINGS = auto.DEFAULTS
+SETTINGS = run_settings.DEFAULTS
 
 
 def test_paused_run_does_nothing(tmp_path, monkeypatch):
     storage.current().pause("paused")
-    monkeypatch.setattr(auto, "LOG_FILE", tmp_path / "auto.log")
+    monkeypatch.setattr(run_log, "LOG_FILE", tmp_path / "auto.log")
     monkeypatch.setattr(auto, "process_candidate", lambda *args: (_ for _ in ()).throw(AssertionError("must not run")))
     assert auto.run_auto([make_candidate()], History(tmp_path / "history.json"), today=TODAY) == 0
 
 
 def test_errors_alert_only_in_the_evening_when_day_incomplete():
-    assert auto.alert_reasons(["timeout"], 0, TODAY, SETTINGS, TODAY, hour=9) == []
-    assert auto.alert_reasons(["timeout"], SETTINGS["daily_limit"], TODAY, SETTINGS, TODAY, hour=20) == []
-    assert auto.alert_reasons(["timeout"], 1, TODAY, SETTINGS, TODAY, hour=20) == ["timeout"]
+    assert alerts.alert_reasons(["timeout"], 0, TODAY, SETTINGS, TODAY, hour=9) == []
+    assert alerts.alert_reasons(["timeout"], SETTINGS["daily_limit"], TODAY, SETTINGS, TODAY, hour=20) == []
+    assert alerts.alert_reasons(["timeout"], 1, TODAY, SETTINGS, TODAY, hour=20) == ["timeout"]
 
 
 def test_search_once_a_day():
@@ -57,30 +57,30 @@ def test_sent_list_in_order(tmp_path):
 
 
 def test_alert_reasons():
-    assert auto.alert_reasons([], 1, TODAY, SETTINGS, TODAY) == []
-    assert auto.alert_reasons([], 0, date(2026, 10, 24), SETTINGS, TODAY) == []
-    assert auto.alert_reasons([], 0, date(2026, 10, 22), SETTINGS, TODAY) == ["no application sent since 22.10.2026 (alert after 3 days)"]
-    assert auto.alert_reasons(["SMTPAuthenticationError"], 2, TODAY, SETTINGS, TODAY) == ["SMTPAuthenticationError"]
+    assert alerts.alert_reasons([], 1, TODAY, SETTINGS, TODAY) == []
+    assert alerts.alert_reasons([], 0, date(2026, 10, 24), SETTINGS, TODAY) == []
+    assert alerts.alert_reasons([], 0, date(2026, 10, 22), SETTINGS, TODAY) == ["no application sent since 22.10.2026 (alert after 3 days)"]
+    assert alerts.alert_reasons(["SMTPAuthenticationError"], 2, TODAY, SETTINGS, TODAY) == ["SMTPAuthenticationError"]
 
 
 def test_send_alert_once_per_day(tmp_path, monkeypatch):
     sent = []
-    monkeypatch.setattr(auto, "send_message", lambda message, *args: sent.append(message))
-    monkeypatch.setattr(auto, "LOG_FILE", tmp_path / "auto.log")
+    monkeypatch.setattr(alerts, "send_message", lambda message, *args: sent.append(message))
+    monkeypatch.setattr(run_log, "LOG_FILE", tmp_path / "auto.log")
     env = {"MAIL_PASSWORD_TEST_MARIA": "secret"}
     for _ in range(2):
-        auto.send_alert(make_candidate(), ["broken"], SETTINGS, env, TODAY)
+        alerts.send_alert(make_candidate(), ["broken"], SETTINGS, env, TODAY)
     assert len(sent) == 1
     assert sent[0]["To"] == "maria@example.org" and "- broken" in sent[0].get_content()
     assert storage.current().alert_day("test-maria") == "2026-10-25"
-    auto.send_alert(make_candidate(), ["broken"], SETTINGS | {"alert_to": "me@example.org"}, env, date(2026, 10, 26))
+    alerts.send_alert(make_candidate(), ["broken"], SETTINGS | {"alert_to": "me@example.org"}, env, date(2026, 10, 26))
     assert sent[1]["To"] == "me@example.org"
 
 
 def test_last_sent():
     for refnr, status in (("a", {"state": "sent", "sent_at": "2026-10-20T08:00:00"}), ("b", {"state": "sent", "sent_at": "2026-10-23T08:00:00"}), ("c", {"state": "drafted"})):
         storage.current().update_status("test-maria", refnr, **status)
-    assert auto.last_sent(make_candidate()) == date(2026, 10, 23)
+    assert alerts.last_sent(make_candidate()) == date(2026, 10, 23)
 
 
 def test_reply_from_a_subdomain_matches_the_application(tmp_path):

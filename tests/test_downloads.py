@@ -6,7 +6,7 @@ import requests
 from test_auto import LETTER, SETTINGS, WRITER, make_candidate, setup_apply
 
 from ausbildung_bot.integrations.jobboard import MAX_DETAIL_FAILURES, JobSearchClient
-from ausbildung_bot.worker import auto
+from ausbildung_bot.services import sending
 
 
 def http_error(status: int) -> requests.HTTPError:
@@ -50,13 +50,13 @@ def setup_unavailable(tmp_path, monkeypatch, status: str):
             (offer.folder / "offer.md").write_text("# x\n\n(description not available)\n", encoding="utf-8")
             jobs.last_detail_status = status
 
-    monkeypatch.setattr(auto, "prepare_letters", prepare)
+    monkeypatch.setattr(sending, "prepare_letters", prepare)
     return history, folder
 
 
 def test_offer_gone_is_skipped(tmp_path, monkeypatch):
     history, folder = setup_unavailable(tmp_path, monkeypatch, "not_found")
-    ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, SimpleNamespace(), SETTINGS, {})
+    ok, message = sending.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, SimpleNamespace(), SETTINGS, {})
     assert not ok and message == "skipped: offer no longer online"
     assert history.entries["test-maria:r1"]["status"] == "unavailable"
 
@@ -64,7 +64,7 @@ def test_offer_gone_is_skipped(tmp_path, monkeypatch):
 def test_download_error_is_retried_later(tmp_path, monkeypatch):
     history, folder = setup_unavailable(tmp_path, monkeypatch, "error")
     with pytest.raises(RuntimeError):
-        auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, SimpleNamespace(), SETTINGS, {})
+        sending.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, SimpleNamespace(), SETTINGS, {})
     assert history.entries["test-maria:r1"]["status"] == "new"
     assert not (folder / "offer.md").exists() and not (folder / "skipped.txt").exists()
 
@@ -75,7 +75,7 @@ def test_refused_address_is_skipped(tmp_path, monkeypatch):
     def refuse(message, *args):
         raise smtplib.SMTPRecipientsRefused({"ausbildung@klinik-muster.de": (550, b"no such user")})
 
-    monkeypatch.setattr(auto, "send_message", refuse)
-    ok, message = auto.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, SimpleNamespace(last_detail_status="ok"), SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "x"})
+    monkeypatch.setattr(sending, "send_message", refuse)
+    ok, message = sending.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, SimpleNamespace(last_detail_status="ok"), SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "x"})
     assert not ok and "refused" in message
     assert history.entries["test-maria:r1"]["status"] == "skipped"

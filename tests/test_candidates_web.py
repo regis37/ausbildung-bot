@@ -184,7 +184,7 @@ def test_import_mail_passwords_from_env(setup, tmp_path, monkeypatch, capsys):
     from argparse import Namespace
 
     from ausbildung_bot.__main__ import run_import_mail_passwords
-    monkeypatch.setattr("ausbildung_bot.worker.auto.LOG_FILE", tmp_path / "auto.log")
+    monkeypatch.setattr("ausbildung_bot.worker.run_log.LOG_FILE", tmp_path / "auto.log")
     assert run_import_mail_passwords(Namespace()) == 0
     assert MailSecrets(store).password("doe-jane") == "abcdefghijklmnop"
 
