@@ -13,3 +13,4 @@ templates/*
 data-backup*/
 docs/*.pdf
 .claude/skills/
+.idea/
