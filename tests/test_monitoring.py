@@ -1,7 +1,9 @@
 from datetime import date
 
-from ausbildung_bot import auto, storage
-from ausbildung_bot.history import History
+from ausbildung_bot.worker import auto
+
+from ausbildung_bot import storage
+from ausbildung_bot.storage.history import History
 
 from test_auto import TODAY, make_candidate
 
@@ -28,7 +30,7 @@ def test_search_once_a_day():
 
 
 def test_match_reply_to_application(tmp_path):
-    from ausbildung_bot.replies import Application, match_application
+    from ausbildung_bot.services.replies import Application, match_application
     known = [Application(tmp_path, "bewerbung@klinik.de", "Klinik", ""), Application(tmp_path, "chef@t-online.de", "Chef", "")]
     assert match_application("Bewerbung@Klinik.de", "Re: Hallo", "me@gmail.com", known) == (True, known[0])
     assert match_application("personal@klinik.de", "Einladung", "me@gmail.com", known) == (True, known[0])
@@ -40,7 +42,7 @@ def test_match_reply_to_application(tmp_path):
 
 def test_sent_list_in_order(tmp_path):
     from openpyxl import load_workbook
-    from ausbildung_bot.sent import sent_applications, write_sent_list
+    from ausbildung_bot.services.sent import sent_applications, write_sent_list
     letters = tmp_path / "letters"
     for refnr, status, employer in (("b", {"state": "sent", "sent_at": "2026-10-23T08:30:00", "recipient": "b@b.de", "reply_at": "2026-10-24T10:00"}, "B GmbH"), ("a", {"state": "sent", "sent_at": "2026-10-20T08:30:00", "recipient": "a@a.de"}, "A GmbH"), ("c", {"state": "drafted"}, "C GmbH")):
         folder = letters / "test-maria" / refnr
@@ -82,7 +84,7 @@ def test_last_sent():
 
 
 def test_reply_from_a_subdomain_matches_the_application(tmp_path):
-    from ausbildung_bot.replies import Application, match_application
+    from ausbildung_bot.services.replies import Application, match_application
     known = [Application(tmp_path, "gabriele.prinz@krefeld.de", "Stadt Krefeld", "")]
     assert match_application("katrin.holz+x@karriere.krefeld.de", "Fehlende Unterlagen", "me@gmail.com", known) == (True, known[0])
 

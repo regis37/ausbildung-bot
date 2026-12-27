@@ -8,8 +8,8 @@ import yaml
 from .. import storage
 from ..config import CONFIG_DIR, Candidate
 from ..services import settings as app_settings
-from ..reply_kinds import AUTOMATIC_KINDS, OUTCOMES
-from ..sent import sent_applications
+from ..core.reply_kinds import AUTOMATIC_KINDS, OUTCOMES
+from ..services.sent import sent_applications
 from ..services.access import Ownership
 from ..services.priority import PriorityList
 from ..services.reply_log import ReplyLog, reply_kind

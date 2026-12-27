@@ -67,7 +67,7 @@ They are all in [CLAUDE.md](CLAUDE.md), which Claude Code reads by itself. The m
 
 - The UI is in French. Every new French text needs its EN and DE translation in `ausbildung_bot/web/i18n_catalog.py`, otherwise `tests/test_i18n.py` fails.
 - State always goes through `storage.current()`. Never read or write the state files directly.
-- A change to the reply rules (`reply_kinds.py`) is first dry-run on the replies stored on the server: ask Regis.
+- A change to the reply rules (`core/reply_kinds.py`) is first dry-run on the replies stored on the server: ask Regis.
 - Never invent personal data (an address, a phone number) on a form.
 - Never put real candidate names or personal data in the repository (tests, examples, comments): use example names such as Anna Muster or Max Mustermann.
 

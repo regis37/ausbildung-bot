@@ -2,8 +2,12 @@ from datetime import datetime
 
 import pytest
 
-from ausbildung_bot import auto, portal, storage
-from ausbildung_bot.replies import applications as reply_applications, match_application
+from ausbildung_bot.worker import auto
+
+from ausbildung_bot.services import portal
+
+from ausbildung_bot import storage
+from ausbildung_bot.services.replies import applications as reply_applications, match_application
 
 from test_auto import OFFER, SETTINGS, TEMPLATE, TODAY, make_candidate, make_history
 

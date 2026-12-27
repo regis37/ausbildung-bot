@@ -8,7 +8,7 @@ from pathlib import Path
 
 import yaml
 
-from ..candidates import FEDERAL_STATES, LANGUAGE_LEVELS, MAIL_PROVIDERS, NewCandidate, to_yaml_data
+from .candidates import FEDERAL_STATES, LANGUAGE_LEVELS, MAIL_PROVIDERS, NewCandidate, to_yaml_data
 from ..storage import SqliteStorage
 
 EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[a-z]{2,}", re.IGNORECASE)

@@ -5,8 +5,12 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from ausbildung_bot import __main__ as cli, auto, portal, storage
-from ausbildung_bot.api import JOB_PAGE_URL
+from ausbildung_bot import __main__ as cli, storage
+
+from ausbildung_bot.worker import auto
+
+from ausbildung_bot.services import portal
+from ausbildung_bot.core.jobs import JOB_PAGE_URL
 from ausbildung_bot.config import load_scoring
 from ausbildung_bot.services.portal_claims import BOT, DONE, OPEN, WAITING, PortalClaims
 from ausbildung_bot.services.priority import APPROVED, ERROR, REMOVED, PriorityList

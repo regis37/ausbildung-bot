@@ -3,7 +3,7 @@ import string
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..applications import safe_name
+from .applications import safe_name
 
 MAX_BYTES = 10 * 1024 * 1024
 DOCUMENT = re.compile(r"^(\d+)([a-z]?)[_\- ](.+)\.pdf$", re.IGNORECASE)

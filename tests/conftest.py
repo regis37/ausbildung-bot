@@ -1,6 +1,8 @@
 import pytest
 
-from ausbildung_bot import auto, storage
+from ausbildung_bot.worker import auto
+
+from ausbildung_bot import storage
 
 
 @pytest.fixture(autouse=True)

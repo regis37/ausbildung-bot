@@ -3,7 +3,9 @@ from argparse import Namespace
 import pytest
 from fastapi.testclient import TestClient
 
-from ausbildung_bot import auto, storage
+from ausbildung_bot.worker import auto
+
+from ausbildung_bot import storage
 from ausbildung_bot.__main__ import run_classify_replies
 from ausbildung_bot.services.reply_log import ReplyLog
 from ausbildung_bot.services.users import Users
@@ -61,7 +63,7 @@ def test_fetch_reclassifies_from_the_reply_text(setup, monkeypatch):
     run_classify_replies(Namespace(fetch=False))
     setup.update_status("doe-jane", "r1", reply_subject="AW: Bewerbung")
     monkeypatch.setattr("ausbildung_bot.__main__.runtime_env", lambda: {"MAIL_PASSWORD_DOE_JANE": "x"})
-    monkeypatch.setattr("ausbildung_bot.replies.read_texts", lambda candidate, password, wanted: {"r1": ("Gerne laden wir Sie zu einem Videogespräch ein.", "Gerne laden wir Sie zu einem Videogespräch ein.", False)})
+    monkeypatch.setattr("ausbildung_bot.services.replies.read_texts", lambda candidate, password, wanted: {"r1": ("Gerne laden wir Sie zu einem Videogespräch ein.", "Gerne laden wir Sie zu einem Videogespräch ein.", False)})
     from ausbildung_bot.services import profiles
     profiles.save_profile(setup, "doe-jane", {"name": "Jane Doe", "domain": "nursing", "mailbox": {"provider": "gmail", "address": "jane@gmail.com"}})
     run_classify_replies(Namespace(fetch=True))

@@ -3,11 +3,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from . import storage
-from .config import DOCUMENTS_DIR, Candidate
-from .mail import build_message, password_key, save_eml, upload_draft
-from .pdf import contact_lines, display_name, merge_pdfs, render_letter
-from .services.secrets import runtime_env
+from .. import storage
+from ..config import DOCUMENTS_DIR, Candidate
+from ..integrations.mail import build_message, password_key, save_eml, upload_draft
+from ..integrations.pdf import contact_lines, display_name, merge_pdfs, render_letter
+from .secrets import runtime_env
 
 NUMBERED_DOCUMENT = re.compile(r"^\d+[a-z]?[_\- ]", re.IGNORECASE)
 

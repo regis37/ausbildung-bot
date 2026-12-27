@@ -7,10 +7,10 @@ from pathlib import Path
 
 import yaml
 
-from ..applications import parse_offer
+from .applications import parse_offer
 from ..config import CODE_DIR, Candidate
-from ..templates import SKIP_PREFIX, build_letter, build_mail
-from ..writer import letter_problems
+from ..core.templates import SKIP_PREFIX, build_letter, build_mail
+from ..core.letter_checks import letter_problems
 from .profiles import write_atomic
 
 MAX_TEMPLATE_BYTES = 50_000

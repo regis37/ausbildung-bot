@@ -14,19 +14,31 @@ Progress: [PROGRESS.md](PROGRESS.md).
 | Files | Documents, letters, PDFs and e-mails stay on disk | Binary files; the database only keeps their state |
 | Hosting | Existing free Oracle Cloud VM (1 GB RAM): Python venv + hardened systemd services and timers, Caddy (HTTPS). No Docker: its daemon costs too much memory here | Always on, replaces the laptop and the Task Scheduler; other apps on other subdomains |
 | Processes | `web` (pages, login) and `worker` (search, send, replies), same database | A slow run never blocks the pages |
-| Letters | YAML templates, edited in the app with a preview | Free and controlled. AI later, through the existing writer switch (`writer.py`) |
+| Letters | YAML templates, edited in the app with a preview | Free and controlled. AI later, through the existing writer switch (`integrations/writer.py`) |
 | CLI | Kept, on the same business logic | Scripts and debugging |
 
 ## Layers
 
 ```
 ausbildung_bot/
-  storage/    state behind one interface: candidates, history, application status, run state
-  core logic  api, scoring, templates, letters, pdf, mail, replies, auto (moved into core/ later)
-  services/   (step 2+) users, permissions, candidate management
-  web/        (step 2+) FastAPI app
+  core/          rules only: scoring, letters from templates, letter checks, reply sorting
+  integrations/  the outside world: job board, SMTP/IMAP, PDF, Claude API
+  storage/       state behind one interface: candidates, history, application status, run state
+  services/      what the app can do: applications, portals, replies, users, permissions, candidates
+  worker/        the daily automatic run
+  web/           FastAPI app
 deploy/       server-setup.sh, install.sh, Caddyfile, systemd units (web, 4 daily runs, backup)
 ```
+
+A layer imports only the ones it needs below it, checked by `tests/test_layers.py`:
+
+| Layer | May import |
+|---|---|
+| `core`, `integrations`, `storage` | themselves, `core`, `config` |
+| `services` | `integrations`, `storage`, `core`, `config` |
+| `web`, `worker` | `services` and everything below, but not each other |
+
+`__main__.py` (the CLI) may import everything. Still to do: several services run SQL themselves on the SQLite connection instead of going through `storage/`.
 
 The business logic never reads or writes state files directly: it asks `storage.current()`. `FileStorage` is the original files; `SqliteStorage` (`data/bot.db`, WAL mode so the web app and the worker can share it) is used as soon as the database exists, created by the one-time `migrate` command. Both pass the same test suite.
 
@@ -59,7 +71,7 @@ Upload in the app: choose the type (Lebenslauf, Abiturzeugnis, Übersetzung, …
 
 ## Replies (step 5)
 
-Rule-based classification (`reply_kinds.py`), a `replies` table keyed by (candidate, Message-ID) with one timestamp per delivery (forward, notification) so a retried run never delivers twice, and an outcome per application suggested from the replies and editable by hand.
+Rule-based classification (`core/reply_kinds.py`), a `replies` table keyed by (candidate, Message-ID) with one timestamp per delivery (forward, notification) so a retried run never delivers twice, and an outcome per application suggested from the replies and editable by hand.
 
 ## Deliberately postponed
 

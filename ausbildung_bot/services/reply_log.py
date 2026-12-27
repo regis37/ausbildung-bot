@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from ..reply_kinds import AUTOMATIC_KINDS, OUTCOME_FOR_KIND, classify
+from ..core.reply_kinds import AUTOMATIC_KINDS, OUTCOME_FOR_KIND, classify
 from ..storage import Storage, SqliteStorage
 
 COLUMNS = "candidate, message_id, refnr, received, sender, subject, kind, snippet, forwarded_at, notified_at"

@@ -4,7 +4,7 @@ from datetime import date
 from pathlib import Path
 
 from ..config import ROOT
-from ..history import TAKEN_STATUSES, History
+from .history import TAKEN_STATUSES, History
 from .base import FolderLayout
 
 DATABASE_NAME = "bot.db"

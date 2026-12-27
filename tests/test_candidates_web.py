@@ -3,7 +3,7 @@ import yaml
 from fastapi.testclient import TestClient
 
 from ausbildung_bot import storage
-from ausbildung_bot.mail import password_key
+from ausbildung_bot.integrations.mail import password_key
 from ausbildung_bot.services import profiles
 from ausbildung_bot.services.access import Access
 from ausbildung_bot.services.secrets import KEY_FILE_VARIABLE, MailSecrets, MissingKey, runtime_env
@@ -20,7 +20,7 @@ def setup(temporary_storage, tmp_path, monkeypatch):
     if not isinstance(temporary_storage, storage.SqliteStorage):
         pytest.skip("the web app needs SQLite")
     monkeypatch.delenv(KEY_FILE_VARIABLE, raising=False)
-    monkeypatch.setattr("ausbildung_bot.mail.ENV_FILE", tmp_path / ".env")
+    monkeypatch.setattr("ausbildung_bot.integrations.mail.ENV_FILE", tmp_path / ".env")
     login_limiter.hits.clear()
     candidate_routes.connection_limiter.hits.clear()
     users = Users(temporary_storage.connection)
@@ -183,7 +183,7 @@ def test_import_mail_passwords_from_env(setup, tmp_path, monkeypatch, capsys):
     (tmp_path / ".env").write_text("MAIL_PASSWORD_DOE_JANE=abcdefghijklmnop\n", encoding="utf-8")
     from argparse import Namespace
     from ausbildung_bot.__main__ import run_import_mail_passwords
-    monkeypatch.setattr("ausbildung_bot.auto.LOG_FILE", tmp_path / "auto.log")
+    monkeypatch.setattr("ausbildung_bot.worker.auto.LOG_FILE", tmp_path / "auto.log")
     assert run_import_mail_passwords(Namespace()) == 0
     assert MailSecrets(store).password("doe-jane") == "abcdefghijklmnop"
 

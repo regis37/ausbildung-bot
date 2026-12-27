@@ -2,7 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ausbildung_bot import storage
-from ausbildung_bot.applications import NUMBERED_DOCUMENT
+from ausbildung_bot.services.applications import NUMBERED_DOCUMENT
 from ausbildung_bot.services import documents as docs
 from ausbildung_bot.services.users import Users
 from ausbildung_bot.web import create_app

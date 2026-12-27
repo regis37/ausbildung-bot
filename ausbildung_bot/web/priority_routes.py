@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import FileResponse, RedirectResponse
 
-from ..applications import Application, build_pdf
+from ..services.applications import Application, build_pdf
 from ..services import audit
 from ..services.priority import APPROVED, DONE_BY_HAND, DRAFT, ERROR, MANUAL, REMOVED, SENDING, PriorityList, Target, clean_fields
 from ..services.users import User

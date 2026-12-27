@@ -7,23 +7,26 @@ from pathlib import Path
 
 import requests
 
-from . import portal, storage
-from .api import Job, JobSearchClient
-from .candidates import FEDERAL_STATES, LANGUAGE_LEVELS, MAIL_PROVIDERS, NewCandidate, create_candidate, make_candidate_id, validate
+from .services import portal
+
+from . import storage
+from .core.jobs import Job
+from .integrations.jobboard import JobSearchClient
+from .services.candidates import FEDERAL_STATES, LANGUAGE_LEVELS, MAIL_PROVIDERS, NewCandidate, create_candidate, make_candidate_id, validate
 from .config import DOCUMENTS_DIR, OUTPUT_DIR, Candidate, load_domains, load_scoring
 from .prompts import ask, ask_date, ask_list, choose, choose_many
-from .history import History
-from .applications import create_draft, find_applications
-from .auto import check_replies, is_paused, load_settings, log, mark_searched, run_auto, searched_today, update_sent_lists
-from .runtime import LOCK_FILE, keep_awake, single_run, wait_for_network, watchdog
-from .sent import sent_applications, write_sent_list
-from .mail import check_login, password_key
+from .storage.history import History
+from .services.applications import create_draft, find_applications
+from .worker.auto import check_replies, is_paused, load_settings, log, mark_searched, run_auto, searched_today, update_sent_lists
+from .worker.runtime import LOCK_FILE, keep_awake, single_run, wait_for_network, watchdog
+from .services.sent import sent_applications, write_sent_list
+from .integrations.mail import check_login, password_key
 from .services.portal_claims import OPEN, WAITING, PortalClaims
 from .services.secrets import runtime_env
-from .letters import latest_report, prepare_letters, read_selected_offers
-from .pdf import render_cv
-from .report import write_report
-from .scoring import ScoredJob, contact_email, score_job
+from .services.letters import latest_report, prepare_letters, read_selected_offers
+from .integrations.pdf import render_cv
+from .services.report import write_report
+from .core.scoring import ScoredJob, contact_email, score_job
 
 
 def collect_jobs(client: JobSearchClient, candidate: Candidate, days: int, failures: list[str] | None = None, max_pages: int = 50) -> list[Job]:
@@ -368,10 +371,10 @@ def run_web(args: argparse.Namespace) -> int:
 def run_classify_replies(args: argparse.Namespace) -> int:
     from collections import Counter
 
-    from .reply_kinds import classify, classify_long
+    from .core.reply_kinds import classify, classify_long
     from .services.reply_log import ReplyLog, status_values
 
-    from .replies import read_texts
+    from .services.replies import read_texts
 
     store = storage.current()
     reply_log = ReplyLog.of(store)
@@ -402,7 +405,7 @@ def run_classify_replies(args: argparse.Namespace) -> int:
 
 
 def run_import_mail_passwords(args: argparse.Namespace) -> int:
-    from .mail import load_env
+    from .integrations.mail import load_env
     from .services.secrets import MailSecrets
 
     store = storage.current()
@@ -569,7 +572,7 @@ def run_portal_claims(args: argparse.Namespace) -> int:
 
 
 def run_portal_email(args: argparse.Namespace) -> int:
-    from .auto import apply_to
+    from .worker.auto import apply_to
     candidate = _candidate(args.candidate)
     if candidate is None:
         return 1

@@ -2,8 +2,8 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 
-from .api import Job
-from .config import Candidate
+from .jobs import Job
+from ..config import Candidate
 
 IGNORED_EMAIL_DOMAINS = ("arbeitsagentur.de", "jobcenter-ge.de", "example.com")
 IGNORED_EMAIL_LOCAL_PARTS = r"(no-?reply|do-?not-?reply|datenschutz|privacy|dsb|webmaster|newsletter)"

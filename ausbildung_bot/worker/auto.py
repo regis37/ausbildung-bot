@@ -9,25 +9,26 @@ from pathlib import Path
 import anthropic
 import yaml
 
-from . import storage
-from .api import JobSearchClient
-from .applications import Application, build_pdf, candidate_documents, first_email, message_body, parse_offer, split_letter
-from .config import CONFIG_DIR, DATA_DIR, Candidate
-from .history import History, employer_key
-from .letters import SelectedOffer, prepare_letters
-from .mail import build_forward, build_message, build_text_message, domain_receives_mail, password_key, save_eml, send_message
-from .pdf import display_name
-from .replies import fetch_replies, forward_intro, notification, record_reply, sync_sent_drafts
-from .reply_kinds import AUTOMATIC_KINDS
-from .services.portal_claims import DONE, PortalClaims
-from .services.priority import ERROR, SENDING, SENT, PriorityList, Target
-from .services.reply_log import ReplyLog
-from .services import settings as app_settings
-from .services.secrets import runtime_env
-from .replies import applications as reply_applications
-from .sent import sent_applications, write_sent_list
-from .templates import build_letter, build_mail, load_template, template_path
-from .writer import DEFAULT_API_MODEL, SKIP_PREFIX, ApiWriter, generate_letter, letter_problems
+from .. import storage
+from ..integrations.jobboard import JobSearchClient
+from ..services.applications import Application, build_pdf, candidate_documents, first_email, message_body, parse_offer, split_letter
+from ..config import CONFIG_DIR, DATA_DIR, Candidate
+from ..storage.history import History, employer_key
+from ..services.letters import SelectedOffer, prepare_letters
+from ..integrations.mail import build_forward, build_message, build_text_message, domain_receives_mail, password_key, save_eml, send_message
+from ..integrations.pdf import display_name
+from ..services.replies import fetch_replies, forward_intro, notification, record_reply, sync_sent_drafts
+from ..core.reply_kinds import AUTOMATIC_KINDS
+from ..services.portal_claims import DONE, PortalClaims
+from ..services.priority import ERROR, SENDING, SENT, PriorityList, Target
+from ..services.reply_log import ReplyLog
+from ..services import settings as app_settings
+from ..services.secrets import runtime_env
+from ..services.replies import applications as reply_applications
+from ..services.sent import sent_applications, write_sent_list
+from ..core.templates import build_letter, build_mail, load_template, template_path
+from ..integrations.writer import DEFAULT_API_MODEL, ApiWriter, generate_letter
+from ..core.letter_checks import SKIP_PREFIX, letter_problems
 
 AUTOMATION_FILE = CONFIG_DIR / "automation.yaml"
 LOG_FILE = DATA_DIR / "auto.log"

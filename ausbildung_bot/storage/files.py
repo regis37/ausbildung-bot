@@ -2,7 +2,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-from ..history import History
+from .history import History
 from .base import FolderLayout
 
 STATUS_FILE = "status.json"

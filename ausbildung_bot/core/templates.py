@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from .config import ROOT, Candidate
+from ..config import ROOT, Candidate
 
 TEMPLATES_DIR = ROOT / "templates"
 SKIP_PREFIX = "SKIP:"

@@ -1,8 +1,10 @@
 from datetime import date
 
-from ausbildung_bot.api import Job, _job_from_search_item
+from ausbildung_bot.core.jobs import Job
+
+from ausbildung_bot.integrations.jobboard import _job_from_search_item
 from ausbildung_bot.config import Candidate, SearchQuery, load_scoring
-from ausbildung_bot.scoring import extract_emails, score_job
+from ausbildung_bot.core.scoring import extract_emails, score_job
 
 TODAY = date(2026, 10, 13)
 RULES = load_scoring()

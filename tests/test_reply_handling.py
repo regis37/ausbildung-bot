@@ -4,9 +4,11 @@ from email import policy
 
 import pytest
 
-from ausbildung_bot import auto, storage
-from ausbildung_bot.reply_kinds import classify, is_automatic_header
-from ausbildung_bot.replies import Application, Reply, _snippet
+from ausbildung_bot.worker import auto
+
+from ausbildung_bot import storage
+from ausbildung_bot.core.reply_kinds import classify, is_automatic_header
+from ausbildung_bot.services.replies import Application, Reply, _snippet
 from ausbildung_bot.services.reply_log import ReplyLog
 
 from test_auto import TODAY, make_candidate
@@ -244,7 +246,7 @@ def test_acknowledgement_is_logged_but_not_forwarded(replies_setup):
 
 
 def test_reply_is_matched_by_the_id_of_the_mail_it_answers(tmp_path):
-    from ausbildung_bot.replies import Application as Sent, by_reference, match_application, sent_message_id
+    from ausbildung_bot.services.replies import Application as Sent, by_reference, match_application, sent_message_id
     folder = tmp_path / "r1"
     folder.mkdir()
     (folder / "sent.eml").write_bytes(b"From: maria@example.org\r\nMessage-ID: <abc.123@example.org>\r\nSubject: Bewerbung\r\n\r\nbody Message-ID: <wrong@x>\r\n")
@@ -257,7 +259,7 @@ def test_reply_is_matched_by_the_id_of_the_mail_it_answers(tmp_path):
 
 
 def test_shared_mailbox_keeps_only_replies_that_name_the_candidate():
-    from ausbildung_bot.replies import names_candidate
+    from ausbildung_bot.services.replies import names_candidate
     maria = make_candidate()
     assert names_candidate(maria, "Sehr geehrte Frau Test, vielen Dank für Ihre Bewerbung")
     assert not names_candidate(maria, "Sehr geehrte Frau Nkouami, vielen Dank für Ihre Bewerbung")

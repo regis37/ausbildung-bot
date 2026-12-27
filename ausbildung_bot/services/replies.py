@@ -7,10 +7,10 @@ from email import policy
 from email.utils import parseaddr, parsedate_to_datetime
 from pathlib import Path
 
-from . import storage
-from .config import Candidate
-from .mail import IMAP_HOSTS
-from .reply_kinds import classify, classify_long, is_automatic_header
+from .. import storage
+from ..config import Candidate
+from ..integrations.mail import IMAP_HOSTS
+from ..core.reply_kinds import classify, classify_long, is_automatic_header
 
 APPLIED_STATES = ("sent", "drafted", "eml", "portal")
 FREE_MAIL_DOMAINS = {
@@ -269,7 +269,7 @@ def read_texts(candidate: Candidate, password: str, wanted: list[tuple[str, str,
 def record_reply(candidate_id: str, reply: Reply) -> None:
     if reply.application is None:
         return
-    from .services.reply_log import status_values
+    from .reply_log import status_values
 
     store = storage.current()
     refnr = reply.application.folder.name

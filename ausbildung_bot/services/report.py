@@ -5,7 +5,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from .scoring import ScoredJob
+from ..core.scoring import ScoredJob
 
 COLUMNS = [
     ("Apply (x)", 10),

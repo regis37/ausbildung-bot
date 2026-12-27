@@ -5,12 +5,14 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from ausbildung_bot import auto, storage
+from ausbildung_bot.worker import auto
+
+from ausbildung_bot import storage
 from ausbildung_bot.services.access import Access
 from ausbildung_bot.services.priority import APPROVED, DRAFT, ERROR, MANUAL, SENDING, SENT, PriorityList, clean_fields
 from ausbildung_bot.services.secrets import KEY_FILE_VARIABLE
 from ausbildung_bot.services.users import Users
-from ausbildung_bot.templates import build_letter, build_mail
+from ausbildung_bot.core.templates import build_letter, build_mail
 from ausbildung_bot.web import create_app
 from ausbildung_bot.web.routes import login_limiter
 
@@ -217,7 +219,7 @@ PASSWORD = "correct-horse-battery"
 @pytest.fixture
 def web(priorities, tmp_path, monkeypatch):
     monkeypatch.delenv(KEY_FILE_VARIABLE, raising=False)
-    monkeypatch.setattr("ausbildung_bot.mail.ENV_FILE", tmp_path / ".env")
+    monkeypatch.setattr("ausbildung_bot.integrations.mail.ENV_FILE", tmp_path / ".env")
     login_limiter.hits.clear()
     store = priorities.store
     (store.candidates_dir).mkdir(parents=True, exist_ok=True)

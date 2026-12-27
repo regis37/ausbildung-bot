@@ -4,12 +4,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from ..applications import first_email, parse_offer
+from .applications import first_email, parse_offer
 from ..config import Candidate
-from ..history import History, employer_key
+from ..storage.history import History, employer_key
 from ..storage import SqliteStorage, Storage
-from ..templates import SKIP_PREFIX, build_letter, build_mail, load_template, template_path
-from ..writer import letter_problems
+from ..core.templates import SKIP_PREFIX, build_letter, build_mail, load_template, template_path
+from ..core.letter_checks import letter_problems
 from .portal_claims import OPEN, PortalClaims
 
 DRAFT, APPROVED, SENDING, SENT, MANUAL, DONE_BY_HAND, ERROR, REMOVED = "draft", "approved", "sending", "sent", "manual", "done_by_hand", "error", "removed"

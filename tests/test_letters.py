@@ -1,10 +1,10 @@
 from datetime import date
 
-from ausbildung_bot.api import Job
+from ausbildung_bot.core.jobs import Job
 from ausbildung_bot.config import Candidate, SearchQuery
-from ausbildung_bot.letters import read_selected_offers, render_offer
-from ausbildung_bot.report import write_report
-from ausbildung_bot.scoring import ScoredJob
+from ausbildung_bot.services.letters import read_selected_offers, render_offer
+from ausbildung_bot.services.report import write_report
+from ausbildung_bot.core.scoring import ScoredJob
 
 
 def make_candidate() -> Candidate:
@@ -32,7 +32,7 @@ def test_render_offer_contains_address_and_description():
         "stellenangebotsBeschreibung": "Wir bieten Unterkunft.",
         "stellenlokationen": [{"adresse": {"strasse": "Hauptstr.", "hausnummer": "1", "plz": "07743", "ort": "Jena"}}],
     }
-    from ausbildung_bot.letters import SelectedOffer
+    from ausbildung_bot.services.letters import SelectedOffer
     offer = SelectedOffer(make_candidate(), "A", "Ausbildung", "Klinik", "Jena", "01.09.2027", "info@klinik.de")
     text = render_offer(offer, offers_details)
     assert "Hauptstr. 1, 07743 Jena" in text

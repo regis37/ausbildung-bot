@@ -2,7 +2,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-from .config import DATA_DIR
+from ..config import DATA_DIR
 
 HISTORY_FILE = DATA_DIR / "history.json"
 TAKEN_STATUSES = ("selected", "applied")

@@ -15,7 +15,7 @@ from pathlib import Path
 import dns.exception
 import dns.resolver
 
-from .config import ROOT
+from ..config import ROOT
 
 HEADER_POLICY = policy.default.clone(max_line_length=998)
 ENV_FILE = ROOT / ".env"

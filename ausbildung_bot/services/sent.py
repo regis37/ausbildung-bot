@@ -4,11 +4,11 @@ from pathlib import Path
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
 
-from . import storage
-from .api import JOB_PAGE_URL
+from .. import storage
+from ..core.jobs import JOB_PAGE_URL
 from .applications import parse_offer
-from .config import OUTPUT_DIR, Candidate
-from .services.reply_log import reply_kind
+from ..config import OUTPUT_DIR, Candidate
+from .reply_log import reply_kind
 
 SENT_DIR = OUTPUT_DIR / "sent"
 COLUMNS = [("No", 5), ("Sent", 17), ("Employer", 40), ("Position", 45), ("E-mail", 34), ("Reply", 17), ("Reply from", 30), ("Reply subject", 45), ("Reply type", 16), ("Outcome", 13), ("Reference", 22), ("Link", 12)]

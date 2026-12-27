@@ -12,7 +12,7 @@ A bot and a team web app that apply for German Ausbildung places on behalf of ca
 - The UI is in French. Every new French text needs EN and DE entries in `ausbildung_bot/web/i18n_catalog.py`, otherwise `tests/test_i18n.py` fails.
 - State goes through `storage.current()`. Never read or write the state files directly.
 - Settings: `config/automation.yaml`. Admins can override some of them on the Réglages page (`services/settings.py`, stored in `run_state` as `setting:<name>`).
-- Reply rules (`reply_kinds.py`): before deploying a change, dry-run it on the replies stored on the server.
+- Reply rules (`core/reply_kinds.py`): before deploying a change, dry-run it on the replies stored on the server.
 - Keep changes small and readable. Commit to `main` directly (no PR needed; force-push and deletion are blocked).
 - **A push to `main` deploys to production** once the tests pass (`.github/workflows/deploy.yml`). Push to `main` only what is ready to go live; unfinished work goes on a branch (the tests run there too, without a deploy). A push that changes only files the server does not use (docs, `.github/`, `scripts/`…) deploys nothing: the list is `paths-ignore` in `deploy.yml`. So when a failed Deploy run is repaired in `.github/` only, start the deploy with the button, otherwise the code that failed stays undeployed. The Actions tab also has a button to deploy again, roll back or show the status.
 

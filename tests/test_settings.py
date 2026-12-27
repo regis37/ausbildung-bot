@@ -1,6 +1,8 @@
 import pytest
 
-from ausbildung_bot import auto, storage
+from ausbildung_bot.worker import auto
+
+from ausbildung_bot import storage
 from ausbildung_bot.services import settings as app_settings
 from ausbildung_bot.web import views
 from test_web import app, client_for, csrf_of, users  # noqa: F401 (fixtures)

@@ -273,32 +273,40 @@ The web app is being built step by step: see [docs/ARCHITECTURE.md](docs/ARCHITE
 ausbildung-bot/
 ├── ausbildung_bot/          Source package
 │   ├── __main__.py          CLI entry point: every command of the Usage table
-│   ├── api.py               Job board API client (search, details, diagnostics)
-│   ├── candidates.py        Candidate creation: id generation, validation, file creation
-│   ├── prompts.py           Interactive prompts: numbered single/multiple choice, dates, lists
+│   ├── prompts.py           Interactive prompts of the CLI: numbered single/multiple choice, dates, lists
 │   ├── config.py            Loads candidate profiles and scoring rules, project paths
-│   ├── scoring.py           Offer scoring and e-mail extraction
-│   ├── history.py           Already-seen offers (data/history.json)
+│   ├── core/                Rules only: no network, no database
+│   │   ├── jobs.py          An offer of the job board
+│   │   ├── scoring.py       Offer scoring and e-mail extraction
+│   │   ├── templates.py     Cover letters from a per-candidate template, salutation detection
+│   │   ├── letter_checks.py Checks every letter must pass before it is sent
+│   │   └── reply_kinds.py   Sorts the employers' replies
+│   ├── integrations/        The outside world
+│   │   ├── jobboard.py      Job board API client (search, details, diagnostics)
+│   │   ├── mail.py          E-mail message, .env passwords, IMAP draft upload, SMTP sending
+│   │   ├── pdf.py           Renders cover letters and CVs, merges PDFs
+│   │   └── writer.py        Optional letter generation with the Claude API
 │   ├── storage/             All state behind one interface (storage.current()): candidates, history, application status, pause, alerts, seen replies
+│   │   ├── history.py       Already-seen offers
 │   │   ├── files.py         FileStorage: the files below (history.json, status.json, …)
 │   │   ├── sqlite.py        SqliteStorage: data/bot.db, used as soon as it exists
 │   │   └── migrate.py       One-time import of the files into the database (`migrate` command)
-│   ├── services/
+│   ├── services/            What the app can do, for the web app, the worker and the CLI
+│   │   ├── candidates.py    Candidate creation: id generation, validation, file creation
+│   │   ├── letters.py       Reads offers marked "x" in the report and exports them for letter writing
+│   │   ├── applications.py  Builds the application PDF and the e-mail draft per letter
+│   │   ├── portal.py        Applications on employer portals (`portal-…` commands)
+│   │   ├── replies.py       Reply detection in the candidate inboxes, drafts found in the Sent folder
+│   │   ├── sent.py          Per-candidate list of sent applications (output/sent/<id>.xlsx)
+│   │   ├── report.py        Excel report generation
 │   │   ├── users.py         Accounts (scrypt password hashes), sessions, approval, "sees all"
 │   │   ├── access.py        Who manages which candidate, can_access() checked on every request
-│   │   └── audit.py         Log of account and permission changes
-│   ├── web/                 FastAPI app: login, sign-up, admin page, dashboard, candidate page (Jinja2 templates in web/templates/)
-│   ├── letters.py           Reads offers marked "x" in the report and exports them for letter writing
-│   ├── applications.py      Builds the application PDF and the e-mail draft per letter
-│   ├── auto.py              Daily automatic applications: offer choice, quota, sending
-│   ├── runtime.py           One run at a time, keep the computer awake, wait for the internet
-│   ├── replies.py           Reply detection in the candidate inboxes, drafts found in the Sent folder
-│   ├── sent.py              Per-candidate list of sent applications (output/sent/<id>.xlsx)
-│   ├── templates.py         Cover letters from a per-candidate template, salutation detection
-│   ├── writer.py            Letter checks, and optional letter generation with the Claude API
-│   ├── pdf.py               Renders cover letters and CVs, merges PDFs
-│   ├── mail.py              E-mail message, .env passwords, IMAP draft upload, SMTP sending
-│   └── report.py            Excel report generation
+│   │   ├── audit.py         Log of account and permission changes
+│   │   └── …                Profiles, documents, letter templates, priority list, portal reservations, settings, passwords
+│   ├── worker/
+│   │   ├── auto.py          Daily automatic applications: offer choice, quota, sending
+│   │   └── runtime.py       One run at a time, keep the computer awake, wait for the internet
+│   └── web/                 FastAPI app: login, sign-up, admin page, dashboard, candidate page (Jinja2 templates in web/templates/)
 ├── candidates/              Candidate profiles (YAML) — NOT versioned except example.yaml
 │   └── example.yaml         Template
 ├── templates/               Cover letter template per candidate (YAML) — NOT versioned except example.yaml
@@ -323,6 +331,7 @@ ausbildung-bot/
 │   ├── test_monitoring.py   Pause, alerts, replies and sent list tests
 │   ├── test_storage.py      Storage interface (every test runs on a temporary storage, see conftest.py)
 │   ├── test_web.py          Accounts, approval, permissions, CSRF, rate limiting, pages
+│   ├── test_layers.py       Which layer of the package may import which
 │   └── test_runtime.py      One run at a time
 ├── documents/               CVs and certificates per candidate — NOT versioned
 ├── letters/                 Per offer: offer.md (exported) and letter.txt (cover letter) — NOT versioned
@@ -334,7 +343,7 @@ ausbildung-bot/
 
 ### Modules
 
-**`api.py`**
+**`integrations/jobboard.py`**
 - `Job` – normalised offer (reference, title, employer, city, region, dates, description).
 - `JobSearchClient.search()` – paginated search (100 offers per page, up to `max_pages_per_search` pages per query).
 - `JobSearchClient.fetch_description()` – full description plus required school degree.
@@ -342,7 +351,7 @@ ausbildung-bot/
 - `_job_from_search_item()` – converts an API item into a `Job`; supports both the old (v4) and current (v6) formats.
 - Endpoints are tried in the order of `SEARCH_PATHS` / `DETAIL_PATHS`; the first one that answers is kept.
 
-**`candidates.py`**
+**`services/candidates.py`**
 - `make_candidate_id()` – builds the `id` from the names.
 - `validate()` – checks names, domain, language level, e-mail format.
 - `FEDERAL_STATES`, `LANGUAGE_LEVELS`, `MAIL_PROVIDERS` – valid values for the wizard.
@@ -359,16 +368,16 @@ ausbildung-bot/
 - `load_scoring()` – reads `config/scoring.yaml`.
 - Path constants: `CANDIDATES_DIR`, `DOCUMENTS_DIR`, `OCCUPATIONS_FILE`, `SCORING_FILE`, `DATA_DIR`, `OUTPUT_DIR`.
 
-**`scoring.py`**
+**`core/scoring.py`**
 - `score_job(job, candidate, rules)` → `ScoredJob` (score, reasons, e-mails, excluded flag).
 - `extract_emails()` – finds addresses in the description, ignoring Arbeitsagentur addresses.
 - `normalize_region()` – compares regions regardless of spelling (`BADEN_WUERTTEMBERG` = `Baden-Württemberg`).
 
-**`history.py`**
+**`storage/history.py`**
 - Key = `candidate:reference`, default status `new`.
 - `other_candidates_at_employer()` – flags employers where another candidate already applied (status `selected` / `applied`).
 
-**`report.py`**
+**`services/report.py`**
 - One sheet per candidate, colour by score, clickable link, auto-filters.
 
 **`__main__.py`**
@@ -496,7 +505,7 @@ There is no officially documented API. The project uses the public job board API
 **If the API changes** (403/404 errors):
 1. Run `python -m ausbildung_bot probe`.
 2. Inspect `output/probe_search.json` and `output/probe_detail.json`.
-3. Adjust `SEARCH_PATHS` / `DETAIL_PATHS` and `_job_from_search_item()` in `api.py`.
+3. Adjust `SEARCH_PATHS` / `DETAIL_PATHS` and `_job_from_search_item()` in `integrations/jobboard.py`.
 
 ---
 
@@ -527,10 +536,10 @@ There is no officially documented API. The project uses the public job board API
 
 ### New or changed criterion
 - **Keyword**: add a line under `keywords.positive` / `keywords.negative` (all domains) or under `domains.<domain>` (one domain).
-- **New criterion type** (e.g. minimum pay): add the logic to `score_job()` in `scoring.py`, the setting to `scoring.yaml`, and a test in `tests/test_scoring.py`.
+- **New criterion type** (e.g. minimum pay): add the logic to `score_job()` in `core/scoring.py`, the setting to `scoring.yaml`, and a test in `tests/test_scoring.py`.
 
 ### New report column
-Add an entry to `COLUMNS` and the matching value to `values` in `report.py`.
+Add an entry to `COLUMNS` and the matching value to `values` in `services/report.py`.
 
 ### New CLI command
 Add a sub-parser in `main()` and a `run_<command>()` function in `__main__.py`.

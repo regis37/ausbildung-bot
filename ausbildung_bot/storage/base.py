@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Protocol
 
 from ..config import ROOT, Candidate, load_candidates
-from ..history import History
+from .history import History
 
 
 class Storage(Protocol):

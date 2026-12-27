@@ -6,7 +6,7 @@ from pathlib import Path
 
 import yaml
 
-from .config import CANDIDATES_DIR, DOCUMENTS_DIR
+from ..config import CANDIDATES_DIR, DOCUMENTS_DIR
 
 LANGUAGE_LEVELS = ("A1", "A2", "B1", "B2", "C1", "C2")
 MAIL_PROVIDERS = ("gmail", "yahoo", "outlook", "gmx", "web.de", "other")

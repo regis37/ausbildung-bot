@@ -13,16 +13,17 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlparse
 
-from . import storage
-from .api import JOB_PAGE_URL, JobSearchClient, _job_from_search_item, extract_description
+from .. import storage
+from ..core.jobs import JOB_PAGE_URL
+from ..integrations.jobboard import JobSearchClient, _job_from_search_item, extract_description
 from .applications import Application, build_pdf, candidate_documents, parse_offer
-from .config import Candidate
-from .history import History, employer_key
+from ..config import Candidate
+from ..storage.history import History, employer_key
 from .letters import SelectedOffer, prepare_letters
-from .scoring import contact_email, score_job
-from .services.portal_claims import BOT, DONE, PortalClaims
-from .templates import build_letter, load_template, template_path
-from .writer import SKIP_PREFIX, letter_problems
+from ..core.scoring import contact_email, score_job
+from .portal_claims import BOT, DONE, PortalClaims
+from ..core.templates import build_letter, load_template, template_path
+from ..core.letter_checks import SKIP_PREFIX, letter_problems
 
 PORTAL = "portal"
 SKIPPED = "portal_skip"  # history status: a session read the ad and ruled the offer out
@@ -178,7 +179,7 @@ def contacted_employers(history: History, store) -> list[str]:
     """Names of every employer already applied to (by e-mail or on a portal) or planned on a priority list. A priority
     list often spells the employer differently from its ad ("KLIMOS GmbH", "Fa. KLIMOS GmbH"), so the name in the ad
     it links to counts too."""
-    from .services.priority import PriorityList
+    from .priority import PriorityList
     names = {e.get("employer", "") for e in history.entries.values() if e.get("status") in ("selected", "applied")}
     priority = PriorityList.of(store)
     if priority:

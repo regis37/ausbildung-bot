@@ -1,17 +1,13 @@
-import re
 from pathlib import Path
 
 import anthropic
 import yaml
 
-from .config import Candidate
+from ..config import Candidate
+from ..core.letter_checks import SKIP_PREFIX
 
 DEFAULT_API_MODEL = "claude-haiku-5-5"
 SERVER_FALLBACK_MODELS = ("claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5")
-SKIP_PREFIX = "SKIP:"
-PLACEHOLDER = re.compile(r"\[[^\]]*\]|\{[^}]*\}|<[^>]*>|XX|\.\.\.")
-SALUTATION = re.compile(r"^Sehr geehrte", re.MULTILINE)
-CLOSING = "Mit freundlichen Grüßen"
 PRIVATE_PROFILE_KEYS = ("mailbox", "status", "searches", "auto_apply")
 
 SYSTEM_PROMPT = """You write German cover letters (Anschreiben) for apprenticeship (Ausbildung) applications.
@@ -78,26 +74,3 @@ class ApiWriter:
 
 def generate_letter(writer, candidate: Candidate, offer_text: str, documents: list[Path], examples: list[str]) -> str:
     return writer.write(SYSTEM_PROMPT, build_prompt(candidate, offer_text, documents, examples))
-
-
-def letter_problems(text: str, candidate: Candidate) -> list[str]:
-    problems = []
-    lines = text.strip().splitlines()
-    if not lines or not lines[0].startswith("Betreff:"):
-        problems.append("first line is not 'Betreff: ...'")
-    if not SALUTATION.search(text):
-        problems.append("no 'Sehr geehrte...' salutation")
-    if CLOSING not in text:
-        problems.append(f"no '{CLOSING}'")
-    full_name = candidate.profile.get("full_name") or candidate.name
-    if lines and lines[-1].strip() != full_name:
-        problems.append(f"does not end with the full name '{full_name}'")
-    words = len(text.split())
-    if not 180 <= words <= 550:
-        problems.append(f"{words} words (expected 180-550)")
-    match = PLACEHOLDER.search(text)
-    if match:
-        problems.append(f"placeholder or markup '{match.group(0)}'")
-    if "**" in text or "#" in text:
-        problems.append("Markdown formatting")
-    return problems

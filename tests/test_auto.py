@@ -1,10 +1,12 @@
 from datetime import date
 from pathlib import Path
 
-from ausbildung_bot import auto, storage
+from ausbildung_bot.worker import auto
+
+from ausbildung_bot import storage
 from ausbildung_bot.config import Candidate, SearchQuery
-from ausbildung_bot.history import History
-from ausbildung_bot.writer import letter_problems
+from ausbildung_bot.storage.history import History
+from ausbildung_bot.core.letter_checks import letter_problems
 
 TODAY = date(2026, 10, 25)
 SETTINGS = auto.DEFAULTS
@@ -179,7 +181,7 @@ class FakeMessages:
 
 def test_generate_letter_uses_fallbacks_only_where_supported():
     from types import SimpleNamespace
-    from ausbildung_bot.writer import ApiWriter, generate_letter
+    from ausbildung_bot.integrations.writer import ApiWriter, generate_letter
     plain, beta = FakeMessages(), FakeMessages()
     client = SimpleNamespace(messages=plain, beta=SimpleNamespace(messages=beta))
     assert generate_letter(ApiWriter(client, "claude-haiku-5-5"), make_candidate(), "ad", [], []) == LETTER.strip()
@@ -203,7 +205,7 @@ TEMPLATE = {
 
 
 def test_template_letter(tmp_path):
-    from ausbildung_bot.templates import build_letter
+    from ausbildung_bot.core.templates import build_letter
     candidate = make_candidate()
     ad = OFFER.format(refnr="r1") + "\nAnsprechpartnerin: Frau Dr. Anna Weber, Tel. 123"
     letter = build_letter(TEMPLATE, candidate, {"title": "Ausbildung Pflegefachfrau (m/w/d)", "start": "01.09.2027"}, ad)
@@ -214,13 +216,13 @@ def test_template_letter(tmp_path):
 
 
 def test_template_letter_skips_other_occupation():
-    from ausbildung_bot.templates import build_letter
+    from ausbildung_bot.core.templates import build_letter
     letter = build_letter(TEMPLATE, make_candidate(), {"title": "Ausbildung Koch", "start": "01.09.2027"}, "Wir kochen.")
     assert letter.startswith("SKIP:")
 
 
 def test_salutation_falls_back_when_unsure():
-    from ausbildung_bot.templates import salutation
+    from ausbildung_bot.core.templates import salutation
     assert salutation("Ansprechpartner: Herr Born") == "Sehr geehrter Herr Born,"
     assert salutation("Frau Martina Retzlaff\nPersonalabteilung") =="Sehr geehrte Frau Retzlaff,"
     assert salutation("Ansprechpartnerin hierfür ist Frau Petra Bernhardt") == "Sehr geehrte Damen und Herren,"
@@ -280,7 +282,7 @@ def test_other_errors_still_try_the_next_offer(tmp_path, monkeypatch):
 
 
 def test_occupation_from_job_board_label_when_title_is_generic():
-    from ausbildung_bot.templates import build_letter
+    from ausbildung_bot.core.templates import build_letter
     offer = {"title": "Azubi 2027 gesucht: Werde Teil unseres Teams!", "employer": "Residenz", "occupation": "Pflegefachmann/-frau (Ausbildung)", "start": "01.09.2027"}
     letter = build_letter(TEMPLATE, make_candidate(), offer, "Wir freuen uns auf Sie.")
     assert letter.startswith("Betreff: Bewerbung um einen Ausbildungsplatz zur Pflegefachfrau")
