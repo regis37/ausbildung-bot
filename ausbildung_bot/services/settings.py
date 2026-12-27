@@ -41,7 +41,7 @@ SETTINGS = (
     Setting("alert_after_days_without_send", "Alert after … days without sending",
             "An alert mail goes out when a candidate has sent nothing for this many days.", 1, 30, 3),
 )
-BY_KEY = {s.key: s for s in SETTINGS}
+BY_KEY = {setting.key: setting for setting in SETTINGS}
 
 
 def file_values(path: Path = AUTOMATION_FILE) -> dict:
@@ -76,7 +76,8 @@ def apply(settings: dict, changed: dict[str, int]) -> dict:
 
 def effective(connection: sqlite3.Connection | None, path: Path = AUTOMATION_FILE) -> dict:
     """Value of every editable setting as the bot applies it: app value, else file value, else default."""
-    base = {s.key: s.default for s in SETTINGS} | {k: v for k, v in file_values(path).items() if k in BY_KEY or k == "max_per_run"}
+    defaults = {setting.key: setting.default for setting in SETTINGS}
+    base = defaults | {key: value for key, value in file_values(path).items() if key in BY_KEY or key == "max_per_run"}
     return apply(base, overrides(connection) if connection is not None else {})
 
 

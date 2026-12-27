@@ -19,8 +19,8 @@ def settings_page(request: Request, errors: list[str] = (), notice: str = "", st
     changed = app_settings.overrides(connection)
     current = app_settings.effective(connection)
     rows = [
-        {"setting": s, "value": current.get(s.key), "file_value": file_values.get(s.key, s.default), "changed": s.key in changed}
-        for s in app_settings.SETTINGS
+        {"setting": setting, "value": current.get(setting.key), "file_value": file_values.get(setting.key, setting.default), "changed": setting.key in changed}
+        for setting in app_settings.SETTINGS
     ]
     response = page(request, "settings.html", nav="settings", rows=rows, errors=list(errors), notice=notice,
                     paused=store.is_paused(), paused_note=store.pause_note(), max_per_run=current.get("max_per_run"))

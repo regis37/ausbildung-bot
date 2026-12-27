@@ -61,7 +61,7 @@ class ProfileForm:
         )
 
     def keywords(self) -> list[str]:
-        return [k.strip() for k in self.excluded_keywords.split(",") if k.strip()][:MAX_KEYWORDS]
+        return [keyword.strip() for keyword in self.excluded_keywords.split(",") if keyword.strip()][:MAX_KEYWORDS]
 
     def start_date(self) -> date | None:
         return date.fromisoformat(self.earliest_start) if self.earliest_start else None
@@ -189,7 +189,7 @@ def set_auto_apply(store: SqliteStorage, candidate_id: str, enabled: bool) -> No
 def readiness(store: SqliteStorage, candidate_id: str, profile: dict, has_password: bool) -> dict[str, bool]:
     mailbox = profile.get("mailbox") or {}
     folder = documents_dir(store, candidate_id)
-    documents = [p for p in folder.glob("*.pdf") if NUMBERED_PDF.match(p.name)] if folder.exists() else []
+    documents = [path for path in folder.glob("*.pdf") if NUMBERED_PDF.match(path.name)] if folder.exists() else []
     return {
         "mailbox address": bool(mailbox.get("address") and mailbox.get("provider")),
         "mailbox password": has_password,

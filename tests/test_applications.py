@@ -49,7 +49,7 @@ def setup(tmp_path: Path, monkeypatch) -> applications.Application:
     render_cv(candidate.profile, documents / candidate.id / "01_Lebenslauf.pdf")
     (documents / candidate.id / "notes.pdf").write_bytes((documents / candidate.id / "01_Lebenslauf.pdf").read_bytes())
     original = applications.candidate_documents
-    monkeypatch.setattr(applications, "candidate_documents", lambda c: original(c, documents))
+    monkeypatch.setattr(applications, "candidate_documents", lambda candidate: original(candidate, documents))
     return applications.find_applications([candidate])[0]
 
 
@@ -103,7 +103,7 @@ def test_lettered_document_numbers_are_included(tmp_path):
     folder.mkdir(parents=True)
     for name in ("01_Lebenslauf.pdf", "02a_Zeugnis.pdf", "02b_Uebersetzung.pdf", "04_B2.pdf", "notes.pdf"):
         (folder / name).write_bytes(b"%PDF-1.4")
-    names = [p.name for p in applications.candidate_documents(make_candidate(), tmp_path / "documents")]
+    names = [path.name for path in applications.candidate_documents(make_candidate(), tmp_path / "documents")]
     assert names == ["01_Lebenslauf.pdf", "02a_Zeugnis.pdf", "02b_Uebersetzung.pdf", "04_B2.pdf"]
 
 
@@ -111,7 +111,7 @@ def test_rebuild_removes_previous_application_pdf(tmp_path, monkeypatch):
     application = setup(tmp_path, monkeypatch)
     (application.folder / "Bewerbung_old_name.pdf").write_bytes(b"old")
     applications.create_draft(application, env={})
-    assert [p.name for p in application.folder.glob("Bewerbung_*.pdf")] == ["Bewerbung_Max_Paul_Test_Muster_GmbH.pdf"]
+    assert [path.name for path in application.folder.glob("Bewerbung_*.pdf")] == ["Bewerbung_Max_Paul_Test_Muster_GmbH.pdf"]
 
 
 def test_address_lines_drop_region_suffix():

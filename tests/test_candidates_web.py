@@ -127,7 +127,7 @@ def test_auto_apply_needs_everything_ready(setup, monkeypatch):
     assert calls == [("gmail", "jane@gmail.com", "abcdefghijklmnop")]
     member.post("/candidates/doe-jane/auto", data={"enabled": "1", "csrf": csrf})
     assert yaml.safe_load((store.candidates_dir / "doe-jane.yaml").read_text(encoding="utf-8"))["auto_apply"] is True
-    assert [c.id for c in store.candidates() if c.profile.get("auto_apply")] == ["doe-jane"]
+    assert [candidate.id for candidate in store.candidates() if candidate.profile.get("auto_apply")] == ["doe-jane"]
 
 
 def test_auto_apply_stays_off_after_a_failed_mail_test(setup, monkeypatch):

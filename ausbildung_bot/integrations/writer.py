@@ -32,13 +32,13 @@ If the ad is not an apprenticeship in the candidate's field, explicitly excludes
 
 
 def profile_text(candidate: Candidate) -> str:
-    public = {k: v for k, v in candidate.profile.items() if k not in PRIVATE_PROFILE_KEYS}
+    public = {key: value for key, value in candidate.profile.items() if key not in PRIVATE_PROFILE_KEYS}
     return yaml.safe_dump(public, allow_unicode=True, sort_keys=False)
 
 
 def build_prompt(candidate: Candidate, offer_text: str, documents: list[Path], examples: list[str]) -> str:
     parts = [f"<candidate_profile>\n{profile_text(candidate)}</candidate_profile>"]
-    names = "\n".join(f"- {p.stem}" for p in documents) or "- (no documents)"
+    names = "\n".join(f"- {document.stem}" for document in documents) or "- (no documents)"
     parts.append(f"<documents>\n{names}\n</documents>")
     for example in examples:
         parts.append(f"<earlier_letter_of_this_candidate>\n{example.strip()}\n</earlier_letter_of_this_candidate>")

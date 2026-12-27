@@ -45,7 +45,9 @@ def parse_template(text: str) -> tuple[dict | None, list[str]]:
     if not isinstance(data.get("subject"), str) or not data["subject"].strip():
         errors.append("'subject' must be a text")
     occupations = data.get("occupations")
-    if not isinstance(occupations, list) or not occupations or not all(isinstance(o, dict) and "match" in o and "text" in o for o in occupations):
+    if not isinstance(occupations, list) or not occupations or not all(
+        isinstance(occupation, dict) and "match" in occupation and "text" in occupation for occupation in occupations
+    ):
         errors.append("'occupations' must be a list of {match, text}")
     if not isinstance(data.get("paragraphs"), list) or not data["paragraphs"]:
         errors.append("'paragraphs' must be a list that is not empty")
@@ -63,8 +65,11 @@ def parse_template(text: str) -> tuple[dict | None, list[str]]:
 
 
 def sample_offers(letters_dir: Path, candidate_id: str, limit: int = SAMPLE_LIMIT) -> list[Path]:
-    offers = [p for p in (letters_dir / candidate_id).glob("*/offer.md") if not p.parent.name.startswith("prio-") and "(description not available)" not in p.read_text(encoding="utf-8")]
-    return [p.parent for p in sorted(offers, key=lambda p: p.stat().st_mtime, reverse=True)[:limit]]
+    offers = [
+        offer for offer in (letters_dir / candidate_id).glob("*/offer.md")
+        if not offer.parent.name.startswith("prio-") and "(description not available)" not in offer.read_text(encoding="utf-8")
+    ]
+    return [offer.parent for offer in sorted(offers, key=lambda offer: offer.stat().st_mtime, reverse=True)[:limit]]
 
 
 def history_start(connection: sqlite3.Connection, candidate_id: str, refnr: str) -> str:
@@ -95,7 +100,7 @@ def preview(template: dict, candidate: Candidate, folder: Path, start: str = "")
 
 
 def check_against_samples(template: dict, candidate: Candidate, folders: list[Path]) -> list[str]:
-    return [f"{p.refnr}: {p.error}" for p in (preview(template, candidate, f) for f in folders[:3]) if p.error]
+    return [f"{result.refnr}: {result.error}" for result in (preview(template, candidate, folder) for folder in folders[:3]) if result.error]
 
 
 def save(path: Path, text: str) -> None:

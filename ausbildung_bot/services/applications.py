@@ -61,7 +61,7 @@ def split_letter(text: str) -> tuple[str, str]:
 
 def candidate_documents(candidate: Candidate, documents_dir: Path = DOCUMENTS_DIR) -> list[Path]:
     folder = documents_dir / candidate.id
-    return sorted(p for p in folder.glob("*.pdf") if NUMBERED_DOCUMENT.match(p.name))
+    return sorted(path for path in folder.glob("*.pdf") if NUMBERED_DOCUMENT.match(path.name))
 
 
 def find_applications(candidates: list[Candidate]) -> list[Application]:
@@ -100,7 +100,7 @@ def build_pdf(application: Application) -> Path:
 
 def address_lines(address: str) -> list[str]:
     parts = [part.strip() for part in address.split(",") if part.strip()]
-    city = next((i for i, part in enumerate(parts) if re.match(r"\d{5}\b", part)), None)
+    city = next((index for index, part in enumerate(parts) if re.match(r"\d{5}\b", part)), None)
     return parts if city is None else parts[: city + 1]
 
 

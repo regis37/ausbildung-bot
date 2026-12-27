@@ -14,7 +14,7 @@ def test_status_is_merged_and_listed(temporary_storage):
     for refnr in ("r1", "r2"):
         temporary_storage.application_folder("c1", refnr).mkdir(parents=True, exist_ok=True)
     assert temporary_storage.statuses("c1") == {"r1": {"state": "sent", "recipient": "a@a.de"}}
-    assert [f.name for f in temporary_storage.application_folders("c1")] == ["r1", "r2"]
+    assert [folder.name for folder in temporary_storage.application_folders("c1")] == ["r1", "r2"]
     assert temporary_storage.statuses("unknown") == {}
 
 
@@ -66,7 +66,7 @@ def test_candidates_are_read_from_the_profiles(temporary_storage, tmp_path):
     (tmp_path / "candidates").mkdir()
     (tmp_path / "candidates" / "doe-jane.yaml").write_text("name: Jane Doe\ndomain: nursing\n", encoding="utf-8")
     (tmp_path / "candidates" / "example.yaml").write_text("name: Example\ndomain: nursing\n", encoding="utf-8")
-    assert [c.id for c in temporary_storage.candidates()] == ["doe-jane"]
+    assert [candidate.id for candidate in temporary_storage.candidates()] == ["doe-jane"]
 
 
 def test_current_storage_can_be_replaced(temporary_storage, tmp_path):

@@ -156,7 +156,7 @@ def fetch_replies(candidate: Candidate, password: str, known: list[Application],
     address, host = mailbox.get("address", ""), IMAP_HOSTS.get(mailbox.get("provider") or "")
     if not known or not address or not host:
         return []
-    first = min((a.applied[:10] for a in known if a.applied), default=today.isoformat())
+    first = min((application.applied[:10] for application in known if application.applied), default=today.isoformat())
     since = max(date.fromisoformat(first), today - timedelta(days=MAX_LOOKBACK_DAYS))
     connection = imaplib.IMAP4_SSL(host)
     replies = []

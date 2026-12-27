@@ -51,7 +51,7 @@ def test_only_admins_see_the_settings_page(app, users):  # noqa: F811
 def test_admin_changes_resets_and_cannot_break_a_setting(app, users, temporary_storage):  # noqa: F811
     admin = client_for(app, users, "admin@example.org", role="admin", status="active")
     csrf = csrf_of(admin)
-    current = {s.key: str(file_value(s.key)) for s in app_settings.SETTINGS}
+    current = {setting.key: str(file_value(setting.key)) for setting in app_settings.SETTINGS}
     response = admin.post("/admin/settings", data=current | {"daily_limit": "25", "csrf": csrf})
     assert response.status_code == 303 and response.headers["location"].endswith("notice=saved")
     assert app_settings.overrides(temporary_storage.connection) == {"daily_limit": 25}

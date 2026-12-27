@@ -67,16 +67,19 @@ def run_auto(candidates: list[Candidate], history: History, dry_run: bool = Fals
         return 0
     settings = load_settings()
     env = runtime_env()
-    candidates = [c for c in candidates if c.active and (dry_run or c.profile.get("auto_apply"))]
-    if not candidates:
+    active_candidates = [
+        candidate for candidate in candidates
+        if candidate.active and (dry_run or candidate.profile.get("auto_apply"))
+    ]
+    if not active_candidates:
         log("auto: no active candidate with 'auto_apply: true'")
         return 1
-    sync_history(history, candidates)
+    sync_history(history, active_candidates)
     history.save()
     writer = make_writer(settings, env)
     jobs = JobSearchClient()
     failures = 0
-    for candidate in candidates:
+    for candidate in active_candidates:
         problems = process_candidate(candidate, history, writer, jobs, settings, env, dry_run, today)
         failures += len(problems)
         if not dry_run:

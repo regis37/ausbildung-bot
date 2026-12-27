@@ -233,4 +233,4 @@ class SqliteStorage(FolderLayout):
     def save_seen_replies(self, candidate_id: str, message_ids: set[str]) -> None:
         with self.connection:
             self.connection.execute("DELETE FROM seen_replies WHERE candidate = ?", (candidate_id,))
-            self.connection.executemany("INSERT INTO seen_replies VALUES (?, ?)", [(candidate_id, m) for m in sorted(message_ids)])
+            self.connection.executemany("INSERT INTO seen_replies VALUES (?, ?)", [(candidate_id, message_id) for message_id in sorted(message_ids)])

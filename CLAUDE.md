@@ -10,6 +10,7 @@ A bot and a team web app that apply for German Ausbildung places on behalf of ca
 - Python, FastAPI with Jinja2 and HTMX, SQLite. No separate frontend.
 - Tests: `python -m pytest -q` with the project venv (`.venv`). Keep them green before every commit. `ruff check .` must pass too (rules in `ruff.toml`, run by GitHub before the tests).
 - One file, one job; one function, one step. Split a function when it needs comments to mark its parts, not to reach a line count.
+- Names are whole words that say what the thing is: `candidate`, not `c`; `index`, not `i`. No one-letter name, not even in a comprehension or a lambda (checked by `tests/test_names.py`). When the outer name is taken, say how this one differs: `other`, `member`.
 - Each layer imports only the ones below it (`docs/ARCHITECTURE.md`, checked by `tests/test_layers.py`). SQL belongs in `storage/`.
 - A comment says why, not what. Do not add an option, a layer or a dependency before something needs it.
 - Moving code and changing what it does are two separate commits.

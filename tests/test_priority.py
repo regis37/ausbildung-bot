@@ -122,13 +122,14 @@ def test_approved_priority_is_sent_first_then_the_job_board(priorities, tmp_path
     for target in (second, first):
         priorities.approve(candidate, target, None)
     priorities.move(priorities.get("test-maria", second.id), -1)
-    history = make_history(tmp_path, *({"refnr": f"r{n}", "employer": f"E{n}", "email": f"e{n}@x.de"} for n in range(5)), {"refnr": "same", "employer": "Haus Stern Ad", "email": "info@haus-stern.de", "score": 99})
+    same_address = {"refnr": "same", "employer": "Haus Stern Ad", "email": "info@haus-stern.de", "score": 99}
+    history = make_history(tmp_path, *({"refnr": f"r{number}", "employer": f"E{number}", "email": f"e{number}@x.de"} for number in range(5)), same_address)
     sent, applied = [], []
     monkeypatch.setattr(sending, "send_message", lambda message, *args: sent.append(message))
     monkeypatch.setattr(auto, "apply_to", lambda entry, *args: (applied.append(entry["refnr"]) or True, "sent"))
     problems = auto.process_candidate(candidate, history, WRITER, JOBS(), SETTINGS | {"max_per_run": 4}, ENV, False, TODAY)
     assert problems == []
-    assert [m["To"] for m in sent] == ["info@haus-mond.de", "info@haus-sonne.de"]
+    assert [message["To"] for message in sent] == ["info@haus-mond.de", "info@haus-sonne.de"]
     assert sent[1]["Subject"].startswith("Initiativbewerbung") and "anbei sende ich" in sent[1].get_body().get_content()
     assert len(applied) == 2 and "same" not in applied
     assert priorities.get("test-maria", first.id).state == SENT and priorities.get("test-maria", draft.id).state == DRAFT
@@ -140,12 +141,12 @@ def test_approved_priority_is_sent_first_then_the_job_board(priorities, tmp_path
 
 def test_daily_limit_counts_priority_sends(priorities, tmp_path, monkeypatch):
     candidate = maria()
-    for n in range(3):
-        priorities.approve(candidate, add(priorities, employer=f"Haus {n}", email=f"h{n}@x.de"), None)
+    for number in range(3):
+        priorities.approve(candidate, add(priorities, employer=f"Haus {number}", email=f"h{number}@x.de"), None)
     monkeypatch.setattr(sending, "send_message", lambda message, *args: None)
     history = make_history(tmp_path, {"refnr": "r1"})
     auto.process_candidate(candidate, history, WRITER, JOBS(), SETTINGS | {"daily_limit": 2, "max_per_run": 4}, ENV, False, TODAY)
-    states = [t.state for t in priorities.for_candidate("test-maria")]
+    states = [target.state for target in priorities.for_candidate("test-maria")]
     assert states == [SENT, SENT, APPROVED]
     assert offer_choice.sent_today(candidate, date.today()) == 2
 
@@ -207,7 +208,7 @@ def test_duplicates_are_reported(priorities, tmp_path):
     history = make_history(tmp_path, {"refnr": "r1", "employer": "Klinik Muster", "email": "jobs@klinik.de"})
     history.set_status("test-maria", "r1", "applied")
     warnings = priorities.duplicates({"employer": "Klinik Muster", "email": "info@haus-sonne.de"}, history)
-    assert any("Klinik Muster already received" in w for w in warnings) and any("priority list" in w for w in warnings)
+    assert any("Klinik Muster already received" in warning for warning in warnings) and any("priority list" in warning for warning in warnings)
 
 
 # Web app
@@ -267,13 +268,13 @@ def test_other_members_cannot_see_the_priority_list(web):
 
 def test_at_most_five_priority_applications_a_day(priorities, tmp_path, monkeypatch):
     candidate = maria()
-    for n in range(7):
-        priorities.approve(candidate, add(priorities, employer=f"Heim {n}", email=f"heim{n}@x.de"), None)
+    for number in range(7):
+        priorities.approve(candidate, add(priorities, employer=f"Heim {number}", email=f"heim{number}@x.de"), None)
     sent, applied = [], []
     monkeypatch.setattr(sending, "send_message", lambda message, *args: sent.append(message["To"]))
     monkeypatch.setattr(auto, "apply_to", lambda entry, *args: (applied.append(entry["refnr"]) or True, "sent"))
     monkeypatch.setattr(offer_choice, "sent_today", lambda candidate, today: len(sent) + len(applied))
-    history = make_history(tmp_path, *({"refnr": f"r{n}", "employer": f"E{n}", "email": f"e{n}@x.de"} for n in range(8)))
+    history = make_history(tmp_path, *({"refnr": f"r{number}", "employer": f"E{number}", "email": f"e{number}@x.de"} for number in range(8)))
     settings = SETTINGS | {"daily_limit": 10, "max_per_run": 4, "max_priority_per_day": 5}
     from datetime import date as real_date
     today = real_date.today()
@@ -295,7 +296,7 @@ def test_import_can_approve_without_review(priorities, tmp_path, monkeypatch):
     listing = tmp_path / "list.yaml"
     listing.write_text(yaml.safe_dump([ENTRY, ENTRY | {"employer": "Portal Klinik", "email": "", "link": "https://portal.de"}], allow_unicode=True), encoding="utf-8")
     assert cli.run_import_priority(Namespace(candidate="test-maria", file=listing, force=False, approve=True)) == 0
-    states = {t.employer: t.state for t in priorities.for_candidate("test-maria")}
+    states = {target.employer: target.state for target in priorities.for_candidate("test-maria")}
     assert states == {"Haus Sonne": APPROVED, "Portal Klinik": MANUAL}
 
 
@@ -303,7 +304,7 @@ def test_shared_mailbox_has_one_daily_cap_and_no_shared_employer(priorities, tmp
     candidate = maria()
     other = make_candidate()
     other.id = "test-nora"
-    monkeypatch.setattr(auto, "mailbox_group", lambda c: [candidate, other])
+    monkeypatch.setattr(auto, "mailbox_group", lambda member: [candidate, other])
     target = add(priorities)
     priorities.approve(candidate, target, None)
     history = make_history(tmp_path, {"refnr": "n1", "candidate": "test-nora", "employer": "Haus Sonne Ad", "email": "info@haus-sonne.de"})
@@ -315,7 +316,7 @@ def test_shared_mailbox_has_one_daily_cap_and_no_shared_employer(priorities, tmp
     assert sent == []
     target = priorities.get("test-maria", target.id)
     assert target.state == ERROR and "same mailbox" in target.note
-    monkeypatch.setattr(offer_choice, "sent_today", lambda c, today: 15)
+    monkeypatch.setattr(offer_choice, "sent_today", lambda member, today: 15)
     log = []
     monkeypatch.setattr(auto, "log", lambda message, *args: log.append(message))
     assert auto.process_candidate(candidate, history, WRITER, JOBS(), SETTINGS | {"daily_limit": 20}, ENV, False, TODAY) == []
@@ -326,8 +327,8 @@ def test_each_candidate_of_a_shared_mailbox_gets_an_equal_share(priorities, tmp_
     candidate = maria()
     others = [make_candidate(), make_candidate()]
     others[0].id, others[1].id = "test-nora", "test-lea"
-    monkeypatch.setattr(auto, "mailbox_group", lambda c: [*others, candidate])
-    history = make_history(tmp_path, *({"refnr": f"r{n}", "employer": f"E{n}", "email": f"e{n}@x.de"} for n in range(8)))
+    monkeypatch.setattr(auto, "mailbox_group", lambda member: [*others, candidate])
+    history = make_history(tmp_path, *({"refnr": f"r{number}", "employer": f"E{number}", "email": f"e{number}@x.de"} for number in range(8)))
     sent, log = [], []
     monkeypatch.setattr(auto, "apply_to", lambda entry, *args: (sent.append(entry["refnr"]) or True, "sent"))
     monkeypatch.setattr(auto, "log", lambda message, *args: log.append(message))
@@ -335,7 +336,7 @@ def test_each_candidate_of_a_shared_mailbox_gets_an_equal_share(priorities, tmp_
     settings = SETTINGS | {"daily_limit": 20, "max_per_run": 6, "max_per_mailbox_per_day": 10}
     auto.process_candidate(candidate, history, WRITER, JOBS(), settings, ENV, False, TODAY)
     assert len(sent) == 4  # ceil(10 / 3), not the 6 of a run
-    monkeypatch.setattr(offer_choice, "sent_today", lambda c, today: 4 if c.id == candidate.id else 0)
+    monkeypatch.setattr(offer_choice, "sent_today", lambda member, today: 4 if member.id == candidate.id else 0)
     sent.clear()
     assert auto.process_candidate(candidate, history, WRITER, JOBS(), settings, ENV, False, TODAY) == []
     assert sent == [] and any("own share of the shared mailbox reached" in line for line in log)
@@ -346,8 +347,8 @@ def test_a_candidate_who_does_not_send_takes_no_share_of_the_shared_mailbox(prio
     sender, idle = make_candidate(), make_candidate()
     sender.id, idle.id = "test-nora", "test-lea"
     sender.profile, idle.profile = {"auto_apply": True}, {"auto_apply": False}
-    monkeypatch.setattr(auto, "mailbox_group", lambda c: [sender, idle, candidate])
-    history = make_history(tmp_path, *({"refnr": f"r{n}", "employer": f"E{n}", "email": f"e{n}@x.de"} for n in range(8)))
+    monkeypatch.setattr(auto, "mailbox_group", lambda member: [sender, idle, candidate])
+    history = make_history(tmp_path, *({"refnr": f"r{number}", "employer": f"E{number}", "email": f"e{number}@x.de"} for number in range(8)))
     sent = []
     monkeypatch.setattr(auto, "apply_to", lambda entry, *args: (sent.append(entry["refnr"]) or True, "sent"))
     monkeypatch.setattr(auto.time, "sleep", lambda seconds: None)

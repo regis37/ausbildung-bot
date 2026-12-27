@@ -76,7 +76,7 @@ def test_open_reservation_expires_and_a_waiting_one_stays(store):
     claims.claim("p1", "test-maria", "r2", "B", NOW)
     claims.set_state("test-maria", "r2", WAITING, "CAPTCHA", NOW)
     later = NOW + timedelta(days=9)
-    assert [(c.refnr, c.state, c.note) for c in claims.live(later)] == [("r2", WAITING, "CAPTCHA")]
+    assert [(claim.refnr, claim.state, claim.note) for claim in claims.live(later)] == [("r2", WAITING, "CAPTCHA")]
     assert claims.claim("p2", "test-maria", "r1", "A", later)
 
 
@@ -92,14 +92,14 @@ def test_sessions_spread_over_the_candidates(store):
     fill(store, ("r1", "A", 80), ("r2", "B", 79))
     fill(store, ("r1", "A", 80), ("r2", "B", 79), candidate="test-lea")
     found = [ask(store, worker, candidates=[make_candidate(), lea]) for worker in ("p1", "p2")]
-    assert [(f.candidate.id, f.entry["refnr"]) for f in found] == [("test-maria", "r1"), ("test-lea", "r2")]
+    assert [(offer.candidate.id, offer.entry["refnr"]) for offer in found] == [("test-maria", "r1"), ("test-lea", "r2")]
 
 
 def test_an_ad_ruled_out_by_its_text_is_read_only_once(store):
     fill(store, ("permit", "A", 80), ("good", "B", 70))
     jobs = Jobs({"permit": PERMIT})
     assert ask(store, "p1", jobs).entry["refnr"] == "good"
-    assert [c.refnr for c in PortalClaims.of(store).live()] == ["good"]
+    assert [claim.refnr for claim in PortalClaims.of(store).live()] == ["good"]
     assert ask(store, "p2", jobs) is None
     assert jobs.read.count("permit") == 1
 
@@ -131,7 +131,7 @@ def test_done_keeps_the_employer_closed_for_a_session_with_an_old_history(store)
     old_history = store.history()
     found = ask(store, "p1")
     portal.mark_done(found.candidate, "r1", store.history(), found.link)
-    assert [c.state for c in PortalClaims.of(store).live()] == [DONE]
+    assert [claim.state for claim in PortalClaims.of(store).live()] == [DONE]
     settings = SETTINGS | {"min_score": 40}
     assert portal.next_offer("p2", [make_candidate()], old_history, settings, load_scoring(), TODAY, Jobs()) is None
 
@@ -141,7 +141,7 @@ def test_skip_for_everyone(store):
     fill(store, ("r1", "A", 80), candidate="test-lea")
     ask(store, "p1")
     assert portal.skip(make_candidate(), "r1", store.history(), "post only", everyone=True) == 2
-    assert {e["status"] for e in store.history().entries.values()} == {portal.SKIPPED}
+    assert {entry["status"] for entry in store.history().entries.values()} == {portal.SKIPPED}
     assert PortalClaims.of(store).live() == []
 
 
@@ -189,7 +189,7 @@ def run_bot(store, monkeypatch, tmp_path):
     sent = []
 
     def record(target, *args):
-        sent.append((target.employer, [c.worker for c in PortalClaims.of(store).live()]))
+        sent.append((target.employer, [claim.worker for claim in PortalClaims.of(store).live()]))
         return True, "sent"
 
     monkeypatch.setattr(run_log, "LOG_FILE", tmp_path / "auto.log")
@@ -235,7 +235,7 @@ def test_an_employer_contacted_after_the_history_was_read_is_left_out(store, mon
     priority_target(store)
     found = portal.next_offer("p1", [make_candidate()], old_history, SETTINGS | {"min_score": 40}, load_scoring(), TODAY, Jobs())
     assert found.entry["refnr"] == "r3"
-    assert [c.refnr for c in PortalClaims.of(store).live()] == ["r3"]
+    assert [claim.refnr for claim in PortalClaims.of(store).live()] == ["r3"]
 
 
 @pytest.mark.parametrize("listed, in_ad", [
@@ -302,14 +302,14 @@ def test_a_candidate_without_template_does_not_stop_the_others(store, monkeypatc
     fill(store, ("r1", "A", 80))
     fill(store, ("r2", "B", 80), candidate="test-lea")
     there = portal.template_path(lea)
-    monkeypatch.setattr(portal, "template_path", lambda c: tmp_path / "missing.yaml" if c.id == "test-maria" else there)
+    monkeypatch.setattr(portal, "template_path", lambda candidate: tmp_path / "missing.yaml" if candidate.id == "test-maria" else there)
     assert ask(store, "p1", candidates=[make_candidate(), lea]).candidate.id == "test-lea"
 
 
 def test_a_candidate_with_many_bad_ads_leaves_checks_to_the_others(store, monkeypatch):
     monkeypatch.setattr(portal, "MAX_CHECKS", 10)
     lea = replace(make_candidate(), id="test-lea")
-    offers = [(f"bad{n}", f"Bad {n}", 90) for n in range(12)]
+    offers = [(f"bad{number}", f"Bad {number}", 90) for number in range(12)]
     fill(store, *offers)
     jobs = Jobs({refnr: PERMIT for refnr, _, _ in offers})
     with pytest.raises(portal.QueueNotFinished):

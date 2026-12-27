@@ -8,7 +8,7 @@ from ..integrations.writer import DEFAULT_API_MODEL
 from ..services import settings as app_settings
 from ..services.settings import AUTOMATION_FILE
 
-DEFAULTS = {s.key: s.default for s in app_settings.SETTINGS} | {
+DEFAULTS = {setting.key: setting.default for setting in app_settings.SETTINGS} | {
     "max_per_run": 4,
     "pause_between_sends_seconds": [60, 180],
     "visa_lead_months": 5,

@@ -39,12 +39,12 @@
   <section class="card" aria-labelledby="limits-title">
     <h2 id="limits-title">{{ _("Limits and choice of offers") }}</h2>
     {% for row in rows %}
-    {% set s = row.setting %}
-    <label for="{{ s.key }}">{{ _(s.label) }}</label>
-    <input id="{{ s.key }}" name="{{ s.key }}" type="number" min="{{ s.minimum }}" max="{{ s.maximum }}" step="1" value="{{ row.value }}" style="max-width: 140px" required>
+    {% set setting = row.setting %}
+    <label for="{{ setting.key }}">{{ _(setting.label) }}</label>
+    <input id="{{ setting.key }}" name="{{ setting.key }}" type="number" min="{{ setting.minimum }}" max="{{ setting.maximum }}" step="1" value="{{ row.value }}" style="max-width: 140px" required>
     <p class="muted small" style="margin-top: 4px">
-      {{ _(s.help) }}
-      {{ _("Between {min} and {max}.", min=s.minimum, max=s.maximum) }}
+      {{ _(setting.help) }}
+      {{ _("Between {min} and {max}.", min=setting.minimum, max=setting.maximum) }}
       {% if row.changed %}<strong>{{ _("Changed here") }}</strong> · {{ _("file value: {value}", value=row.file_value) }}{% else %}{{ _("Value from the configuration file.") }}{% endif %}
     </p>
     {% endfor %}

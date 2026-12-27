@@ -50,9 +50,9 @@ def test_sent_list_in_order(tmp_path):
         storage.current().update_status("test-maria", refnr, **status)
         (folder / "offer.md").write_text(f"# Pflege\n\n- Employer: {employer}\n", encoding="utf-8")
     rows = sent_applications(make_candidate())
-    assert [r["employer"] for r in rows] == ["A GmbH", "B GmbH"]
+    assert [row["employer"] for row in rows] == ["A GmbH", "B GmbH"]
     sheet = load_workbook(write_sent_list(make_candidate(), rows, tmp_path / "out")).active
-    assert [c.value for c in sheet[2]][:3] == [1, "20.10.2026 08:30", "A GmbH"]
+    assert [cell.value for cell in sheet[2]][:3] == [1, "20.10.2026 08:30", "A GmbH"]
     assert sheet.cell(row=3, column=6).value == "24.10.2026 10:00"
 
 

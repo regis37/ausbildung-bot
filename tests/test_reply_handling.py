@@ -195,9 +195,9 @@ def test_failed_notification_is_retried_without_forwarding_twice(replies_setup):
     reply_check.send_message, original = notification_fails_once, reply_check.send_message
     try:
         run(candidate)
-        assert [m["To"] for m in sent] == ["family@example.org"] and store.seen_replies("test-maria") == set()
+        assert [message["To"] for message in sent] == ["family@example.org"] and store.seen_replies("test-maria") == set()
         run(candidate)
-        assert [m["To"] for m in sent] == ["family@example.org", "me@example.org"]
+        assert [message["To"] for message in sent] == ["family@example.org", "me@example.org"]
         assert store.seen_replies("test-maria") == {"<m1@klinik.de>"}
     finally:
         reply_check.send_message = original
@@ -228,7 +228,7 @@ def test_a_rejection_after_an_acknowledgement_wins_but_a_manual_outcome_stays(re
 def test_no_separate_notification_when_the_forward_goes_to_the_alert_address(replies_setup):
     store, candidate, reply, sent, failures = replies_setup
     reply_check.check_replies([make_candidate(forward_to="Me@Example.org")], run_settings.DEFAULTS, {"MAIL_PASSWORD_TEST_MARIA": "x", "ALERT_TO": "me@example.org"}, TODAY)
-    assert [m["To"] for m in sent] == ["Me@Example.org"]
+    assert [message["To"] for message in sent] == ["Me@Example.org"]
     logged = ReplyLog(store).for_candidate("test-maria")[0]
     assert logged.forwarded_at and logged.notified_at
     assert store.seen_replies("test-maria") == {"<m1@klinik.de>"}

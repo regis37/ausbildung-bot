@@ -32,14 +32,14 @@ def _job_from_search_item(item: dict) -> Job:
         return Job(
             refnr=item.get("referenznummer", ""),
             title=item.get("stellenangebotsTitel", ""),
-            occupation=" / ".join(o for o in occupations if o),
+            occupation=" / ".join(name for name in occupations if name),
             employer=" ".join((item.get("firma") or "").split()),
             postal_code=address.get("plz", ""),
             city=address.get("ort", ""),
             region=address.get("region", ""),
             published=_parse_date(item.get("datumErsteVeroeffentlichung")),
             start_date=_parse_date(start),
-            occupations=[o for o in occupations if o],
+            occupations=[name for name in occupations if name],
             raw=item,
         )
     location = item.get("arbeitsort") or {}
@@ -178,7 +178,10 @@ class JobSearchClient:
         if not items:
             return lines
         item = items[0]
-        candidates = [str(v) for k, v in item.items() if isinstance(v, (str, int)) and any(t in k.lower() for t in ("refnr", "referenz", "id", "hash", "nummer"))]
+        candidates = [
+            str(value) for key, value in item.items()
+            if isinstance(value, (str, int)) and any(hint in key.lower() for hint in ("refnr", "referenz", "id", "hash", "nummer"))
+        ]
         lines.append(f"id-like fields: {candidates}")
         for value in candidates:
             code = base64.b64encode(value.encode()).decode()

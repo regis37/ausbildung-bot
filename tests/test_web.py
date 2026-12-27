@@ -170,10 +170,10 @@ def test_activity_feed_reads_the_log_for_visible_candidates_only(temporary_stora
         "2026-11-20 09:20:00 auto: run started (pid 1)",
     ]) + "\n", encoding="utf-8")
     items = activity(temporary_storage, {"maria": "Maria Test"}, {"maria"})
-    assert [(i["label"], i["what"]) for i in items] == [
+    assert [(item["label"], item["what"]) for item in items] == [
         ("Priority sent", "Haus Sonne"), ("Rejection", "hr@sued.de"), ("Sent", "Klinik Nord"), ("Search", ""),
     ]
-    assert all(i["who"] in ("Maria Test", "") for i in items)
+    assert all(item["who"] in ("Maria Test", "") for item in items)
 
 
 def test_todos_list_drafts_portals_replies_and_blockers():
@@ -187,7 +187,7 @@ def test_todos_list_drafts_portals_replies_and_blockers():
         {"candidate": nora, "drafts": 0, "manual": 0, "to_handle": 0},
     ]
     items = todos(summaries, {"maria": [], "nora": ["mailbox"]})
-    assert [i.tone for i in items] == ["review", "action", "action", "bad"]
+    assert [item.tone for item in items] == ["review", "action", "action", "bad"]
     assert items[0].label == "Drafts: 3" and items[0].href == "/candidates/maria?tab=priority"
     assert "mailbox" in items[-1].text
 

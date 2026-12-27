@@ -96,7 +96,7 @@ async def upload_photo(request: Request, candidate_id: str, file: UploadFile = F
 def open_document(candidate_id: str, name: str, user: User = Depends(auth.require_user)):
     accessible(user, candidate_id)
     directory = folder(candidate_id)
-    allowed = {d.name for group in docs.groups(directory) for d in group} | set(docs.unattached(directory)) | {docs.photo(directory)}
+    allowed = {document.name for group in docs.groups(directory) for document in group} | set(docs.unattached(directory)) | {docs.photo(directory)}
     if name not in allowed:
         raise HTTPException(404)
     return FileResponse(directory / name, headers={"Content-Disposition": f'inline; filename="{name}"', "X-Content-Type-Options": "nosniff"})

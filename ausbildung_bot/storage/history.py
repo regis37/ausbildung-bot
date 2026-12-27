@@ -48,10 +48,10 @@ class History:
         """Read again every offer applied to, whoever did it since this history was loaded (database only)."""
 
     def taken_employers(self) -> set[str]:
-        return {employer_key(e.get("employer", "")) for e in self.entries.values() if e.get("status") in TAKEN_STATUSES}
+        return {employer_key(entry.get("employer", "")) for entry in self.entries.values() if entry.get("status") in TAKEN_STATUSES}
 
     def taken_emails(self) -> set[str]:
-        return {e["email"] for e in self.entries.values() if e.get("status") in TAKEN_STATUSES and e.get("email")}
+        return {entry["email"] for entry in self.entries.values() if entry.get("status") in TAKEN_STATUSES and entry.get("email")}
 
     def other_candidates_at_employer(self, candidate_id: str, employer: str) -> list[str]:
         key = employer_key(employer)

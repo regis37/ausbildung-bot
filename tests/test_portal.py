@@ -25,7 +25,7 @@ def test_queue_keeps_offers_without_email_one_per_employer(tmp_path):
     )
     history.set_status("other", "taken", "applied")
     picked = portal.queue(history, make_candidate(), SETTINGS, SCORING, TODAY)
-    assert [e["refnr"] for e in picked] == ["best", "low-but-ok"]
+    assert [entry["refnr"] for entry in picked] == ["best", "low-but-ok"]
 
 
 def test_queue_skips_offers_recorded_without_details(tmp_path):
@@ -68,7 +68,7 @@ def test_checked_queue_scores_again_with_todays_rules(tmp_path):
                     "firma": "X", "eintrittszeitraum": {"von": "2027-09-01"}, "stellenangebotsBeschreibung": texts[refnr]}
 
     kept = portal.checked_queue(history, make_candidate(), SETTINGS | {"min_score": 40}, load_scoring(), TODAY, Jobs(), limit=5)
-    assert [e["refnr"] for e in kept] == ["good"]
+    assert [entry["refnr"] for entry in kept] == ["good"]
     assert history.entries["test-maria:email"]["email"] == "ausbildung@klinik-b.de"
     assert history.entries["test-maria:gone"]["status"] == "unavailable"
     assert history.entries["test-maria:permit"]["score"] < 40
@@ -123,7 +123,7 @@ def prepared(tmp_path, monkeypatch):
 def test_prepare_writes_the_files_to_upload(prepared):
     history, folder, link = prepared
     assert link == "https://karriere.klinik-muster.de/apply"
-    assert sorted(p.name for p in folder.iterdir()) == ["01_Lebenslauf.pdf", "Anschreiben.pdf", "Bewerbung_Maria.pdf", "letter.txt"]
+    assert sorted(path.name for path in folder.iterdir()) == ["01_Lebenslauf.pdf", "Anschreiben.pdf", "Bewerbung_Maria.pdf", "letter.txt"]
     assert (folder / "letter.txt").read_text(encoding="utf-8").startswith("Betreff: Bewerbung um einen Ausbildungsplatz zur Pflegefachfrau")
     assert history.entries["test-maria:r1"]["status"] == "new"
 
@@ -172,4 +172,4 @@ def test_a_new_letter_is_written_from_the_ad_of_today(prepared):
     portal.prepare(make_candidate(), history.entries["test-maria:r1"], Jobs(), new_letter=True)
     assert "old ad" not in (parent / "offer.md").read_text(encoding="utf-8")
     assert "old letter" not in (parent / "letter.txt").read_text(encoding="utf-8")
-    assert [p.read_text(encoding="utf-8") for p in parent.glob("letter.txt.old-*")] == ["an old letter"]
+    assert [path.read_text(encoding="utf-8") for path in parent.glob("letter.txt.old-*")] == ["an old letter"]

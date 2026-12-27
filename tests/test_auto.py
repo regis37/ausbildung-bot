@@ -62,7 +62,7 @@ def test_pick_offers_filters_and_sorts(tmp_path):
     )
     history.set_status("other", "taken", "applied")
     picked = offer_choice.pick_offers(history, make_candidate(), SETTINGS, TODAY)
-    assert [e["refnr"] for e in picked] == ["best", "ok"]
+    assert [entry["refnr"] for entry in picked] == ["best", "ok"]
 
 
 def test_pick_offers_respects_earliest_start(tmp_path):
@@ -93,9 +93,9 @@ def test_letter_problems():
     candidate = make_candidate()
     assert letter_problems(LETTER, candidate) == []
     problems = letter_problems("Sehr geehrte [Name],\n\nkurz.\n\nMax", candidate)
-    assert any("Betreff" in p for p in problems)
-    assert any("placeholder" in p for p in problems)
-    assert any("full name" in p for p in problems)
+    assert any("Betreff" in problem for problem in problems)
+    assert any("placeholder" in problem for problem in problems)
+    assert any("full name" in problem for problem in problems)
 
 
 def setup_apply(tmp_path, monkeypatch, letter: str):
@@ -256,7 +256,7 @@ def test_apply_with_template(tmp_path, monkeypatch):
 
 
 def test_one_run_sends_at_most_max_per_run_with_pauses(tmp_path, monkeypatch):
-    history = make_history(tmp_path, *({"refnr": f"r{n}", "employer": f"E{n}", "email": f"e{n}@x.de"} for n in range(8)))
+    history = make_history(tmp_path, *({"refnr": f"r{number}", "employer": f"E{number}", "email": f"e{number}@x.de"} for number in range(8)))
     sent, pauses = [], []
     monkeypatch.setattr(run_log, "LOG_FILE", tmp_path / "auto.log")
     monkeypatch.setattr(auto, "apply_to", lambda entry, *args: (sent.append(entry["refnr"]) or True, "sent"))
@@ -264,12 +264,12 @@ def test_one_run_sends_at_most_max_per_run_with_pauses(tmp_path, monkeypatch):
     settings = SETTINGS | {"daily_limit": 10, "max_per_run": 4, "pause_between_sends_seconds": [60, 180]}
     problems = auto.process_candidate(make_candidate(), history, WRITER, JOBS(), settings, {"MAIL_PASSWORD_TEST_MARIA": "x"}, False, TODAY)
     assert problems == [] and len(sent) == 4
-    assert len(pauses) == 3 and all(60 <= p <= 180 for p in pauses)
+    assert len(pauses) == 3 and all(60 <= pause <= 180 for pause in pauses)
 
 
 def test_a_refused_mailbox_stops_the_run_after_one_try(tmp_path, monkeypatch):
     import smtplib
-    history = make_history(tmp_path, *({"refnr": f"r{n}", "employer": f"E{n}", "email": f"e{n}@x.de"} for n in range(8)))
+    history = make_history(tmp_path, *({"refnr": f"r{number}", "employer": f"E{number}", "email": f"e{number}@x.de"} for number in range(8)))
     tried = []
 
     def refused(entry, *args):
@@ -285,7 +285,7 @@ def test_a_refused_mailbox_stops_the_run_after_one_try(tmp_path, monkeypatch):
 
 
 def test_other_errors_still_try_the_next_offer(tmp_path, monkeypatch):
-    history = make_history(tmp_path, *({"refnr": f"r{n}", "employer": f"E{n}", "email": f"e{n}@x.de"} for n in range(3)))
+    history = make_history(tmp_path, *({"refnr": f"r{number}", "employer": f"E{number}", "email": f"e{number}@x.de"} for number in range(3)))
     tried = []
 
     def bad_offer(entry, *args):

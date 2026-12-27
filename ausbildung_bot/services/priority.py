@@ -118,7 +118,7 @@ class PriorityList:
         """Warnings when someone already applied there, through the job board or the priority list."""
         warnings = []
         email = (values.get("email") or "").lower()
-        if email and email in {e.lower() for e in history.taken_emails()}:
+        if email and email in {taken_email.lower() for taken_email in history.taken_emails()}:
             warnings.append(f"an application was already sent to {email}")
         key = employer_key(values.get("employer", ""))
         if key and key in history.taken_employers():
@@ -249,11 +249,11 @@ class PriorityList:
 
     def move(self, target: Target, step: int) -> None:
         targets = self.for_candidate(target.candidate)
-        index = next(i for i, t in enumerate(targets) if t.id == target.id)
+        index = next(index for index, listed in enumerate(targets) if listed.id == target.id)
         other = index + step
         if not 0 <= other < len(targets):
             return
-        order = [t.id for t in targets]
+        order = [listed.id for listed in targets]
         order[index], order[other] = order[other], order[index]
         with self.connection:
             self.connection.executemany("UPDATE priority_targets SET position = ? WHERE id = ?", [(position, target_id) for position, target_id in enumerate(order, start=1)])

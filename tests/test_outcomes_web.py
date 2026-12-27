@@ -33,10 +33,10 @@ def test_backfill_classifies_old_replies_once(setup):
     assert run_classify_replies(Namespace(fetch=False)) == 0
     assert run_classify_replies(Namespace(fetch=False)) == 0
     statuses = setup.statuses("doe-jane")
-    assert [statuses[r].get("reply_kind") for r in ("r1", "r2", "r3", "r4")] == ["acknowledgement", "invitation", "rejection", None]
-    assert [statuses[r].get("outcome") for r in ("r1", "r2", "r3")] == [None, "interview", "rejected"]
+    assert [statuses[refnr].get("reply_kind") for refnr in ("r1", "r2", "r3", "r4")] == ["acknowledgement", "invitation", "rejection", None]
+    assert [statuses[refnr].get("outcome") for refnr in ("r1", "r2", "r3")] == [None, "interview", "rejected"]
     logged = ReplyLog(setup).for_candidate("doe-jane")
-    assert len(logged) == 3 and all(not r.forwarded_at.startswith("20") for r in logged)
+    assert len(logged) == 3 and all(not reply.forwarded_at.startswith("20") for reply in logged)
 
 
 def test_outcome_can_be_changed_by_hand_and_counts(setup):

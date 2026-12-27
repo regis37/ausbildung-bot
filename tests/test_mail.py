@@ -13,7 +13,7 @@ class FakeImap:
         return "OK", [b"1"]
 
     def search(self, charset, *criteria):
-        return "OK", [b" ".join(str(i).encode() for i in self.drafts)]
+        return "OK", [b" ".join(str(number).encode() for number in self.drafts)]
 
     def fetch(self, number, query):
         subject = self.drafts[int(number)]
@@ -76,7 +76,7 @@ def test_connect_retries_once_on_dns_error(monkeypatch):
     assert mail._connect("smtp.example.org", 465, True, None, pause_seconds=0) == "connection"
     assert len(calls) == 2
 
-    monkeypatch.setattr(mail.smtplib, "SMTP_SSL", lambda *a, **k: (_ for _ in ()).throw(socket.gaierror(11001, "down")))
+    monkeypatch.setattr(mail.smtplib, "SMTP_SSL", lambda *args, **kwargs: (_ for _ in ()).throw(socket.gaierror(11001, "down")))
     with pytest.raises(socket.gaierror):
         mail._connect("smtp.example.org", 465, True, None, pause_seconds=0)
 

@@ -36,8 +36,8 @@ async def read_form(request: Request) -> tuple[profiles.ProfileForm, str]:
     values = {name: str(data.get(name, ""))[:2000] for name in FORM_FIELDS}
     form = profiles.ProfileForm(
         **values,
-        preferred_regions=tuple(str(v) for v in data.getlist("preferred_regions")),
-        excluded_regions=tuple(str(v) for v in data.getlist("excluded_regions")),
+        preferred_regions=tuple(str(region) for region in data.getlist("preferred_regions")),
+        excluded_regions=tuple(str(region) for region in data.getlist("excluded_regions")),
     )
     return form, str(data.get("csrf", ""))
 
@@ -46,8 +46,8 @@ def form_page(request: Request, form: profiles.ProfileForm, errors: list[str], c
     domains = load_domains()
     return page(
         request, "candidate_form.html", nav="home", form=form, errors=errors, candidate_id=candidate_id,
-        domains=[(key, DOMAIN_LABELS.get(key, d.label)) for key, d in domains.items()], levels=LANGUAGE_LEVELS,
-        providers=[p for p in MAIL_PROVIDERS if p != "other"], states=FEDERAL_STATES,
+        domains=[(key, DOMAIN_LABELS.get(key, domain.label)) for key, domain in domains.items()], levels=LANGUAGE_LEVELS,
+        providers=[provider for provider in MAIL_PROVIDERS if provider != "other"], states=FEDERAL_STATES,
     )
 
 

@@ -12,7 +12,7 @@ def test_backup_copies_the_database_and_keeps_the_last_ones(tmp_path):
     for day in range(1, 5):
         backup_database(store.path, tmp_path / "backups", date(2026, 11, day), keep=2)
     store.close()
-    kept = sorted(p.name for p in (tmp_path / "backups").iterdir())
+    kept = sorted(path.name for path in (tmp_path / "backups").iterdir())
     assert kept == ["bot-2026-11-03.db", "bot-2026-11-04.db"]
     copy = sqlite3.connect(tmp_path / "backups" / "bot-2026-11-04.db")
     assert copy.execute("SELECT refnr FROM application_status").fetchall() == [("r1",)]

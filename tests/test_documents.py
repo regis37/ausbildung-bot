@@ -13,7 +13,7 @@ JPEG = b"\xff\xd8\xff\xe0 jpeg"
 
 
 def names(folder):
-    return sorted(p.name for p in folder.iterdir())
+    return sorted(path.name for path in folder.iterdir())
 
 
 def test_documents_keep_the_numbering_convention(tmp_path):

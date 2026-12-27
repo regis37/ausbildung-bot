@@ -28,8 +28,8 @@ def mailbox_group(candidate: Candidate) -> list[Candidate]:
     address = ((candidate.mailbox or {}).get("address") or "").strip().lower()
     if not address:
         return [candidate]
-    group = [c for c in storage.current().candidates() if ((c.mailbox or {}).get("address") or "").strip().lower() == address]
-    return group if any(c.id == candidate.id for c in group) else [candidate, *group]
+    group = [other for other in storage.current().candidates() if ((other.mailbox or {}).get("address") or "").strip().lower() == address]
+    return group if any(other.id == candidate.id for other in group) else [candidate, *group]
 
 
 def sends_left(candidate: Candidate, group: list[Candidate], settings: dict, today: date) -> tuple[int, str]:
@@ -39,12 +39,12 @@ def sends_left(candidate: Candidate, group: list[Candidate], settings: dict, tod
         return 0, "daily limit reached"
     if len(group) == 1:
         return left, ""
-    mailbox_left = settings["max_per_mailbox_per_day"] - sum(sent_today(c, today) for c in group)
+    mailbox_left = settings["max_per_mailbox_per_day"] - sum(sent_today(member, today) for member in group)
     if mailbox_left <= 0:
         return 0, "daily limit of the shared mailbox reached"
     # Each candidate of the mailbox who sends automatically gets an equal share, or the first ones in the list
     # would take the whole day. One without automatic sending (auto_apply off, paused) takes no share.
-    senders = [c for c in group if c.id == candidate.id or (c.active and c.profile.get("auto_apply"))]
+    senders = [member for member in group if member.id == candidate.id or (member.active and member.profile.get("auto_apply"))]
     share_left = math.ceil(settings["max_per_mailbox_per_day"] / len(senders)) - sent_today(candidate, today)
     if share_left <= 0:
         return 0, "own share of the shared mailbox reached"
@@ -53,9 +53,9 @@ def sends_left(candidate: Candidate, group: list[Candidate], settings: dict, tod
 
 def taken_by_group(history: History, group: list[Candidate]) -> tuple[set[str], set[str]]:
     """Employers and e-mail addresses that another candidate of the same mailbox already applied to."""
-    ids = {c.id for c in group}
-    entries = [e for e in history.entries.values() if e["candidate"] in ids and e.get("status") in ("selected", "applied")]
-    return {employer_key(e.get("employer", "")) for e in entries}, {(e.get("email") or "").lower() for e in entries if e.get("email")}
+    ids = {member.id for member in group}
+    entries = [entry for entry in history.entries.values() if entry["candidate"] in ids and entry.get("status") in ("selected", "applied")]
+    return {employer_key(entry.get("employer", "")) for entry in entries}, {(entry.get("email") or "").lower() for entry in entries if entry.get("email")}
 
 
 def pick_offers(history: History, candidate: Candidate, settings: dict, today: date, reserved_emails: set[str] = frozenset()) -> list[dict]:
@@ -66,8 +66,8 @@ def pick_offers(history: History, candidate: Candidate, settings: dict, today: d
     taken_employers, taken_emails = history.taken_employers(), history.taken_emails()
     picked, employers, emails = [], set(), set()
     entries = sorted(
-        (e for e in history.entries.values() if e["candidate"] == candidate.id),
-        key=lambda e: (e.get("score", 0), e.get("published") or ""),
+        (entry for entry in history.entries.values() if entry["candidate"] == candidate.id),
+        key=lambda entry: (entry.get("score", 0), entry.get("published") or ""),
         reverse=True,
     )
     for entry in entries:

@@ -12,7 +12,7 @@ router = APIRouter()
 
 
 def candidate_object(candidate_id: str):
-    found = next((c for c in store().candidates() if c.id == candidate_id), None)
+    found = next((candidate for candidate in store().candidates() if candidate.id == candidate_id), None)
     if found is None:
         raise HTTPException(404)
     return found
@@ -20,7 +20,7 @@ def candidate_object(candidate_id: str):
 
 def editor(request: Request, candidate_id: str, text: str, exists: bool, errors: list[str] = (), result=None, refnr: str = "", saved: bool = False):
     samples = lt.sample_offers(store().letters_dir, candidate_id)
-    choices = [(f.name, (f / "offer.md").read_text(encoding="utf-8").splitlines()[0].lstrip("# ")[:90]) for f in samples]
+    choices = [(folder.name, (folder / "offer.md").read_text(encoding="utf-8").splitlines()[0].lstrip("# ")[:90]) for folder in samples]
     return page(request, "template.html", nav="home", candidate=candidate_object(candidate_id), text=text, exists=exists, errors=list(errors), result=result, refnr=refnr or (choices[0][0] if choices else ""), choices=choices, saved=saved)
 
 
@@ -38,7 +38,7 @@ def save_or_preview(request: Request, candidate_id: str, text: str = Form(""), a
     path = profiles.template_file(store(), candidate_id)
     template, errors = lt.parse_template(text)
     candidate = candidate_object(candidate_id)
-    samples = {f.name: f for f in lt.sample_offers(store().letters_dir, candidate_id)}
+    samples = {folder.name: folder for folder in lt.sample_offers(store().letters_dir, candidate_id)}
     if template is not None and action == "save":
         errors = lt.check_against_samples(template, candidate, list(samples.values()))
         if not errors:

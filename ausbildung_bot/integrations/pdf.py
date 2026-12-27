@@ -98,13 +98,13 @@ def render_cv(profile: dict, path: Path, photo: Path | None = None) -> Path:
     if cv.get("profile"):
         story += [_p("Profil", SECTION), _p(cv["profile"])]
     if personal:
-        story += [_p("Persönliche Daten", SECTION), _table([[_p(k, SMALL), _p(v, SMALL)] for k, v in personal.items()])]
+        story += [_p("Persönliche Daten", SECTION), _table([[_p(label, SMALL), _p(value, SMALL)] for label, value in personal.items()])]
     for title, key in (("Praktische Erfahrung", "experience"), ("Schulische und berufliche Ausbildung", "education"), ("Sprachausbildung", "language_training")):
         entries = cv.get(key) or []
         if entries:
-            story += [_p(title, SECTION), _table([_row(e["period"], e["title"], e.get("details")) for e in entries])]
+            story += [_p(title, SECTION), _table([_row(entry["period"], entry["title"], entry.get("details")) for entry in entries])]
     if cv.get("languages"):
-        story += [_p("Sprachkenntnisse", SECTION), _table([[_p(k, SMALL), _p(v, SMALL)] for k, v in cv["languages"].items()])]
+        story += [_p("Sprachkenntnisse", SECTION), _table([[_p(language, SMALL), _p(level, SMALL)] for language, level in cv["languages"].items()])]
     if cv.get("skills"):
         story += [_p("Kenntnisse und Fähigkeiten", SECTION)] + [_p(f"• {item}", SMALL) for item in cv["skills"]]
     if cv.get("interests"):

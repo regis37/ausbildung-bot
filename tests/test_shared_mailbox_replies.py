@@ -74,7 +74,7 @@ ANSWER_TO_LEA = reply("n.leschke@asklepios.com", "Sehr geehrte Frau Becker, viel
 def test_reply_to_the_other_candidates_mail_is_not_hers(monkeypatch, tmp_path):
     assert fetch(monkeypatch, tmp_path, JONAS, ANSWER_TO_LEA) == []
     found = fetch(monkeypatch, tmp_path, LEA, ANSWER_TO_LEA)
-    assert [r.application.folder.name for r in found] == ["20456-2355395-S"]
+    assert [reply.application.folder.name for reply in found] == ["20456-2355395-S"]
 
 
 def test_same_domain_without_references_needs_the_candidates_name(monkeypatch, tmp_path):
@@ -82,7 +82,7 @@ def test_same_domain_without_references_needs_the_candidates_name(monkeypatch, t
     assert fetch(monkeypatch, tmp_path, JONAS, to_lea) == []
     to_jonas = reply("personal@asklepios.com", "Sehr geehrter Herr Schmidt, wir melden uns bald.")
     found = fetch(monkeypatch, tmp_path, JONAS, to_jonas)
-    assert [r.application.folder.name for r in found] == ["10000-1208195680-S"]
+    assert [reply.application.folder.name for reply in found] == ["10000-1208195680-S"]
 
 
 @pytest.mark.parametrize("ending, kind", [
@@ -96,7 +96,7 @@ def test_what_comes_below_the_snippet_only_asks_for_a_look(monkeypatch, tmp_path
     """Both the daily run and classify-replies --fetch: acknowledgements are not forwarded, so nothing may hide in one.
     Nor may standard text down there set the outcome by itself."""
     raw = reply("n.leschke@asklepios.com", "Sehr geehrte Frau Becker, wir bestätigen den Eingang Ihrer Bewerbung. " + "Unser Haus liegt im Grünen. " * 40 + ending, LEA_ID)
-    assert [r.kind for r in fetch(monkeypatch, tmp_path, LEA, raw)] == [kind]
+    assert [reply.kind for reply in fetch(monkeypatch, tmp_path, LEA, raw)] == [kind]
     [(snippet, long_text, automatic)] = replies.read_texts(LEA, "x", [("ref", "n.leschke@asklepios.com", "2026-12-14T10:00")]).values()
     assert classify_long("AW: Bewerbung", snippet, long_text, automatic) == kind
 
@@ -114,7 +114,7 @@ def test_received_is_in_local_time(monkeypatch, tmp_path):
 def test_a_reply_in_the_spam_folder_is_read(monkeypatch, tmp_path):
     """17.12.2026: a bounce for Jonas was only in Gmail's spam folder."""
     found = fetch(monkeypatch, tmp_path, LEA, ANSWER_TO_LEA, spam=True)
-    assert [r.application.folder.name for r in found] == ["20456-2355395-S"]
+    assert [reply.application.folder.name for reply in found] == ["20456-2355395-S"]
 
 
 def test_spam_that_only_says_bewerbung_is_left(monkeypatch, tmp_path):
@@ -143,4 +143,4 @@ def test_a_bounce_that_quotes_the_address_belongs_to_that_application(monkeypatc
     bounce = reply("postmaster@asklepios.com", "Die Nachricht an n.leschke@asklepios.com wurde nicht zugestellt: Access denied.")
     assert fetch(monkeypatch, tmp_path, JONAS, bounce, spam=True) == []
     found = fetch(monkeypatch, tmp_path, LEA, bounce, spam=True)
-    assert [r.application.folder.name for r in found] == ["20456-2355395-S"]
+    assert [reply.application.folder.name for reply in found] == ["20456-2355395-S"]

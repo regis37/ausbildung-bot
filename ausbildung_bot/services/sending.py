@@ -34,8 +34,8 @@ def _examples(candidate: Candidate, limit: int = 2) -> list[str]:
         store.application_folder(candidate.id, refnr) for refnr, state in states.items()
         if state in ("sent", "drafted", "eml") and (store.application_folder(candidate.id, refnr) / "letter.txt").exists()
     ]
-    folders.sort(key=lambda f: (states[f.name] == "sent", (f / "letter.txt").stat().st_mtime), reverse=True)
-    return [(f / "letter.txt").read_text(encoding="utf-8") for f in folders[:limit]]
+    folders.sort(key=lambda folder: (states[folder.name] == "sent", (folder / "letter.txt").stat().st_mtime), reverse=True)
+    return [(folder / "letter.txt").read_text(encoding="utf-8") for folder in folders[:limit]]
 
 
 def _skip(application: Application, history: History, status: str, reason: str) -> str:

@@ -41,7 +41,10 @@ def mailbox_limit() -> int:
 
 
 def _sent_on(store: Storage, candidate_id: str, day: str) -> int:
-    return sum(1 for s in store.statuses(candidate_id).values() if s.get("state") in ("sent", "sending") and str(s.get("sent_at", "")).startswith(day))
+    return sum(
+        1 for status in store.statuses(candidate_id).values()
+        if status.get("state") in ("sent", "sending") and str(status.get("sent_at", "")).startswith(day)
+    )
 
 
 def mailbox_group(store: Storage, candidate: Candidate) -> list[Candidate]:
@@ -49,8 +52,8 @@ def mailbox_group(store: Storage, candidate: Candidate) -> list[Candidate]:
     address = ((candidate.mailbox or {}).get("address") or "").strip().lower()
     if not address:
         return [candidate]
-    group = [c for c in store.candidates() if ((c.mailbox or {}).get("address") or "").strip().lower() == address]
-    return group if any(c.id == candidate.id for c in group) else [candidate, *group]
+    group = [other for other in store.candidates() if ((other.mailbox or {}).get("address") or "").strip().lower() == address]
+    return group if any(other.id == candidate.id for other in group) else [candidate, *group]
 KIND_LABELS = {"invitation": "Invitation", "rejection": "Rejection", "acknowledgement": "Acknowledgement", "out_of_office": "Out of office", "other": "To read"}
 OUTCOME_LABELS = {"": "-", "interview": "interview", "rejected": "rejected", "offer": "offer", "accepted": "accepted", "withdrawn": "withdrawn"}
 DOMAIN_LABELS = {"nursing": "Nursing", "metal": "Metalwork", "cooling": "Refrigeration and air conditioning", "cooking": "Cooking"}
@@ -79,18 +82,18 @@ def short_when(value: str | None) -> str:
 
 def candidate_summary(store: Storage, candidate: Candidate, ownership: Ownership | None, names: dict[int, str]) -> dict:
     statuses = store.statuses(candidate.id)
-    sent = [s for s in statuses.values() if s.get("state") == "sent"]
-    last = max((s.get("sent_at") or "" for s in sent), default="")
+    sent = [status for status in statuses.values() if status.get("state") == "sent"]
+    last = max((status.get("sent_at") or "" for status in sent), default="")
     today = date.today().isoformat()
     priority = PriorityList.of(store)
-    priority_states = Counter(t.state for t in priority.for_candidate(candidate.id)) if priority else Counter()
+    priority_states = Counter(target.state for target in priority.for_candidate(candidate.id)) if priority else Counter()
     group = mailbox_group(store, candidate)
     shared = len(group) > 1
     return {
         "shared_mailbox": shared,
-        "mailbox_today": sum(_sent_on(store, c.id, today) for c in group) if shared else 0,
+        "mailbox_today": sum(_sent_on(store, member.id, today) for member in group) if shared else 0,
         "mailbox_limit": mailbox_limit() if shared else 0,
-        "mailbox_names": [c.name.split()[0] for c in group if c.id != candidate.id] if shared else [],
+        "mailbox_names": [member.name.split()[0] for member in group if member.id != candidate.id] if shared else [],
         "candidate": candidate,
         "domain": DOMAIN_LABELS.get(candidate.domain, candidate.domain),
         "start": candidate.earliest_start.strftime("%d.%m.%Y") if candidate.earliest_start else "",
@@ -98,21 +101,21 @@ def candidate_summary(store: Storage, candidate: Candidate, ownership: Ownership
         "owner": names.get(ownership.owner_id, "") if ownership and ownership.owner_id else "",
         "created_by": names.get(ownership.created_by, "") if ownership else "",
         "sent": len(sent),
-        "today": sum(1 for s in statuses.values() if s.get("state") in ("sent", "sending") and str(s.get("sent_at", "")).startswith(today)),
+        "today": sum(1 for status in statuses.values() if status.get("state") in ("sent", "sending") and str(status.get("sent_at", "")).startswith(today)),
         "daily_limit": daily_limit(),
-        "replies": sum(1 for s in sent if s.get("reply_at") and reply_kind(s) not in AUTOMATIC_KINDS),
-        "automatic_replies": sum(1 for s in sent if s.get("reply_at") and reply_kind(s) in AUTOMATIC_KINDS),
-        "interviews": sum(1 for s in sent if s.get("outcome") == "interview"),
-        "rejections": sum(1 for s in sent if s.get("outcome") == "rejected"),
-        "offers": sum(1 for s in sent if s.get("outcome") in ("offer", "accepted")),
-        "to_handle": sum(1 for s in sent if reply_kind(s) == "other" and not s.get("outcome")),
+        "replies": sum(1 for status in sent if status.get("reply_at") and reply_kind(status) not in AUTOMATIC_KINDS),
+        "automatic_replies": sum(1 for status in sent if status.get("reply_at") and reply_kind(status) in AUTOMATIC_KINDS),
+        "interviews": sum(1 for status in sent if status.get("outcome") == "interview"),
+        "rejections": sum(1 for status in sent if status.get("outcome") == "rejected"),
+        "offers": sum(1 for status in sent if status.get("outcome") in ("offer", "accepted")),
+        "to_handle": sum(1 for status in sent if reply_kind(status) == "other" and not status.get("outcome")),
         "drafts": priority_states["draft"] + priority_states["error"],
         "manual": priority_states["manual"],
         "approved": priority_states["approved"],
-        "priority_total": sum(priority_states[s] for s in priority_states if s != "removed"),
+        "priority_total": sum(priority_states[state] for state in priority_states if state != "removed"),
         "last_sent": when(last),
         "last_sent_short": short_when(last),
-        "errors": sum(1 for s in statuses.values() if s.get("state") == "error"),
+        "errors": sum(1 for status in statuses.values() if status.get("state") == "error"),
     }
 
 
@@ -127,27 +130,29 @@ class Todo:
 
 def todos(summaries: list[dict], missing: dict[str, list[str]], _=lambda text, **values: text.format(**values) if values else text) -> list[Todo]:
     items = []
-    drafts = [(s["candidate"], s["drafts"]) for s in summaries if s["drafts"]]
+    drafts = [(summary["candidate"], summary["drafts"]) for summary in summaries if summary["drafts"]]
     if drafts:
-        total = sum(n for _c, n in drafts)
+        total = sum(count for _candidate, count in drafts)
         items.append(Todo(_("Drafts: {n}", n=total), _("Priority letters to review"),
-                          " · ".join(f"{c.name.split()[0]} {n}" for c, n in drafts) + ". " + _("Nothing is sent before you approve it."),
+                          " · ".join(f"{candidate.name.split()[0]} {count}" for candidate, count in drafts)
+                          + ". " + _("Nothing is sent before you approve it."),
                           f"/candidates/{drafts[0][0].id}?tab=priority", "review"))
-    for s in summaries:
-        if s["manual"]:
-            items.append(Todo(_("By hand"), _("{n} application(s) on an online portal", n=s["manual"]),
-                              _("{name} · PDF ready to upload.", name=s["candidate"].name), f"/candidates/{s['candidate'].id}?tab=priority", "action"))
-    to_handle = [(s["candidate"], s["to_handle"]) for s in summaries if s["to_handle"]]
+    for summary in summaries:
+        if summary["manual"]:
+            items.append(Todo(_("By hand"), _("{n} application(s) on an online portal", n=summary["manual"]),
+                              _("{name} · PDF ready to upload.", name=summary["candidate"].name),
+                              f"/candidates/{summary['candidate'].id}?tab=priority", "action"))
+    to_handle = [(summary["candidate"], summary["to_handle"]) for summary in summaries if summary["to_handle"]]
     if to_handle:
-        total = sum(n for _c, n in to_handle)
+        total = sum(count for _candidate, count in to_handle)
         items.append(Todo(_("Replies: {n}", n=total), _("Replies that need action"),
-                          _("{names}: read them and choose the outcome.", names=" · ".join(c.name for c, _n in to_handle)),
+                          _("{names}: read them and choose the outcome.", names=" · ".join(candidate.name for candidate, _count in to_handle)),
                           f"/candidates/{to_handle[0][0].id}?tab=replies", "action"))
-    for s in summaries:
-        gaps = missing.get(s["candidate"].id) or []
-        if gaps and s["candidate"].status == "active":
-            items.append(Todo(_("Blocking"), _("{name}: not ready to apply", name=s["candidate"].name),
-                              _("Missing: {what}.", what=", ".join(_(gap) for gap in gaps)), f"/candidates/{s['candidate'].id}", "bad"))
+    for summary in summaries:
+        gaps = missing.get(summary["candidate"].id) or []
+        if gaps and summary["candidate"].status == "active":
+            items.append(Todo(_("Blocking"), _("{name}: not ready to apply", name=summary["candidate"].name),
+                              _("Missing: {what}.", what=", ".join(_(gap) for gap in gaps)), f"/candidates/{summary['candidate'].id}", "bad"))
     return items
 
 
@@ -206,7 +211,7 @@ def candidate_detail(store: Storage, candidate: Candidate) -> dict:
         row["sent_label"] = when(row["sent"])
         row["reply_label"] = when(row["reply"])
         row["kind_label"] = KIND_LABELS.get(row["reply_kind"], row["reply_kind"])
-    states = Counter(s.get("state", "?") for s in store.statuses(candidate.id).values())
+    states = Counter(status.get("state", "?") for status in store.statuses(candidate.id).values())
     reply_log = ReplyLog.of(store)
     replies = reply_log.for_candidate(candidate.id) if reply_log else []
     return {
