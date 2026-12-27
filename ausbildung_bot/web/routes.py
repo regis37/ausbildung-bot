@@ -45,10 +45,10 @@ def login_form(request: Request):
 @router.post("/login")
 def login(request: Request, email: str = Form(""), password: str = Form("")):
     if not login_limiter.allow(auth.client_key(request)):
-        return page(request, "login.html", error="trop de tentatives, réessaie dans 15 minutes")
+        return page(request, "login.html", error="too many attempts, try again in 15 minutes")
     user = auth.users().authenticate(email, password)
     if user is None or user.status == "disabled":
-        return page(request, "login.html", error="adresse mail inconnue ou mot de passe incorrect")
+        return page(request, "login.html", error="unknown e-mail address or wrong password")
     audit.record(auth.connection(), user.id, "login")
     response = RedirectResponse("/" if user.active else "/pending", status_code=303)
     auth.start_session(response, user)
@@ -63,7 +63,7 @@ def signup_form(request: Request):
 @router.post("/signup")
 def signup(request: Request, email: str = Form(""), name: str = Form(""), password: str = Form("")):
     if not signup_limiter.allow(auth.client_key(request)):
-        return page(request, "signup.html", errors=["trop de tentatives, réessaie dans 15 minutes"], email=email, name=name)
+        return page(request, "signup.html", errors=["too many attempts, try again in 15 minutes"], email=email, name=name)
     errors = validate_signup(email, name, password)
     if errors:
         return page(request, "signup.html", errors=errors, email=email, name=name)

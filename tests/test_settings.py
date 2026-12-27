@@ -46,7 +46,7 @@ def test_only_admins_see_the_settings_page(app, users):  # noqa: F811
     assert member.get("/admin/settings").status_code == 403
     admin = client_for(app, users, "admin@example.org", role="admin", status="active")
     page = admin.get("/admin/settings").text
-    assert "Envois par jour et par candidat" in page and 'href="/admin/settings"' in page
+    assert "Sends per day and candidate" in page and 'href="/admin/settings"' in page
 
 
 def test_admin_changes_resets_and_cannot_break_a_setting(app, users, temporary_storage):  # noqa: F811
@@ -56,7 +56,7 @@ def test_admin_changes_resets_and_cannot_break_a_setting(app, users, temporary_s
     response = admin.post("/admin/settings", data=current | {"daily_limit": "25", "csrf": csrf})
     assert response.status_code == 303 and response.headers["location"].endswith("notice=saved")
     assert app_settings.overrides(temporary_storage.connection) == {"daily_limit": 25}
-    assert "Modifié ici" in admin.get("/admin/settings").text
+    assert "Changed here" in admin.get("/admin/settings").text
 
     response = admin.post("/admin/settings", data=current | {"daily_limit": "500", "csrf": csrf})
     assert response.status_code == 400 and app_settings.overrides(temporary_storage.connection) == {"daily_limit": 25}
@@ -72,8 +72,8 @@ def test_admin_changes_resets_and_cannot_break_a_setting(app, users, temporary_s
 def test_admin_pauses_and_resumes_sending(app, users, temporary_storage):  # noqa: F811
     admin = client_for(app, users, "admin@example.org", role="admin", status="active")
     csrf = csrf_of(admin)
-    admin.post("/admin/settings/pause", data={"note": "Gmail a bloqué la boîte", "csrf": csrf})
-    assert temporary_storage.is_paused() and temporary_storage.pause_note() == "Gmail a bloqué la boîte"
-    assert "Envoi en pause" in admin.get("/").text
+    admin.post("/admin/settings/pause", data={"note": "Gmail blocked the mailbox", "csrf": csrf})
+    assert temporary_storage.is_paused() and temporary_storage.pause_note() == "Gmail blocked the mailbox"
+    assert "Sending paused" in admin.get("/").text
     admin.post("/admin/settings/resume", data={"csrf": csrf})
     assert not temporary_storage.is_paused()

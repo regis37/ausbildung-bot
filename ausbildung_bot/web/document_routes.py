@@ -18,7 +18,7 @@ def folder(candidate_id: str):
 async def read_upload(upload: UploadFile) -> bytes:
     content = await upload.read(docs.MAX_BYTES + 1)
     if len(content) > docs.MAX_BYTES:
-        raise docs.DocumentError("le fichier dépasse 10 Mo")
+        raise docs.DocumentError("the file is larger than 10 MB")
     return content
 
 

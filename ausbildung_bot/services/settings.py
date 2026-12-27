@@ -28,18 +28,18 @@ class Setting:
 
 
 SETTINGS = (
-    Setting("daily_limit", "Envois par jour et par candidat",
-            "Nombre maximal de candidatures envoyées chaque jour pour une même candidate.", 1, 60, 10),
-    Setting("max_per_mailbox_per_day", "Envois par jour d'une boîte commune",
-            "Total pour toutes les candidates qui partagent la même adresse mail. À monter doucement : une boîte récente peut être bloquée.", 1, 150, 30),
-    Setting("max_priority_per_day", "Lettres prioritaires par jour",
-            "Lettres de la liste prioritaire envoyées chaque jour par candidate, avant les offres de la Bundesagentur.", 0, 20, 5),
-    Setting("min_score", "Score minimum d'une offre",
-            "Les offres sous ce score sont ignorées. Plus bas : plus d'offres, mais moins adaptées.", 0, 100, 50),
-    Setting("max_offer_age_days", "Âge maximum d'une offre (jours)",
-            "Les offres publiées depuis plus longtemps sont ignorées.", 7, 365, 90),
-    Setting("alert_after_days_without_send", "Alerte après … jours sans envoi",
-            "Un mail d'alerte part quand une candidate n'a rien envoyé pendant ce nombre de jours.", 1, 30, 3),
+    Setting("daily_limit", "Sends per day and candidate",
+            "Maximum number of applications sent each day for one candidate.", 1, 60, 10),
+    Setting("max_per_mailbox_per_day", "Sends per day of a shared mailbox",
+            "Total for all candidates sharing the same mail address. Raise it slowly: a new mailbox can be blocked.", 1, 150, 30),
+    Setting("max_priority_per_day", "Priority letters per day",
+            "Letters from the priority list sent each day per candidate, before the job board offers.", 0, 20, 5),
+    Setting("min_score", "Minimum score of an offer",
+            "Offers below this score are skipped. Lower: more offers, but less suited.", 0, 100, 50),
+    Setting("max_offer_age_days", "Maximum age of an offer (days)",
+            "Offers published longer ago are skipped.", 7, 365, 90),
+    Setting("alert_after_days_without_send", "Alert after … days without sending",
+            "An alert mail goes out when a candidate has sent nothing for this many days.", 1, 30, 3),
 )
 BY_KEY = {s.key: s for s in SETTINGS}
 
@@ -90,7 +90,7 @@ def validate(key: str, raw: str) -> int | None:
         return None
     value = int(raw)
     if not setting.minimum <= value <= setting.maximum:
-        raise ValueError(f"{setting.label} : entre {setting.minimum} et {setting.maximum}")
+        raise ValueError(f"{setting.label}: between {setting.minimum} and {setting.maximum}")
     return value
 
 

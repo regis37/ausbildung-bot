@@ -116,7 +116,7 @@ def change_state(request: Request, candidate_id: str, target_id: int, state: str
     }
     if target.state not in allowed.get(state, ()):
         raise HTTPException(400)
-    priority_list().set_state(target, state, "remise en brouillon après un envoi interrompu : vérifie d'abord les Envoyés" if target.state == SENDING else "")
+    priority_list().set_state(target, state, "set back to draft after an interrupted sending: check the Sent folder first" if target.state == SENDING else "")
     audit.record(auth.connection(), user.id, f"priority_{state}", candidate_id, target.employer)
     return back(candidate_id)
 

@@ -47,7 +47,7 @@ def test_outcome_can_be_changed_by_hand_and_counts(setup):
     client.post("/login", data={"email": "admin@example.org", "password": "correct-horse-battery"})
     page = client.get("/candidates/doe-jane?tab=applications").text
     csrf = page.split('name="csrf" value="')[1].split('"')[0]
-    assert '<div class="label">Vraies réponses</div><div class="value">2</div>' in page and '<div class="label">Entretiens</div><div class="value">1</div>' in page
+    assert '<div class="label">Real replies</div><div class="value">2</div>' in page and '<div class="label">Interviews</div><div class="value">1</div>' in page
     assert '<span class="kind invitation">Invitation</span>' in page
     assert client.post("/candidates/doe-jane/applications/r2/outcome", data={"outcome": "offer", "csrf": csrf}).status_code == 303
     assert setup.status("doe-jane", "r2")["outcome"] == "offer" and setup.status("doe-jane", "r2")["outcome_by"] == "Admin"
@@ -56,7 +56,7 @@ def test_outcome_can_be_changed_by_hand_and_counts(setup):
     assert client.post("/candidates/doe-jane/applications/r2/outcome", data={"outcome": "offer", "csrf": "forged"}).status_code == 403
     run_classify_replies(Namespace(fetch=False))
     assert setup.status("doe-jane", "r2")["outcome"] == "offer"
-    assert "1 offre" in client.get("/candidates/doe-jane").text
+    assert "1 offer" in client.get("/candidates/doe-jane").text
 
 
 def test_fetch_reclassifies_from_the_reply_text(setup, monkeypatch):

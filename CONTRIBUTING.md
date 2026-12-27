@@ -65,7 +65,7 @@ If something breaks after a deploy: Actions tab, **Deploy**, **Run workflow**, p
 
 They are all in [CLAUDE.md](CLAUDE.md), which Claude Code reads by itself. The most important ones:
 
-- The UI is in French. Every new French text needs its EN and DE translation in `ausbildung_bot/web/i18n_catalog.py`, otherwise `tests/test_i18n.py` fails.
+- The UI texts are written in English in the code. Every new text needs its FR and DE translation in `ausbildung_bot/web/i18n_catalog.py`, otherwise `tests/test_i18n.py` fails.
 - State always goes through `storage.current()`. Never read or write the state files directly.
 - A change to the reply rules (`core/reply_kinds.py`) is first dry-run on the replies stored on the server: ask Regis.
 - Never invent personal data (an address, a phone number) on a form.

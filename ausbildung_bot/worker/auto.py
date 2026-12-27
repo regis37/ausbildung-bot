@@ -244,7 +244,7 @@ def send_priority(target: Target, candidate: Candidate, history: History, priori
     """Sends an approved priority application. The text was reviewed by a person, so it is sent as it is."""
     application = Application(candidate, priority.folder(target))
     if not application.letter_path.exists():
-        priority.set_state(target, ERROR, "la lettre manque")
+        priority.set_state(target, ERROR, "the letter is missing")
         return False, "not sent: the letter is missing"
     recipient = target.email
     sender = (candidate.mailbox or {}).get("address")
@@ -257,7 +257,7 @@ def send_priority(target: Target, candidate: Candidate, history: History, priori
         return False, f"dry run: {application.folder / 'draft.eml'} for {recipient}"
 
     if domain_receives_mail(recipient) is False:
-        priority.set_state(target, ERROR, "le domaine de l'adresse ne reçoit pas de courrier")
+        priority.set_state(target, ERROR, "the address's domain does not receive mail")
         return False, f"not sent: the domain of {recipient} does not receive mail"
 
     now = datetime.now().isoformat(timespec="seconds")
@@ -268,7 +268,7 @@ def send_priority(target: Target, candidate: Candidate, history: History, priori
     except Exception as error:
         application.save_status(state="error", error=f"{type(error).__name__}: {error}", sent_at=None)
         refused = isinstance(error, smtplib.SMTPRecipientsRefused)
-        priority.set_state(target, ERROR, "adresse refusée par le serveur mail" if refused else f"{type(error).__name__}: {error}")
+        priority.set_state(target, ERROR, "address refused by the mail server" if refused else f"{type(error).__name__}: {error}")
         if refused:
             return False, f"not sent: address {recipient} refused by the mail server"
         raise
@@ -425,7 +425,7 @@ def process_candidate(candidate: Candidate, history: History, writer, jobs: JobS
         if len(group) > 1:
             group_employers, group_emails = taken_by_group(history, group)
             for target in [t for t in approved if (t.email or "").lower() in group_emails or employer_key(t.employer) in group_employers]:
-                priority.set_state(target, ERROR, "une autre candidate de la même boîte mail a déjà postulé ici")
+                priority.set_state(target, ERROR, "another candidate of the same mailbox already applied here")
                 log(f"auto: {candidate.id} | priority | {target.employer}: skipped, another candidate of the same mailbox already applied there")
             approved = priority.approved(candidate.id)
         for target in approved[:min(to_send, room)]:
@@ -437,7 +437,7 @@ def process_candidate(candidate: Candidate, history: History, writer, jobs: JobS
                     if not free:
                         holder = claims.holder(target.employer)
                         if holder and holder.state == DONE:
-                            priority.set_state(target, ERROR, "une candidature vient de partir sur leur portail")
+                            priority.set_state(target, ERROR, "an application was just sent on their portal")
                         log(f"{label}: left out, a session is applying (or just applied) on this employer's portal")
                         continue
                     sent, message = send_priority(target, candidate, history, priority, env, dry_run)

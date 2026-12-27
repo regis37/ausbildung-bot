@@ -55,20 +55,20 @@ def box(title, text, color="#EAF2FB"):
 
 def step(number, title, goal, commands, why, interview=None, learned=None):
     h2(f"{number}. {title}")
-    story.append(Paragraph("But", LABEL))
+    story.append(Paragraph("Goal", LABEL))
     p(goal)
     if commands:
-        story.append(Paragraph("Comment", LABEL))
+        story.append(Paragraph("How", LABEL))
         code(commands)
-    story.append(Paragraph("Pourquoi comme ça", LABEL))
+    story.append(Paragraph("Why this way", LABEL))
     if isinstance(why, list):
         bullets(why)
     else:
         p(why)
     if learned:
-        box("Ce que ça m'a appris", learned, "#FFF7E6")
+        box("What it taught me", learned, "#FFF7E6")
     if interview:
-        box("En entretien, je dis", interview)
+        box("In an interview, I say", interview)
 
 
 def table(rows, widths):

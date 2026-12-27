@@ -46,7 +46,7 @@ async def save_settings(request: Request, user: User = Depends(auth.require_admi
         try:
             value = app_settings.validate(setting.key, raw)
         except ValueError:
-            errors.append(f"{setting.label} : un nombre entre {setting.minimum} et {setting.maximum}")
+            errors.append(f"{setting.label}: a number between {setting.minimum} and {setting.maximum}")
             continue
         # The same value as in the file is not an override: keeping it out lets a later file change apply.
         new_values[setting.key] = None if value == file_values.get(setting.key, setting.default) else value

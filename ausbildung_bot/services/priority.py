@@ -15,8 +15,8 @@ from .portal_claims import OPEN, PortalClaims
 DRAFT, APPROVED, SENDING, SENT, MANUAL, DONE_BY_HAND, ERROR, REMOVED = "draft", "approved", "sending", "sent", "manual", "done_by_hand", "error", "removed"
 ACTIVE_STATES = (DRAFT, APPROVED, SENDING, MANUAL, ERROR)
 STATE_LABELS = {
-    DRAFT: "à relire", APPROVED: "approuvée", SENDING: "envoi interrompu",
-    SENT: "envoyée", MANUAL: "sur leur site", DONE_BY_HAND: "faite à la main", ERROR: "non envoyée", REMOVED: "retirée",
+    DRAFT: "to review", APPROVED: "approved", SENDING: "sending interrupted",
+    SENT: "sent", MANUAL: "on their website", DONE_BY_HAND: "done by hand", ERROR: "not sent", REMOVED: "withdrawn",
 }
 COLUMNS = "id, candidate, position, employer, occupation, email, link, address, salutation, about, personal, state, note, created_at, created_by, approved_at, approved_by, sent_at"
 TEXT_LIMITS = {"employer": 150, "occupation": 80, "email": 150, "link": 500, "address": 200, "salutation": 120, "about": 1500, "personal": 1500}
@@ -68,21 +68,21 @@ def is_priority_folder(name: str) -> bool:
 
 def clean_fields(fields: dict) -> tuple[dict, list[str]]:
     values = {name: " ".join(str(fields.get(name) or "").split()) if name not in ("about", "personal") else str(fields.get(name) or "").strip() for name in TEXT_LIMITS}
-    errors = [f"le champ {name} est trop long" for name, limit in TEXT_LIMITS.items() if len(values[name]) > limit]
+    errors = [f"the field {name} is too long" for name, limit in TEXT_LIMITS.items() if len(values[name]) > limit]
     if not values["employer"]:
-        errors.append("le nom de l'employeur manque")
+        errors.append("the employer name is missing")
     if not values["occupation"]:
-        errors.append("la formation manque")
+        errors.append("the training is missing")
     if values["email"]:
         email = first_email(values["email"])
         if email != values["email"]:
-            errors.append("l'adresse mail n'est pas valide")
+            errors.append("the e-mail address is not valid")
     if values["link"] and not re.match(r"https?://", values["link"]):
-        errors.append("le lien doit commencer par http:// ou https://")
+        errors.append("the link must start with http:// or https://")
     if values["salutation"] and not SALUTATION.match(values["salutation"]):
-        errors.append("la formule d'appel doit ressembler à « Sehr geehrte Frau Name, » ou « Sehr geehrter Herr Name, » (avec la virgule)")
+        errors.append("the salutation must look like “Sehr geehrte Frau Name,” or “Sehr geehrter Herr Name,” (with the comma)")
     if not values["email"] and not values["link"]:
-        errors.append("donne une adresse mail, ou le lien de leur page de candidature")
+        errors.append("give an e-mail address, or the link to their application page")
     return values, errors
 
 
@@ -119,18 +119,18 @@ class PriorityList:
         warnings = []
         email = (values.get("email") or "").lower()
         if email and email in {e.lower() for e in history.taken_emails()}:
-            warnings.append(f"une candidature est déjà partie vers {email}")
+            warnings.append(f"an application was already sent to {email}")
         key = employer_key(values.get("employer", ""))
         if key and key in history.taken_employers():
-            warnings.append(f"une candidature est déjà partie chez {values['employer']}")
+            warnings.append(f"{values['employer']} already received an application")
         for target in self._rows("state != ?", (REMOVED,)):
             if target.id == ignore_id:
                 continue
             if (email and (target.email or "").lower() == email) or employer_key(target.employer) == key:
-                warnings.append(f"déjà sur la liste prioritaire de {target.candidate} ({target.employer}, {target.label})")
+                warnings.append(f"already on the priority list of {target.candidate} ({target.employer}, {target.label})")
         holder = PortalClaims(self.store).holder(values.get("employer", ""))
         if holder and not (holder.state == OPEN and holder.candidate == values.get("candidate")):
-            warnings.append(f"une candidature est en cours ou vient de partir sur le portail de {values['employer']}")
+            warnings.append(f"an application is in progress, or was just sent, on the portal of {values['employer']}")
         return warnings
 
     def add(self, candidate: Candidate, values: dict, user_id: int | None) -> Target:
@@ -178,8 +178,8 @@ class PriorityList:
         if letter_file.exists() and not regenerate:
             return ""
         if not template_path(candidate, self.store.root / "templates").exists():
-            self.set_note(target, "pas de lettre-type pour cette candidate")
-            return "pas de lettre-type pour cette candidate"
+            self.set_note(target, "no letter template for this candidate")
+            return "no letter template for this candidate"
         template = load_template(candidate, self.store.root / "templates")
         details = parse_offer(folder / "offer.md")
         letter = build_letter(template, candidate, details, target.about, spontaneous=True)
@@ -206,7 +206,7 @@ class PriorityList:
         mail = mail.replace("\r\n", "\n").strip()
         problems = letter_problems(letter, candidate)
         if len(letter) > 8000 or len(mail) > 3000:
-            problems.append("le texte est trop long")
+            problems.append("the text is too long")
         if problems:
             return problems
         folder = self.folder(target)
@@ -223,9 +223,9 @@ class PriorityList:
         if target.state not in (DRAFT, ERROR):
             return [f"approbation impossible : {target.label}"]
         if not target.email:
-            return ["pas d'adresse mail : postule sur leur site"]
+            return ["no e-mail address: apply on their website"]
         letter, _ = self.letter(target)
-        problems = letter_problems(letter, candidate) if letter else ["pas encore de lettre"]
+        problems = letter_problems(letter, candidate) if letter else ["no letter yet"]
         if problems:
             return problems
         with self.connection:

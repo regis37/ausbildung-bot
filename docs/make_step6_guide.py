@@ -2,98 +2,98 @@ import sys
 
 from guide_kit import *
 
-p("Une liste prioritaire relue par un humain", TITLE)
-p("Étape 6 du projet : des employeurs choisis à la main passent en premier, avec des lettres plus soignées.<br/>Journal pédagogique : ce qui a été fait, comment, et pourquoi.", SUB)
+p("A priority list reviewed by a human", TITLE)
+p("Step 6 of the project: employers chosen by hand go first, with more careful letters.<br/>Learning log: what was done, how, and why.", SUB)
 
-box("Le pitch en 30 secondes", "Un ami nous a donné une liste d'établissements où des candidats de notre profil ont déjà été pris. Ces adresses valent plus que des annonces prises au hasard. J'ai ajouté une <b>liste prioritaire</b> par candidat : chaque employeur reçoit une <b>lettre de candidature spontanée</b> générée à partir du modèle, avec une phrase écrite pour lui. La lettre reste un <b>brouillon</b> jusqu'à ce qu'un humain la relise et l'approuve. Le bot envoie d'abord les lettres approuvées, puis complète avec les offres normales, sans dépasser 10 envois par jour. J'en ai profité pour rendre tous les envois plus naturels : un mail court avec la lettre en PDF, et des heures d'envoi qui varient.")
+box("The 30-second pitch", "A friend gave us a list of places where candidates with our profile were already accepted. These addresses are worth more than ads picked at random. I added a <b>priority list</b> per candidate: each employer gets a <b>spontaneous application letter</b> generated from the template, with a sentence written for them. The letter stays a <b>draft</b> until a human has read and approved it. The bot sends the approved letters first, then fills up with the normal offers, without exceeding 10 sends a day. I took the opportunity to make all the sending more natural: a short e-mail with the letter as a PDF, and sending times that vary.")
 
-h1("1. Le problème")
+h1("1. The problem")
 bullets([
-    "Le bot ne savait postuler qu'à des annonces de la Jobbörse. Or ces établissements n'ont pas toujours d'annonce publiée.",
-    "Pour des cibles aussi précieuses, une lettre ratée serait du gâchis. Il fallait qu'un humain puisse relire avant l'envoi.",
-    "Les mails envoyés contenaient la lettre entière collée dans le corps. C'est un signe d'envoi automatique. Une personne écrit un mail court et joint son dossier.",
+    "The bot could only apply to ads of the Jobbörse. But these places do not always have a published ad.",
+    "For targets this valuable, a poor letter would be a waste. A human had to be able to review before sending.",
+    "The e-mails sent held the whole letter pasted into the body. That is a sign of automatic sending. A person writes a short e-mail and attaches their file.",
 ])
 
-h1("2. Les choix, un par un")
+h1("2. The choices, one by one")
 
-step("2.1", "Brouillon, puis approbation, puis envoi",
-     "Ne rien envoyer à une cible prioritaire sans qu'un humain ait lu la lettre.",
+step("2.1", "Draft, then approval, then sending",
+     "Send nothing to a priority target before a human has read the letter.",
      """
-draft     --(relue, « Save and approve »)--> approved
-approved  --(passage du bot)-------------> sending --> sent
-approved  --(lettre modifiée)------------> draft      # il faut ré-approuver
-sending   --(panne pendant l'envoi)------> reste sending : jamais renvoyé automatiquement
-pas d'adresse mail -------------------> manual (portail en ligne, PDF à téléverser)
+draft     --(reviewed, "Save and approve")-> approved
+approved  --(run of the bot)-------------> sending --> sent
+approved  --(letter changed)-------------> draft      # has to be approved again
+sending   --(failure while sending)------> stays sending: never sent again automatically
+no e-mail address ---------------------> manual (online portal, PDF to upload)
 """,
-     ["<b>Une machine à états</b> : chaque employeur a un état précis, et seules certaines transitions sont permises. La route web refuse par exemple de passer un brouillon directement à « envoyé ».",
-      "<b>Toute modification annule l'approbation</b> : on approuve un texte précis, pas un employeur. Si le texte change, l'accord ne vaut plus.",
-      "<b>L'état « sending »</b> : il est noté juste avant l'envoi. Si le serveur tombe au mauvais moment, on ne sait pas si le mail est parti. Plutôt que de risquer un doublon, le bot ne renvoie pas : l'app demande à l'humain de vérifier le dossier « Envoyés »."],
-     interview="« Pour les candidatures importantes, j'ai mis un humain dans la boucle : la machine prépare, l'humain approuve un texte précis, et toute modification annule l'approbation. En cas de panne pendant l'envoi, je préfère bloquer et demander une vérification plutôt que risquer d'envoyer deux fois. »")
+     ["<b>A state machine</b>: each employer has a precise state, and only some transitions are allowed. For example, the web route refuses to move a draft straight to “sent”.",
+      "<b>Any change cancels the approval</b>: you approve a precise text, not an employer. If the text changes, the agreement no longer holds.",
+      "<b>The “sending” state</b>: it is written just before the send. If the server goes down at the wrong moment, nobody knows whether the e-mail left. Rather than risk a duplicate, the bot does not send again: the app asks a human to check the “Sent” folder."],
+     interview="“For the important applications, I put a human in the loop: the machine prepares, the human approves a precise text, and any change cancels the approval. If a failure happens while sending, I would rather block and ask for a check than risk sending twice.”")
 
-step("2.2", "La priorité dans le quota du jour",
-     "Envoyer les prioritaires en premier, sans casser la limite de 10 par jour ni le reste du bot.",
+step("2.2", "Priority within the daily quota",
+     "Send the priority ones first, without breaking the limit of 10 a day or the rest of the bot.",
      """
-à chaque passage, pour chaque candidat :
-    reste = min(10 - envoyés aujourd'hui, 4 par passage)
-    envoyer les approuvés, dans l'ordre de la liste, jusqu'à « reste »
-    compléter avec les offres normales (comme avant)
-    les adresses de la liste sont « réservées » : le bot ne les prend pas via une annonce
+at each run, for each candidate:
+    left = min(10 - sent today, 4 per run)
+    send the approved ones, in the order of the list, up to "left"
+    fill up with the normal offers (as before)
+    the addresses of the list are "reserved": the bot does not take them through an ad
 """,
-     ["Si rien n'est approuvé, le code passe directement aux offres normales : <b>le comportement d'avant est inchangé</b>. C'est important pour déployer sans risque.",
-      "Un envoi prioritaire est enregistré dans le même historique que les autres. Le compteur du jour, la détection des réponses et le transfert vers l'adresse de suivi fonctionnent donc sans code en plus.",
-      "Les doublons sont signalés à l'ajout : même adresse mail, même employeur, ou déjà dans la liste d'un autre candidat."])
+     ["If nothing is approved, the code goes straight to the normal offers: <b>the previous behaviour is unchanged</b>. That matters for deploying without risk.",
+      "A priority send is recorded in the same history as the others. So the daily counter, the detection of replies and the forward to the follow-up address work without extra code.",
+      "Duplicates are reported when adding: same e-mail address, same employer, or already on another candidate's list."])
 
-step("2.3", "Une lettre spontanée à partir du même modèle",
-     "Écrire une vraie candidature spontanée sans dupliquer tout le système de lettres.",
+step("2.3", "A spontaneous letter from the same template",
+     "Write a real spontaneous application without duplicating the whole letter system.",
      """
-modèle YAML du candidat
-  subject, paragraphs        <- lettres pour une annonce (inchangé)
-  email                      <- texte court du mail (nouveau, optionnel)
-  spontaneous:               <- variante sans annonce (nouveau, optionnel)
-    subject, email, paragraphs   avec {employer} et {personal}
+the candidate's YAML template
+  subject, paragraphs        <- letters for an ad (unchanged)
+  email                      <- short text of the e-mail (new, optional)
+  spontaneous:               <- variant without an ad (new, optional)
+    subject, email, paragraphs   with {employer} and {personal}
 """,
-     ["La variante « spontaneous » remplace seulement les clés qu'elle redéfinit (fusion de dictionnaires). Le reste du modèle est réutilisé.",
-      "<b>{personal}</b> est une phrase écrite pour cet employeur, à partir de ce qu'on sait de lui (groupes de vie pour personnes atteintes de démence, maison de retraite et hôpital chez le même employeur…). Un paragraphe vide disparaît, donc la phrase est facultative.",
-      "Les sections nouvelles sont <b>optionnelles</b> : un modèle ancien continue de marcher, et un modèle sans « spontaneous » donne un message clair au lieu d'une lettre bancale.",
-      "Avant d'installer les nouveaux modèles en production, je les ai testés sur les 12 dernières offres réelles de chaque candidate : aucune erreur, sinon l'installation était refusée."])
+     ["The “spontaneous” variant replaces only the keys it redefines (merging dictionaries). The rest of the template is reused.",
+      "<b>{personal}</b> is a sentence written for this employer, from what is known about them (living groups for people with dementia, a nursing home and a hospital with the same employer…). An empty paragraph disappears, so the sentence is optional.",
+      "The new sections are <b>optional</b>: an old template keeps working, and a template without “spontaneous” gives a clear message instead of a lame letter.",
+      "Before installing the new templates in production, I tested them on the last 12 real offers of each candidate: no error, otherwise the installation was refused."])
 
-step("2.4", "Des envois qui ressemblent à une personne",
-     "Réduire les signes d'un envoi automatique.",
+step("2.4", "Sending that looks like a person",
+     "Reduce the signs of automatic sending.",
      """
-avant : mail = lettre entière + signature, PDF en pièce jointe, toujours à 08:30:12
-après : mail = 3 phrases + signature, la lettre est la 1re page du PDF
-        passages décalés au hasard de 0 à 20 minutes (systemd RandomizedDelaySec)
+before: e-mail = whole letter + signature, PDF attached, always at 08:30:12
+after : e-mail = 3 sentences + signature, the letter is page 1 of the PDF
+        runs shifted at random by 0 to 20 minutes (systemd RandomizedDelaySec)
 """,
-     ["C'est la pratique recommandée en Allemagne : un court message d'accompagnement, et tout le dossier dans un seul PDF.",
-      "Les pauses aléatoires entre deux envois existaient déjà. Il restait l'heure de départ, identique à la seconde près chaque jour."])
+     ["This is the recommended practice in Germany: a short accompanying message, and the whole file in a single PDF.",
+      "The random pauses between two sends already existed. What was left was the start time, identical to the second every day."])
 
-step("2.5", "L'app : un bloc et une page de relecture",
-     "Rendre la relecture rapide pour quelqu'un qui n'est pas développeur.",
+step("2.5", "The app: a block and a review page",
+     "Make the review quick for someone who is not a developer.",
      """
-page du candidat : « Priority list »  -> ordre (↑ ↓), état, lien « review »
-page de relecture : lettre + texte du mail modifiables, PDF complet à ouvrir,
-                    « Save the draft », « Save and approve », « Remove »
+candidate page: "Priority list"  -> order (up/down), state, "review" link
+review page   : letter + e-mail text editable, complete PDF to open,
+                "Save the draft", "Save and approve", "Remove"
 """,
-     ["Mêmes protections que le reste de l'app : un membre ne voit que ses candidats (404 sinon), chaque formulaire porte un jeton CSRF, chaque action est notée dans le journal d'audit.",
-      "Le PDF est généré à la demande, exactement comme il sera envoyé. On relit donc le vrai document, pas une approximation."])
+     ["The same protections as the rest of the app: a member only sees their own candidates (404 otherwise), each form carries a CSRF token, each action is written to the audit log.",
+      "The PDF is generated on request, exactly as it will be sent. So you review the real document, not an approximation."])
 
-h1("3. Comment j'ai vérifié")
+h1("3. How I checked")
 bullets([
-    "<b>262 tests automatiques</b>, dont 15 nouveaux : lettre spontanée et mail court, brouillon et approbation, ré-approbation après modification, ordre d'envoi (prioritaires puis offres normales), limite du jour, adresse refusée, panne réseau, mode à blanc, doublons, droits et CSRF dans l'app.",
-    "<b>Sur une copie des vraies données</b> : import des 11 employeurs, contrôle des 11 lettres, lecture du PDF, essai à blanc du bot (2 prioritaires d'abord, puis 2 offres normales, aucun envoi), parcours dans le navigateur.",
-    "<b>Sur le serveur</b> : modèles testés sur les vraies offres avant installation, liste importée en brouillons, aucun envoi tant que rien n'est approuvé.",
+    "<b>262 automatic tests</b>, 15 of them new: spontaneous letter and short e-mail, draft and approval, new approval after a change, sending order (priority ones, then normal offers), daily limit, refused address, network failure, dry run, duplicates, rights and CSRF in the app.",
+    "<b>On a copy of the real data</b>: import of the 11 employers, check of the 11 letters, reading the PDF, dry run of the bot (2 priority ones first, then 2 normal offers, nothing sent), a walk through in the browser.",
+    "<b>On the server</b>: templates tested on the real offers before the installation, list imported as drafts, nothing sent as long as nothing is approved.",
 ])
 
-h1("4. Ce que j'ai appris")
-box("Vérifier une source avant de s'en servir", "Pour écrire une phrase propre à chaque employeur, j'ai cherché des informations sur chacun. Les annuaires en ligne se contredisaient parfois. Je n'ai gardé que des faits confirmés par plusieurs sources ou par l'employeur lui-même. Et c'est pour ça que l'humain relit : une phrase fausse dans une lettre coûte plus cher qu'une phrase générale.", "#FFF7E6")
-box("Un détail de déploiement", "Les fichiers créés par une commande lancée à la main sur le serveur étaient lisibles par le groupe, alors que ceux créés par les services sont privés (umask 027). Le dossier parent restait fermé, donc rien n'était exposé, mais j'ai aligné la commande sur les services. Leçon : vérifier les droits des fichiers créés par chaque chemin d'exécution, pas seulement par le chemin principal.", "#FFF7E6")
+h1("4. What I learned")
+box("Check a source before using it", "To write a sentence specific to each employer, I looked for information about each one. The online directories sometimes contradicted each other. I kept only facts confirmed by several sources or by the employer itself. And that is why a human reviews: a false sentence in a letter costs more than a general one.", "#FFF7E6")
+box("A deployment detail", "The files created by a command run by hand on the server could be read by the group, while those created by the services are private (umask 027). The parent folder stayed closed, so nothing was exposed, but I aligned the command with the services. The lesson: check the permissions of the files created by every execution path, not only by the main one.", "#FFF7E6")
 
-h1("5. Questions d'entretien probables")
+h1("5. Likely interview questions")
 for question, answer in [
-    ("Pourquoi ne pas envoyer automatiquement comme pour les annonces ?", "Le coût d'une erreur n'est pas le même. Une annonce parmi des milliers peut être ratée ; une cible recommandée, non. L'automatisation prépare 95 % du travail, l'humain valide le reste en une minute par lettre."),
-    ("Comment évites-tu d'envoyer deux fois la même candidature ?", "Avec un état « sending » noté avant l'envoi, une réservation des adresses de la liste pour que le bot ne les reprenne pas via une annonce, et une vérification des doublons à l'ajout."),
-    ("Comment as-tu ajouté la fonctionnalité sans risque pour la production ?", "Tout est optionnel : sans lettre approuvée, le chemin d'exécution est exactement celui d'avant. Les nouveaux modèles ont été testés sur les vraies offres avant d'être installés, avec une copie de l'ancienne version."),
+    ("Why not send automatically as for the ads?", "The cost of a mistake is not the same. One ad among thousands can be missed; a recommended target cannot. Automation prepares 95% of the work, a human validates the rest in a minute per letter."),
+    ("How do you avoid sending the same application twice?", "With a “sending” state written before the send, a reservation of the list's addresses so the bot does not pick them up through an ad, and a check for duplicates when adding."),
+    ("How did you add the feature without risk for production?", "Everything is optional: without an approved letter, the execution path is exactly the previous one. The new templates were tested on the real offers before being installed, with a copy of the old version."),
 ]:
     story.append(KeepTogether([Paragraph(f"<b>{question}</b>", BODY), Paragraph(answer, BODY), Spacer(1, 2)]))
 
-build(sys.argv[1], "Une liste prioritaire relue par un humain", "ausbildung-bot - Étape 6 : liste prioritaire")
+build(sys.argv[1], "A priority list reviewed by a human", "ausbildung-bot - Step 6: priority list")

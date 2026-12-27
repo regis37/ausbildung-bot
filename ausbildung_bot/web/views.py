@@ -22,7 +22,7 @@ MAILBOX_LIMIT = 30  # same default as auto.py
 
 
 def _setting(key: str, default: int) -> int:
-    """The value the bot applies: set in the app (Réglages), else config/automation.yaml, else the default."""
+    """The value the bot applies: set in the app (Settings), else config/automation.yaml, else the default."""
     try:
         connection = getattr(storage.current(), "connection", None)
         return int(app_settings.effective(connection, CONFIG_DIR / "automation.yaml").get(key) or default)
@@ -51,11 +51,11 @@ def mailbox_group(store: Storage, candidate: Candidate) -> list[Candidate]:
         return [candidate]
     group = [c for c in store.candidates() if ((c.mailbox or {}).get("address") or "").strip().lower() == address]
     return group if any(c.id == candidate.id for c in group) else [candidate, *group]
-KIND_LABELS = {"invitation": "Invitation", "rejection": "Refus", "acknowledgement": "Accusé de réception", "out_of_office": "Absence", "other": "À lire"}
-OUTCOME_LABELS = {"": "-", "interview": "entretien", "rejected": "refusée", "offer": "offre", "accepted": "acceptée", "withdrawn": "retirée"}
-DOMAIN_LABELS = {"nursing": "Soins", "metal": "Métallurgie", "cooling": "Froid et climatisation", "cooking": "Cuisine"}
-READINESS_LABELS = {"mailbox address": "boîte mail", "mailbox password": "mot de passe d'application", "documents": "documents", "letter template": "lettre-type", "active status": "statut actif"}
-STATE_LABELS = {"sent": "envoyée", "error": "erreur", "skipped": "écartée", "dry_run": "essai", "sending": "en cours", "drafted": "brouillon", "eml": "brouillon"}
+KIND_LABELS = {"invitation": "Invitation", "rejection": "Rejection", "acknowledgement": "Acknowledgement", "out_of_office": "Out of office", "other": "To read"}
+OUTCOME_LABELS = {"": "-", "interview": "interview", "rejected": "rejected", "offer": "offer", "accepted": "accepted", "withdrawn": "withdrawn"}
+DOMAIN_LABELS = {"nursing": "Nursing", "metal": "Metalwork", "cooling": "Refrigeration and air conditioning", "cooking": "Cooking"}
+READINESS_LABELS = {"mailbox address": "mailbox", "mailbox password": "app password", "documents": "documents", "letter template": "letter template", "active status": "active status"}
+STATE_LABELS = {"sent": "sent", "error": "error", "skipped": "skipped", "dry_run": "dry run", "sending": "sending", "drafted": "draft", "eml": "draft"}
 
 
 def when(value: str | None) -> str:
@@ -130,34 +130,34 @@ def todos(summaries: list[dict], missing: dict[str, list[str]], _=lambda text, *
     drafts = [(s["candidate"], s["drafts"]) for s in summaries if s["drafts"]]
     if drafts:
         total = sum(n for _c, n in drafts)
-        items.append(Todo(_("{n} brouillon(s)", n=total), _("Lettres prioritaires à relire"),
-                          " · ".join(f"{c.name.split()[0]} {n}" for c, n in drafts) + ". " + _("Rien ne part avant ton approbation."),
+        items.append(Todo(_("Drafts: {n}", n=total), _("Priority letters to review"),
+                          " · ".join(f"{c.name.split()[0]} {n}" for c, n in drafts) + ". " + _("Nothing is sent before you approve it."),
                           f"/candidates/{drafts[0][0].id}?tab=priority", "review"))
     for s in summaries:
         if s["manual"]:
-            items.append(Todo(_("À la main"), _("{n} candidature(s) sur un portail en ligne", n=s["manual"]),
-                              _("{name} · PDF prêt à téléverser.", name=s["candidate"].name), f"/candidates/{s['candidate'].id}?tab=priority", "action"))
+            items.append(Todo(_("By hand"), _("{n} application(s) on an online portal", n=s["manual"]),
+                              _("{name} · PDF ready to upload.", name=s["candidate"].name), f"/candidates/{s['candidate'].id}?tab=priority", "action"))
     to_handle = [(s["candidate"], s["to_handle"]) for s in summaries if s["to_handle"]]
     if to_handle:
         total = sum(n for _c, n in to_handle)
-        items.append(Todo(_("{n} réponse(s)", n=total), _("Réponses qui demandent une action"),
-                          _("{names} : lis-les et choisis l'issue.", names=" · ".join(c.name for c, _n in to_handle)),
+        items.append(Todo(_("Replies: {n}", n=total), _("Replies that need action"),
+                          _("{names}: read them and choose the outcome.", names=" · ".join(c.name for c, _n in to_handle)),
                           f"/candidates/{to_handle[0][0].id}?tab=replies", "action"))
     for s in summaries:
         gaps = missing.get(s["candidate"].id) or []
         if gaps and s["candidate"].status == "active":
-            items.append(Todo(_("Bloquant"), _("{name} : pas prête à postuler", name=s["candidate"].name),
-                              _("Manque : {what}.", what=", ".join(_(gap) for gap in gaps)), f"/candidates/{s['candidate'].id}", "bad"))
+            items.append(Todo(_("Blocking"), _("{name}: not ready to apply", name=s["candidate"].name),
+                              _("Missing: {what}.", what=", ".join(_(gap) for gap in gaps)), f"/candidates/{s['candidate'].id}", "bad"))
     return items
 
 
 ACTIVITY = [
-    (re.compile(r"auto: (?P<cid>[\w-]+) \| priority \| (?P<what>.+?): sent to "), "Prioritaire envoyée", "ok"),
-    (re.compile(r"auto: (?P<cid>[\w-]+) \| (?P<what>.+?) \| [^:]+: sent to "), "Envoyée", "info"),
-    (re.compile(r"(?:auto: )?(?P<cid>[\w-]+)?.*\bERROR\b(?P<what>.*)"), "Erreur", "bad"),
+    (re.compile(r"auto: (?P<cid>[\w-]+) \| priority \| (?P<what>.+?): sent to "), "Priority sent", "ok"),
+    (re.compile(r"auto: (?P<cid>[\w-]+) \| (?P<what>.+?) \| [^:]+: sent to "), "Sent", "info"),
+    (re.compile(r"(?:auto: )?(?P<cid>[\w-]+)?.*\bERROR\b(?P<what>.*)"), "Error", "bad"),
     (re.compile(r"replies: (?P<cid>[\w-]+): (?P<kind>\w+) from (?P<what>\S+)"), None, None),
-    (re.compile(r"auto: searching new offers"), "Recherche", ""),
-    (re.compile(r"import-priority: (?P<cid>[\w-]+): (?P<what>.+)"), "Liste prioritaire", "review"),
+    (re.compile(r"auto: searching new offers"), "Search", ""),
+    (re.compile(r"import-priority: (?P<cid>[\w-]+): (?P<what>.+)"), "Priority list", "review"),
 ]
 KIND_TONES = {"invitation": "ok", "rejection": "bad", "other": "action"}
 
@@ -177,7 +177,7 @@ def activity(store: Storage, names: dict[str, str], visible: set[str], limit: in
             cid = fields.get("cid")
             if cid and cid not in visible:
                 break
-            if cid is None and label != "Recherche":
+            if cid is None and label != "Search":
                 break
             if label is None:
                 kind = fields["kind"]
@@ -216,4 +216,4 @@ def candidate_detail(store: Storage, candidate: Candidate) -> dict:
 
 
 def run_status(store: Storage) -> dict:
-    return {"paused": store.is_paused(), "last_search": store.last_search() or "jamais", "log": log_lines(store, limit=15), "now": datetime.now().strftime("%d.%m.%Y %H:%M")}
+    return {"paused": store.is_paused(), "last_search": store.last_search() or "never", "log": log_lines(store, limit=15), "now": datetime.now().strftime("%d.%m.%Y %H:%M")}
