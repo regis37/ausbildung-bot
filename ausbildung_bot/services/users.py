@@ -6,6 +6,8 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from ..core.messages import Message
+
 ROLES = ("admin", "member")
 STATUSES = ("pending", "active", "disabled")
 EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[a-z]{2,}", re.IGNORECASE)
@@ -66,7 +68,7 @@ def validate_signup(email: str, name: str, password: str) -> list[str]:
     if not name.strip() or len(name) > MAX_FIELD_LENGTH:
         errors.append("name is required")
     if len(password) < MIN_PASSWORD_LENGTH:
-        errors.append(f"the password must have at least {MIN_PASSWORD_LENGTH} characters")
+        errors.append(Message("the password must have at least {count} characters", count=MIN_PASSWORD_LENGTH))
     return errors
 
 

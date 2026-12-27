@@ -8,8 +8,10 @@ from test_auto import JOBS, SETTINGS, TEMPLATE, TODAY, WRITER, make_candidate, m
 
 from ausbildung_bot import storage
 from ausbildung_bot.core.templates import build_letter, build_mail
+from ausbildung_bot.integrations.mail import DeliveryUnknown
 from ausbildung_bot.services import offer_choice, sending
 from ausbildung_bot.services.access import Access
+from ausbildung_bot.services.portal_claims import DONE, PortalClaims
 from ausbildung_bot.services.priority import APPROVED, DRAFT, ERROR, MANUAL, SENDING, SENT, PriorityList, clean_fields
 from ausbildung_bot.services.secrets import KEY_FILE_VARIABLE
 from ausbildung_bot.services.users import Users
@@ -201,6 +203,62 @@ def test_dry_run_sends_nothing(priorities, tmp_path, monkeypatch):
     auto.process_candidate(candidate, make_history(tmp_path), WRITER, JOBS(), SETTINGS, {}, True, TODAY)
     assert priorities.get("test-maria", target.id).state == APPROVED
     assert (priorities.folder(target) / "draft.eml").exists()
+
+
+def test_an_unknown_delivery_waits_for_a_person(priorities, tmp_path, monkeypatch):
+    candidate, target = maria(), add(priorities)
+    priorities.approve(candidate, target, None)
+
+    def lost(*args):
+        raise DeliveryUnknown("the mail may have left") from smtplib.SMTPServerDisconnected("closed")
+
+    monkeypatch.setattr(sending, "send_message", lost)
+    monkeypatch.setattr(auto, "apply_to", lambda *args: pytest.fail("the mailbox dropped the connection: nothing more in this run"))
+    problems = auto.process_candidate(candidate, make_history(tmp_path, {"refnr": "r1"}), WRITER, JOBS(), SETTINGS, ENV, False, TODAY)
+    assert len(problems) == 1 and "may have left" in problems[0]
+    assert priorities.get("test-maria", target.id).state == SENDING and priorities.approved("test-maria") == []
+
+
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_only_a_real_run_withdraws_an_approved_letter(priorities, tmp_path, monkeypatch, dry_run):
+    candidate, other = maria(), make_candidate()
+    other.id = "test-nora"
+    monkeypatch.setattr(auto, "mailbox_group", lambda member: [candidate, other])
+    monkeypatch.setattr(auto, "apply_to", lambda *args: (False, "none"))
+    taken = add(priorities)
+    portal = add(priorities, employer="Haus Mond", email="info@haus-mond.de")
+    lost = add(priorities, employer="Haus Stern", email="info@haus-stern.de")
+    for target in (taken, portal, lost):
+        priorities.approve(candidate, target, None)
+    (priorities.folder(lost) / "letter.txt").unlink()
+    claims = PortalClaims(priorities.store)
+    claims.claim("p1", "test-lea", "x", "Haus Mond")
+    claims.set_state("test-lea", "x", DONE)
+    history = make_history(tmp_path, {"refnr": "n1", "candidate": "test-nora", "employer": "Haus Sonne"})
+    history.set_status("test-nora", "n1", "applied")
+    auto.process_candidate(candidate, history, WRITER, JOBS(), SETTINGS, ENV, dry_run, TODAY)
+    states = {priorities.get("test-maria", target.id).state for target in (taken, portal, lost)}
+    assert states == {APPROVED if dry_run else ERROR}
+
+
+def test_her_own_application_is_not_taken_for_another_candidates(priorities, tmp_path, monkeypatch):
+    candidate, other = maria(), make_candidate()
+    other.id = "test-nora"
+    monkeypatch.setattr(auto, "mailbox_group", lambda member: [candidate, other])
+    monkeypatch.setattr(auto, "apply_to", lambda *args: (False, "none"))
+    sent = []
+    monkeypatch.setattr(sending, "send_message", lambda message, *args: sent.append(message["To"]))
+    priorities.approve(candidate, add(priorities), None)
+    history = make_history(tmp_path, {"refnr": "own", "employer": "Haus Sonne", "email": "jobs@haus-sonne.de"})
+    history.set_status("test-maria", "own", "applied")
+    auto.process_candidate(candidate, history, WRITER, JOBS(), SETTINGS, ENV, False, TODAY)
+    assert sent == ["info@haus-sonne.de"]
+
+
+def test_a_letter_already_sent_cannot_be_approved(priorities):
+    target = add(priorities)
+    priorities.set_state(target, SENT)
+    assert priorities.approve(maria(), priorities.get("test-maria", target.id), None) == ["approval not possible: sent"]
 
 
 def test_duplicates_are_reported(priorities, tmp_path):

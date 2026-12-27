@@ -5,8 +5,9 @@ from datetime import datetime
 from pathlib import Path
 
 from ..config import Candidate
-from ..core.letter_checks import letter_problems
-from ..core.templates import SKIP_PREFIX, build_letter, build_mail, load_template, template_path
+from ..core.letter_checks import SKIP_PREFIX, letter_problems
+from ..core.messages import Message
+from ..core.templates import build_letter, build_mail, load_template, template_path
 from ..storage import SqliteStorage, Storage
 from ..storage.history import History, employer_key
 from .applications import first_email, parse_offer
@@ -68,7 +69,7 @@ def is_priority_folder(name: str) -> bool:
 
 def clean_fields(fields: dict) -> tuple[dict, list[str]]:
     values = {name: " ".join(str(fields.get(name) or "").split()) if name not in ("about", "personal") else str(fields.get(name) or "").strip() for name in TEXT_LIMITS}
-    errors = [f"the field {name} is too long" for name, limit in TEXT_LIMITS.items() if len(values[name]) > limit]
+    errors = [Message("the field {name} is too long", name=name) for name, limit in TEXT_LIMITS.items() if len(values[name]) > limit]
     if not values["employer"]:
         errors.append("the employer name is missing")
     if not values["occupation"]:
@@ -119,18 +120,21 @@ class PriorityList:
         warnings = []
         email = (values.get("email") or "").lower()
         if email and email in {taken_email.lower() for taken_email in history.taken_emails()}:
-            warnings.append(f"an application was already sent to {email}")
+            warnings.append(Message("an application was already sent to {email}", email=email))
         key = employer_key(values.get("employer", ""))
         if key and key in history.taken_employers():
-            warnings.append(f"{values['employer']} already received an application")
+            warnings.append(Message("{employer} already received an application", employer=values["employer"]))
         for target in self._rows("state != ?", (REMOVED,)):
             if target.id == ignore_id:
                 continue
             if (email and (target.email or "").lower() == email) or employer_key(target.employer) == key:
-                warnings.append(f"already on the priority list of {target.candidate} ({target.employer}, {target.label})")
+                warnings.append(Message(
+                    "already on the priority list of {candidate} ({employer}, {state})",
+                    candidate=target.candidate, employer=target.employer, state=Message(target.label),
+                ))
         holder = PortalClaims(self.store).holder(values.get("employer", ""))
         if holder and not (holder.state == OPEN and holder.candidate == values.get("candidate")):
-            warnings.append(f"an application is in progress, or was just sent, on the portal of {values['employer']}")
+            warnings.append(Message("an application is in progress, or was just sent, on the portal of {employer}", employer=values["employer"]))
         return warnings
 
     def add(self, candidate: Candidate, values: dict, user_id: int | None) -> Target:
@@ -224,7 +228,7 @@ class PriorityList:
 
     def approve(self, candidate: Candidate, target: Target, user_id: int | None) -> list[str]:
         if target.state not in (DRAFT, ERROR):
-            return [f"approbation impossible : {target.label}"]
+            return [Message("approval not possible: {state}", state=Message(target.label))]
         if not target.email:
             return ["no e-mail address: apply on their website"]
         letter, _ = self.letter(target)

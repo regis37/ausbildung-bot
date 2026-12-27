@@ -39,7 +39,7 @@ _ENTRIES: dict[str, tuple[str, str]] = {
     "unknown e-mail address or wrong password": ("adresse mail inconnue ou mot de passe incorrect", "unbekannte E-Mail-Adresse oder falsches Passwort"),
     "invalid e-mail address": ("adresse mail invalide", "ungültige E-Mail-Adresse"),
     "name is required": ("le nom est obligatoire", "Name ist erforderlich"),
-    "the password must have at least 10 characters": ("le mot de passe doit faire au moins 10 caractères", "das Passwort muss mindestens 10 Zeichen haben"),
+    "the password must have at least {count} characters": ("le mot de passe doit faire au moins {count} caractères", "das Passwort muss mindestens {count} Zeichen haben"),
     "an account with this e-mail address already exists": ("un compte existe déjà avec cette adresse mail", "mit dieser E-Mail-Adresse gibt es bereits ein Konto"),
 
     # Dashboard
@@ -482,6 +482,36 @@ _ENTRIES: dict[str, tuple[str, str]] = {
     "No email section: the whole letter is the text of the e-mail.": ("Pas de section email : la lettre entière est le texte du mail.", "Kein Abschnitt email: das ganze Anschreiben ist der Text der E-Mail."),
     "the template is too long": ("la lettre-type est trop longue", "die Vorlage ist zu lang"),
     "the template must contain subject, occupations and paragraphs": ("la lettre-type doit contenir subject, occupations et paragraphs", "die Vorlage muss subject, occupations und paragraphs enthalten"),
+
+    # Messages with values (core/messages.py) and checks of letters and templates
+    "the field {name} is too long": ("le champ {name} est trop long", "das Feld {name} ist zu lang"),
+    "an application was already sent to {email}": ("une candidature est déjà partie vers {email}", "an {email} ging schon eine Bewerbung"),
+    "{employer} already received an application": ("une candidature est déjà partie chez {employer}", "{employer} hat schon eine Bewerbung erhalten"),
+    "already on the priority list of {candidate} ({employer}, {state})": ("déjà sur la liste prioritaire de {candidate} ({employer}, {state})", "schon auf der Prioritätsliste von {candidate} ({employer}, {state})"),
+    "an application is in progress, or was just sent, on the portal of {employer}": (
+        "une candidature est en cours ou vient de partir sur le portail de {employer}",
+        "auf dem Portal von {employer} läuft gerade eine Bewerbung oder wurde eben abgeschickt"),
+    "approval not possible: {state}": ("approbation impossible : {state}", "Freigabe nicht möglich: {state}"),
+    "a candidate with the id '{id}' already exists": ("une candidate avec l'identifiant '{id}' existe déjà", "eine Kandidatin mit der Kennung '{id}' gibt es schon"),
+    "{setting}: a number between {minimum} and {maximum}": ("{setting} : un nombre entre {minimum} et {maximum}", "{setting}: eine Zahl zwischen {minimum} und {maximum}"),
+    "paused by {name}": ("mis en pause par {name}", "pausiert von {name}"),
+    "YAML syntax error": ("erreur de syntaxe YAML", "YAML-Syntaxfehler"),
+    "YAML syntax error (line {line})": ("erreur de syntaxe YAML (ligne {line})", "YAML-Syntaxfehler (Zeile {line})"),
+    "'subject' must be a text": ("'subject' doit être un texte", "'subject' muss ein Text sein"),
+    "'occupations' must be a list of {match, text}": ("'occupations' doit être une liste de {match, text}", "'occupations' muss eine Liste aus {match, text} sein"),
+    "'paragraphs' must be a list that is not empty": ("'paragraphs' doit être une liste non vide", "'paragraphs' muss eine nicht leere Liste sein"),
+    "'email' must be a text (the short e-mail sent with the PDF)": ("'email' doit être un texte (le mail court envoyé avec le PDF)", "'email' muss ein Text sein (die kurze E-Mail zum PDF)"),
+    "'spontaneous' must have a 'subject' text and a 'paragraphs' list that is not empty": (
+        "'spontaneous' doit avoir un texte 'subject' et une liste 'paragraphs' non vide",
+        "'spontaneous' braucht einen Text 'subject' und eine nicht leere Liste 'paragraphs'"),
+    "invalid pattern '{pattern}'": ("motif invalide '{pattern}'", "ungültiges Muster '{pattern}'"),
+    "first line is not 'Betreff: ...'": ("la première ligne n'est pas « Betreff: ... »", "die erste Zeile ist nicht „Betreff: ...“"),
+    "no 'Sehr geehrte...' salutation": ("pas de formule d'appel « Sehr geehrte... »", "keine Anrede „Sehr geehrte...“"),
+    "no '{closing}'": ("« {closing} » manque", "„{closing}“ fehlt"),
+    "does not end with the full name '{name}'": ("ne se termine pas par le nom complet « {name} »", "endet nicht mit dem vollen Namen „{name}“"),
+    "{count} words (expected 180-550)": ("{count} mots (180 à 550 attendus)", "{count} Wörter (180 bis 550 erwartet)"),
+    "placeholder or markup '{found}'": ("texte à remplacer ou balise « {found} »", "Platzhalter oder Formatierung „{found}“"),
+    "Markdown formatting": ("mise en forme Markdown", "Markdown-Formatierung"),
 }
 
 CATALOG: dict[str, dict[str, str]] = {english: {"fr": french, "de": german} for english, (french, german) in _ENTRIES.items()}

@@ -11,7 +11,7 @@ from ..config import Candidate
 from ..core.letter_checks import SKIP_PREFIX, letter_problems
 from ..core.templates import build_letter, build_mail, load_template
 from ..integrations.jobboard import JobSearchClient
-from ..integrations.mail import build_message, domain_receives_mail, password_key, save_eml, send_message
+from ..integrations.mail import DeliveryUnknown, build_message, domain_receives_mail, password_key, save_eml, send_message
 from ..integrations.pdf import display_name
 from ..integrations.writer import ApiWriter, generate_letter
 from ..storage.history import History
@@ -82,6 +82,9 @@ class Mail:
         mailbox = candidate.mailbox or {}
         try:
             send_message(self.message, mailbox.get("provider") or "", mailbox.get("address"), env[password_key(candidate.id)])
+        except DeliveryUnknown as error:  # the state stays "sending": it counts as sent today and is never sent again
+            self.application.save_status(error=_error_text(error))
+            raise
         except Exception as error:
             self.application.save_status(state="error", error=_error_text(error), sent_at=None)
             raise
@@ -167,6 +170,8 @@ def apply_to(
         mail.send(env)
     except smtplib.SMTPRecipientsRefused:
         return False, _skip(application, history, "skipped", f"address {recipient} refused by the mail server")
+    except DeliveryUnknown:
+        raise
     except Exception:
         history.set_status(candidate.id, refnr, "new")
         raise
@@ -180,7 +185,8 @@ def send_priority(target: Target, candidate: Candidate, history: History, priori
     """Sends an approved priority application. The text was reviewed by a person, so it is sent as it is."""
     application = Application(candidate, priority.folder(target))
     if not application.letter_path.exists():
-        priority.set_state(target, ERROR, "the letter is missing")
+        if not dry_run:
+            priority.set_state(target, ERROR, "the letter is missing")
         return False, "not sent: the letter is missing"
     recipient = target.email
     mail = Mail.build(application, recipient, draft=dry_run)
@@ -197,6 +203,8 @@ def send_priority(target: Target, candidate: Candidate, history: History, priori
     except smtplib.SMTPRecipientsRefused:
         priority.set_state(target, ERROR, "address refused by the mail server")
         return False, f"not sent: address {recipient} refused by the mail server"
+    except DeliveryUnknown:
+        raise  # stays "sending": the app asks a person to look in the Sent folder
     except Exception as error:
         priority.set_state(target, ERROR, _error_text(error))
         raise

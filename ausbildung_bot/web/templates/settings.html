@@ -14,7 +14,7 @@
 <section class="card" aria-labelledby="pause-title">
   <h2 id="pause-title">{{ _("Automatic sending") }}</h2>
   {% if paused %}
-  <p><strong class="warn">{{ _("Paused") }}</strong>{% if paused_note %} · <span class="muted">{{ paused_note }}</span>{% endif %}</p>
+  <p><strong class="warn">{{ _("Paused") }}</strong>{% if paused_note %} · <span class="muted">{{ _(paused_note) }}</span>{% endif %}</p>
   <p class="muted small">{{ _("No application goes out. Employer replies are still collected.") }}</p>
   <form method="post" action="/admin/settings/resume">
     <input type="hidden" name="csrf" value="{{ csrf }}">

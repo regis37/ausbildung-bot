@@ -8,8 +8,9 @@ from pathlib import Path
 import yaml
 
 from ..config import CODE_DIR, Candidate
-from ..core.letter_checks import letter_problems
-from ..core.templates import SKIP_PREFIX, build_letter, build_mail
+from ..core.letter_checks import SKIP_PREFIX, letter_problems
+from ..core.messages import Message
+from ..core.templates import build_letter, build_mail
 from .applications import parse_offer
 from .profiles import write_atomic
 
@@ -37,8 +38,7 @@ def parse_template(text: str) -> tuple[dict | None, list[str]]:
         data = yaml.safe_load(text)
     except yaml.YAMLError as error:
         mark = getattr(error, "problem_mark", None)
-        where = f" (line {mark.line + 1})" if mark else ""
-        return None, [f"YAML syntax error{where}"]
+        return None, [Message("YAML syntax error (line {line})", line=mark.line + 1) if mark else "YAML syntax error"]
     if not isinstance(data, dict):
         return None, ["the template must contain subject, occupations and paragraphs"]
     errors = []
@@ -60,7 +60,7 @@ def parse_template(text: str) -> tuple[dict | None, list[str]]:
         try:
             re.compile(str(rule.get("match", "")) if isinstance(rule, dict) else "")
         except re.error:
-            errors.append(f"invalid pattern '{rule.get('match')}'")
+            errors.append(Message("invalid pattern '{pattern}'", pattern=rule.get("match")))
     return (None, errors) if errors else (data, [])
 
 

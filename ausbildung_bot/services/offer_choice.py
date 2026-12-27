@@ -51,9 +51,9 @@ def sends_left(candidate: Candidate, group: list[Candidate], settings: dict, tod
     return min(left, mailbox_left, share_left), ""
 
 
-def taken_by_group(history: History, group: list[Candidate]) -> tuple[set[str], set[str]]:
-    """Employers and e-mail addresses that another candidate of the same mailbox already applied to."""
-    ids = {member.id for member in group}
+def taken_by(history: History, candidates: list[Candidate]) -> tuple[set[str], set[str]]:
+    """Employers and e-mail addresses that these candidates already applied to."""
+    ids = {candidate.id for candidate in candidates}
     entries = [entry for entry in history.entries.values() if entry["candidate"] in ids and entry.get("status") in ("selected", "applied")]
     return {employer_key(entry.get("employer", "")) for entry in entries}, {(entry.get("email") or "").lower() for entry in entries if entry.get("email")}
 

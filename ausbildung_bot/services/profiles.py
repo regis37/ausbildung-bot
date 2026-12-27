@@ -8,6 +8,7 @@ from pathlib import Path
 
 import yaml
 
+from ..core.messages import Message
 from ..storage import SqliteStorage
 from .candidates import FEDERAL_STATES, LANGUAGE_LEVELS, MAIL_PROVIDERS, NewCandidate, to_yaml_data
 
@@ -79,9 +80,10 @@ def validate(form: ProfileForm, domains: list[str], creating: bool) -> list[str]
         errors.append("invalid status")
     if form.mailbox_provider and form.mailbox_provider not in MAIL_PROVIDERS:
         errors.append("unknown mailbox provider")
-    for label, value in (("mailbox address", form.mailbox_address), ("forward address", form.forward_to)):
-        if value and not EMAIL.fullmatch(value.strip()):
-            errors.append(f"invalid {label}")
+    if form.mailbox_address and not EMAIL.fullmatch(form.mailbox_address.strip()):
+        errors.append("invalid mailbox address")
+    if form.forward_to and not EMAIL.fullmatch(form.forward_to.strip()):
+        errors.append("invalid forward address")
     try:
         start = form.start_date()
     except ValueError:
@@ -175,7 +177,7 @@ def create_profile(store: SqliteStorage, form: ProfileForm) -> str:
     new = NewCandidate(form.first_name.strip(), form.last_name.strip(), form.domain, form.german_level)
     candidate_id = new.id
     if not candidate_id or profile_path(store, candidate_id).exists():
-        raise ValueError(f"a candidate with the id '{candidate_id}' already exists")
+        raise ValueError(Message("a candidate with the id '{id}' already exists", id=candidate_id))
     profile = apply_form(to_yaml_data(new) | {"auto_apply": False}, form)
     save_profile(store, candidate_id, profile)
     documents_dir(store, candidate_id).mkdir(parents=True, exist_ok=True)

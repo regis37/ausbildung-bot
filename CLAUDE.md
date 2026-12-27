@@ -14,8 +14,8 @@ A bot and a team web app that apply for German Ausbildung places on behalf of ca
 - Each layer imports only the ones below it (`docs/ARCHITECTURE.md`, checked by `tests/test_layers.py`). SQL belongs in `storage/`.
 - A comment says why, not what. Do not add an option, a layer or a dependency before something needs it.
 - Moving code and changing what it does are two separate commits.
-- Code that sends e-mail: write the state "sending" before the send, and never retry when it is unknown whether the mail left.
-- The UI texts are written in English in the code. Every new text needs FR and DE entries in `ausbildung_bot/web/i18n_catalog.py`, otherwise `tests/test_i18n.py` fails.
+- Code that sends e-mail: write the state "sending" before the send, and never retry when it is unknown whether the mail left (`DeliveryUnknown`).
+- The UI texts are written in English in the code. Every new text needs FR and DE entries in `ausbildung_bot/web/i18n_catalog.py`, otherwise `tests/test_i18n.py` fails. A message with a value is a `Message("… {value}", value=…)` (`core/messages.py`), never an f-string.
 - State goes through `storage.current()`. Never read or write the state files directly.
 - Settings: `config/automation.yaml`. Admins can override some of them on the Settings page (`services/settings.py`, stored in `run_state` as `setting:<name>`).
 - Reply rules (`core/reply_kinds.py`): before deploying a change, dry-run it on the replies stored on the server.

@@ -6,6 +6,7 @@ import pytest
 from ausbildung_bot import storage
 from ausbildung_bot.config import Candidate, SearchQuery
 from ausbildung_bot.core.letter_checks import letter_problems
+from ausbildung_bot.integrations.mail import DeliveryUnknown
 from ausbildung_bot.services import offer_choice, sending
 from ausbildung_bot.storage.history import History
 from ausbildung_bot.worker import auto, run_log, run_settings
@@ -144,6 +145,41 @@ def test_an_error_after_the_send_never_leads_to_a_second_one(tmp_path, monkeypat
     assert len(sent) == 1
     assert storage.current().status("test-maria", "r1")["state"] == "sending"
     assert offer_choice.pick_offers(history, make_candidate(), SETTINGS, TODAY) == []
+
+
+def test_an_offer_whose_delivery_is_unknown_is_never_sent_again(tmp_path, monkeypatch):
+    history, sent, folder = setup_apply(tmp_path, monkeypatch, LETTER)
+
+    def lost(*args):
+        raise DeliveryUnknown("the mail may have left")
+
+    monkeypatch.setattr(sending, "send_message", lost)
+    candidate, today = make_candidate(), date.today()
+    with pytest.raises(DeliveryUnknown):
+        sending.apply_to(history.entries["test-maria:r1"], candidate, history, WRITER, JOBS(), SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "x"})
+    status = storage.current().status("test-maria", "r1")
+    assert status["state"] == "sending" and "may have left" in status["error"]
+    assert offer_choice.sent_today(candidate, today) == 1
+    auto.sync_history(history, [candidate])
+    assert offer_choice.pick_offers(history, candidate, SETTINGS, TODAY) == []
+
+
+def test_two_candidates_of_one_mailbox_are_spaced_out_too(tmp_path, monkeypatch):
+    first, second, elsewhere = make_candidate(), make_candidate(), make_candidate(mailbox={"provider": "gmail", "address": "own@example.org"})
+    second.id, elsewhere.id = "test-nora", "test-lea"
+    history = make_history(tmp_path, *(
+        {"refnr": f"r-{candidate.id}", "candidate": candidate.id, "employer": candidate.id, "email": f"{candidate.id}@x.de"}
+        for candidate in (first, elsewhere, second)
+    ))
+    steps = []
+    monkeypatch.setattr(run_log, "LOG_FILE", tmp_path / "auto.log")
+    monkeypatch.setattr(auto, "apply_to", lambda entry, *args: (steps.append(entry["candidate"]) or True, "sent"))
+    monkeypatch.setattr(auto.time, "sleep", lambda seconds: steps.append("pause"))
+    monkeypatch.setattr(auto, "runtime_env", lambda: dict.fromkeys(["MAIL_PASSWORD_TEST_MARIA", "MAIL_PASSWORD_TEST_NORA", "MAIL_PASSWORD_TEST_LEA"], "x"))
+    monkeypatch.setattr(auto, "make_writer", lambda *args: WRITER)
+    monkeypatch.setattr(auto, "alert_reasons", lambda *args: [])
+    auto.run_auto([first, elsewhere, second], history, today=TODAY)
+    assert steps == ["test-maria", "test-lea", "pause", "test-nora"]
 
 
 def test_apply_skips_a_domain_that_receives_no_mail(tmp_path, monkeypatch):

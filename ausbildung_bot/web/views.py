@@ -10,6 +10,7 @@ from ..config import CONFIG_DIR, Candidate
 from ..core.reply_kinds import AUTOMATIC_KINDS, OUTCOMES
 from ..services import settings as app_settings
 from ..services.access import Ownership
+from ..services.offer_choice import mailbox_group, sent_today
 from ..services.priority import PriorityList
 from ..services.reply_log import ReplyLog, reply_kind
 from ..services.sent import sent_applications
@@ -40,20 +41,6 @@ def mailbox_limit() -> int:
     return _setting("max_per_mailbox_per_day", MAILBOX_LIMIT)
 
 
-def _sent_on(store: Storage, candidate_id: str, day: str) -> int:
-    return sum(
-        1 for status in store.statuses(candidate_id).values()
-        if status.get("state") in ("sent", "sending") and str(status.get("sent_at", "")).startswith(day)
-    )
-
-
-def mailbox_group(store: Storage, candidate: Candidate) -> list[Candidate]:
-    """The candidates sending from the same mailbox address as this one (only itself when the mailbox is its own)."""
-    address = ((candidate.mailbox or {}).get("address") or "").strip().lower()
-    if not address:
-        return [candidate]
-    group = [other for other in store.candidates() if ((other.mailbox or {}).get("address") or "").strip().lower() == address]
-    return group if any(other.id == candidate.id for other in group) else [candidate, *group]
 KIND_LABELS = {"invitation": "Invitation", "rejection": "Rejection", "acknowledgement": "Acknowledgement", "out_of_office": "Out of office", "other": "To read"}
 OUTCOME_LABELS = {"": "-", "interview": "interview", "rejected": "rejected", "offer": "offer", "accepted": "accepted", "withdrawn": "withdrawn"}
 DOMAIN_LABELS = {"nursing": "Nursing", "metal": "Metalwork", "cooling": "Refrigeration and air conditioning", "cooking": "Cooking"}
@@ -84,14 +71,14 @@ def candidate_summary(store: Storage, candidate: Candidate, ownership: Ownership
     statuses = store.statuses(candidate.id)
     sent = [status for status in statuses.values() if status.get("state") == "sent"]
     last = max((status.get("sent_at") or "" for status in sent), default="")
-    today = date.today().isoformat()
+    today = date.today()
     priority = PriorityList.of(store)
     priority_states = Counter(target.state for target in priority.for_candidate(candidate.id)) if priority else Counter()
-    group = mailbox_group(store, candidate)
+    group = mailbox_group(candidate)
     shared = len(group) > 1
     return {
         "shared_mailbox": shared,
-        "mailbox_today": sum(_sent_on(store, member.id, today) for member in group) if shared else 0,
+        "mailbox_today": sum(sent_today(member, today) for member in group) if shared else 0,
         "mailbox_limit": mailbox_limit() if shared else 0,
         "mailbox_names": [member.name.split()[0] for member in group if member.id != candidate.id] if shared else [],
         "candidate": candidate,
@@ -101,7 +88,7 @@ def candidate_summary(store: Storage, candidate: Candidate, ownership: Ownership
         "owner": names.get(ownership.owner_id, "") if ownership and ownership.owner_id else "",
         "created_by": names.get(ownership.created_by, "") if ownership else "",
         "sent": len(sent),
-        "today": sum(1 for status in statuses.values() if status.get("state") in ("sent", "sending") and str(status.get("sent_at", "")).startswith(today)),
+        "today": sent_today(candidate, today),
         "daily_limit": daily_limit(),
         "replies": sum(1 for status in sent if status.get("reply_at") and reply_kind(status) not in AUTOMATIC_KINDS),
         "automatic_replies": sum(1 for status in sent if status.get("reply_at") and reply_kind(status) in AUTOMATIC_KINDS),

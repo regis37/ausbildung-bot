@@ -14,9 +14,9 @@ from ..core.templates import template_path
 from ..integrations.jobboard import JobSearchClient
 from ..integrations.mail import password_key
 from ..services.applications import first_email, parse_offer
-from ..services.offer_choice import mailbox_group, pick_offers, priority_sent_today, sends_left, sent_today, taken_by_group
+from ..services.offer_choice import mailbox_group, pick_offers, priority_sent_today, sends_left, sent_today, taken_by
 from ..services.portal_claims import DONE, PortalClaims
-from ..services.priority import ERROR, PriorityList
+from ..services.priority import ERROR, PriorityList, Target
 from ..services.secrets import runtime_env
 from ..services.sending import apply_to, make_writer, send_priority
 from ..services.sent import sent_applications, write_sent_list
@@ -79,8 +79,9 @@ def run_auto(candidates: list[Candidate], history: History, dry_run: bool = Fals
     writer = make_writer(settings, env)
     jobs = JobSearchClient()
     failures = 0
+    just_used: set[str] = set()
     for candidate in active_candidates:
-        problems = process_candidate(candidate, history, writer, jobs, settings, env, dry_run, today)
+        problems = process_candidate(candidate, history, writer, jobs, settings, env, dry_run, today, just_used)
         failures += len(problems)
         if not dry_run:
             reasons = alert_reasons(problems, sent_today(candidate, today), last_sent(candidate), settings, today, datetime.now().hour)
@@ -99,16 +100,20 @@ class CandidateRun:
     dry_run: bool
     today: date
     claims: PortalClaims | None
+    just_used: set[str]  # mailboxes that sent something since their last pause, shared by the candidates of the run
     done: int = 0
     refused: bool = False
     problems: list[str] = field(default_factory=list)
-    pause_due: bool = False
+
+    @property
+    def mailbox(self) -> str:
+        return ((self.candidate.mailbox or {}).get("address") or "").strip().lower()
 
     def attempt(self, label: str, refnr: str, employer: str, send: Callable[[], tuple[bool, str]]) -> bool:
         """One send, with the employer reserved meanwhile so no session starts on its portal. False when a session has it."""
-        if self.pause_due:
+        if self.mailbox in self.just_used:
             time.sleep(random.uniform(*self.settings["pause_between_sends_seconds"]))
-            self.pause_due = False
+            self.just_used.discard(self.mailbox)
         try:
             with self.claims.for_one_email(self.candidate.id, refnr, employer) if self.claims else nullcontext(True) as free:
                 if not free:
@@ -118,16 +123,22 @@ class CandidateRun:
         except Exception as error:
             self.problems.append(f"{employer}: {type(error).__name__}: {error}")
             log(f"{label}: ERROR {type(error).__name__}: {error}")
-            if isinstance(error, MAILBOX_REFUSED):
+            if isinstance(error, MAILBOX_REFUSED) or isinstance(error.__cause__, MAILBOX_REFUSED):
                 self.refused = True
                 log(f"auto: {self.candidate.id}: the mailbox refused the connection, nothing more tried in this run")
             return True
         finally:
             self.history.save()
         log(f"{label}: {message}")
-        self.pause_due = sent
+        if sent:
+            self.just_used.add(self.mailbox)
         self.done += sent or self.dry_run and message.startswith("dry run")
         return True
+
+    def withdraw(self, priority: PriorityList, target: Target, reason: str) -> None:
+        """Takes an approved letter off the queue. A dry run only previews: it must not undo a person's approval."""
+        if not self.dry_run:
+            priority.set_state(target, ERROR, reason)
 
 
 def send_priority_letters(run: CandidateRun, priority: PriorityList, group: list[Candidate], to_send: int) -> None:
@@ -136,21 +147,22 @@ def send_priority_letters(run: CandidateRun, priority: PriorityList, group: list
     approved = priority.approved(candidate.id)
     if approved:
         log(f"auto: {candidate.id}: {len(approved)} approved priority application(s), up to {min(room, to_send)} sent first in this run")
-    if len(group) > 1:
-        employers, emails = taken_by_group(run.history, group)
-        for target in approved:
-            if (target.email or "").lower() in emails or employer_key(target.employer) in employers:
-                priority.set_state(target, ERROR, "another candidate of the same mailbox already applied here")
-                log(f"auto: {candidate.id} | priority | {target.employer}: skipped, another candidate of the same mailbox already applied there")
-        approved = priority.approved(candidate.id)
-    for target in approved[:min(to_send, room)]:
+    employers, emails = taken_by(run.history, [member for member in group if member.id != candidate.id])
+    free = []
+    for target in approved:
+        if (target.email or "").lower() in emails or employer_key(target.employer) in employers:
+            run.withdraw(priority, target, "another candidate of the same mailbox already applied here")
+            log(f"auto: {candidate.id} | priority | {target.employer}: skipped, another candidate of the same mailbox already applied there")
+        else:
+            free.append(target)
+    for target in free[:min(to_send, room)]:
         if run.refused:
             break
         send = partial(send_priority, target, candidate, run.history, priority, run.env, run.dry_run)
         if not run.attempt(f"auto: {candidate.id} | priority | {target.employer}", target.refnr, target.employer, send):
             holder = run.claims.holder(target.employer)
             if holder and holder.state == DONE:
-                priority.set_state(target, ERROR, "an application was just sent on their portal")
+                run.withdraw(priority, target, "an application was just sent on their portal")
 
 
 def send_offers(run: CandidateRun, reserved_emails: set[str], writer, jobs: JobSearchClient, to_send: int, left_today: int) -> None:
@@ -175,7 +187,17 @@ def not_ready(candidate: Candidate, writer, env: dict[str, str], dry_run: bool) 
     return ""
 
 
-def process_candidate(candidate: Candidate, history: History, writer, jobs: JobSearchClient, settings: dict, env: dict[str, str], dry_run: bool, today: date) -> list[str]:
+def process_candidate(
+    candidate: Candidate,
+    history: History,
+    writer,
+    jobs: JobSearchClient,
+    settings: dict,
+    env: dict[str, str],
+    dry_run: bool,
+    today: date,
+    just_used: set[str] | None = None,
+) -> list[str]:
     """Everything one candidate sends in this run. Returns the problems met."""
     problem = not_ready(candidate, writer, env, dry_run)
     if problem:
@@ -189,7 +211,7 @@ def process_candidate(candidate: Candidate, history: History, writer, jobs: JobS
     to_send = min(left_today, settings["max_per_run"])
     store = storage.current()
     priority = PriorityList.of(store)
-    run = CandidateRun(candidate, history, settings, env, dry_run, today, PortalClaims.of(store))
+    run = CandidateRun(candidate, history, settings, env, dry_run, today, PortalClaims.of(store), set() if just_used is None else just_used)
     if priority:
         send_priority_letters(run, priority, group, to_send)
     if run.done < to_send and not run.refused:

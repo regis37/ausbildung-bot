@@ -68,7 +68,7 @@ async def create_candidate(request: Request, user: User = Depends(auth.require_u
         try:
             candidate_id = profiles.create_profile(store(), form)
         except ValueError as error:
-            errors = [str(error)]
+            errors = [error.args[0]]  # not str(error): it would lose the Message
     if errors:
         return form_page(request, form, errors)
     auth.access().set_owner(candidate_id, user.id, user)

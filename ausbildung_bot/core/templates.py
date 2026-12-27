@@ -5,9 +5,9 @@ from pathlib import Path
 import yaml
 
 from ..config import ROOT, Candidate
+from .letter_checks import SKIP_PREFIX
 
 TEMPLATES_DIR = ROOT / "templates"
-SKIP_PREFIX = "SKIP:"
 CONTACT = re.compile(
     r"(?:Ansprechpartner(?:in)?|Ansprechperson|zu Händen|z\.\s?Hd\.?)\W{0,20}(?:[a-zäöüß]+\s+){0,3}?"
     r"(Frau|Herrn?)\s+(Dr\.\s+)?([A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)?)"

@@ -76,3 +76,22 @@ def test_admin_pauses_and_resumes_sending(app, users, temporary_storage):  # noq
     assert "Sending paused" in admin.get("/").text
     admin.post("/admin/settings/resume", data={"csrf": csrf})
     assert not temporary_storage.is_paused()
+
+
+def test_a_pause_without_a_reason_names_the_admin_in_the_language_of_the_page(app, users, temporary_storage):  # noqa: F811
+    admin = client_for(app, users, "admin@example.org", role="admin", status="active")
+    admin.post("/admin/settings/pause", data={"note": "", "csrf": csrf_of(admin)})
+    assert temporary_storage.pause_note() == "paused by admin"
+    french = {"accept-language": "fr"}
+    assert "mis en pause par admin" in admin.get("/admin/settings", headers=french).text
+    temporary_storage.pause("pause par admin")  # stored before the switch to English
+    assert "paused by admin" in admin.get("/admin/settings").text
+    temporary_storage.pause("paused by mistake")
+    assert "paused by mistake" in admin.get("/admin/settings", headers=french).text
+
+
+def test_errors_with_values_follow_the_language_of_the_page(app, users, temporary_storage):  # noqa: F811
+    admin = client_for(app, users, "admin@example.org", role="admin", status="active")
+    current = {setting.key: str(file_value(setting.key)) for setting in app_settings.SETTINGS}
+    page = admin.post("/admin/settings", data=current | {"daily_limit": "500", "csrf": csrf_of(admin)}, headers={"accept-language": "fr"}).text
+    assert "Envois par jour et par candidat : un nombre entre 1 et 60" in page
