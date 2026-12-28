@@ -1,37 +1,17 @@
 import base64
 import time
-from dataclasses import dataclass, field
 from datetime import date, datetime
 
 import requests
 
+from ..core.jobs import Job
+
 BASE_URL = "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service"
 API_KEY = "jobboerse-jobsuche"
-JOB_PAGE_URL = "https://www.arbeitsagentur.de/jobsuche/jobdetail/{refnr}"
 OFFER_TYPE_APPRENTICESHIP = 4
 SEARCH_PATHS = ["/pc/v6/jobs", "/pc/v4/app/jobs", "/pc/v4/jobs"]
 MAX_DETAIL_FAILURES = 5
 DETAIL_PATHS = ["/pc/v4/jobdetails/{code}", "/pc/v3/jobdetails/{code}"]
-
-
-@dataclass
-class Job:
-    refnr: str
-    title: str
-    occupation: str
-    employer: str
-    postal_code: str
-    city: str
-    region: str
-    published: date | None
-    start_date: date | None
-    description: str = ""
-    occupations: list[str] = field(default_factory=list)
-    raw: dict = field(default_factory=dict, repr=False)
-
-    @property
-    def url(self) -> str:
-        return JOB_PAGE_URL.format(refnr=self.refnr)
 
 
 def _parse_date(value: str | None) -> date | None:
@@ -52,14 +32,14 @@ def _job_from_search_item(item: dict) -> Job:
         return Job(
             refnr=item.get("referenznummer", ""),
             title=item.get("stellenangebotsTitel", ""),
-            occupation=" / ".join(o for o in occupations if o),
+            occupation=" / ".join(name for name in occupations if name),
             employer=" ".join((item.get("firma") or "").split()),
             postal_code=address.get("plz", ""),
             city=address.get("ort", ""),
             region=address.get("region", ""),
             published=_parse_date(item.get("datumErsteVeroeffentlichung")),
             start_date=_parse_date(start),
-            occupations=[o for o in occupations if o],
+            occupations=[name for name in occupations if name],
             raw=item,
         )
     location = item.get("arbeitsort") or {}
@@ -198,7 +178,10 @@ class JobSearchClient:
         if not items:
             return lines
         item = items[0]
-        candidates = [str(v) for k, v in item.items() if isinstance(v, (str, int)) and any(t in k.lower() for t in ("refnr", "referenz", "id", "hash", "nummer"))]
+        candidates = [
+            str(value) for key, value in item.items()
+            if isinstance(value, (str, int)) and any(hint in key.lower() for hint in ("refnr", "referenz", "id", "hash", "nummer"))
+        ]
         lines.append(f"id-like fields: {candidates}")
         for value in candidates:
             code = base64.b64encode(value.encode()).decode()

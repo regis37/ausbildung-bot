@@ -7,23 +7,28 @@ from pathlib import Path
 
 import requests
 
-from . import portal, storage
-from .api import Job, JobSearchClient
-from .candidates import FEDERAL_STATES, LANGUAGE_LEVELS, MAIL_PROVIDERS, NewCandidate, create_candidate, make_candidate_id, validate
+from . import storage
 from .config import DOCUMENTS_DIR, OUTPUT_DIR, Candidate, load_domains, load_scoring
+from .core.jobs import Job
+from .core.scoring import ScoredJob, contact_email, score_job
+from .integrations.jobboard import JobSearchClient
+from .integrations.mail import check_login, password_key
+from .integrations.pdf import render_cv
 from .prompts import ask, ask_date, ask_list, choose, choose_many
-from .history import History
-from .applications import create_draft, find_applications
-from .auto import check_replies, is_paused, load_settings, log, mark_searched, run_auto, searched_today, update_sent_lists
-from .runtime import LOCK_FILE, keep_awake, single_run, wait_for_network, watchdog
-from .sent import sent_applications, write_sent_list
-from .mail import check_login, password_key
+from .services import portal
+from .services.applications import create_draft, find_applications
+from .services.candidates import FEDERAL_STATES, LANGUAGE_LEVELS, MAIL_PROVIDERS, NewCandidate, create_candidate, make_candidate_id, validate
+from .services.letters import latest_report, prepare_letters, read_selected_offers
 from .services.portal_claims import OPEN, WAITING, PortalClaims
+from .services.report import write_report
 from .services.secrets import runtime_env
-from .letters import latest_report, prepare_letters, read_selected_offers
-from .pdf import render_cv
-from .report import write_report
-from .scoring import ScoredJob, contact_email, score_job
+from .services.sent import sent_applications, write_sent_list
+from .storage.history import History
+from .worker.auto import is_paused, mark_searched, run_auto, searched_today, update_sent_lists
+from .worker.reply_check import check_replies
+from .worker.run_log import log
+from .worker.run_settings import load_settings
+from .worker.runtime import LOCK_FILE, keep_awake, single_run, wait_for_network, watchdog
 
 
 def collect_jobs(client: JobSearchClient, candidate: Candidate, days: int, failures: list[str] | None = None, max_pages: int = 50) -> list[Job]:
@@ -69,9 +74,9 @@ def offer_details(scored: ScoredJob) -> dict:
 
 
 def run_search(args: argparse.Namespace) -> int:
-    candidates = [c for c in storage.current().candidates() if c.active]
+    candidates = [candidate for candidate in storage.current().candidates() if candidate.active]
     if args.candidate:
-        candidates = [c for c in candidates if c.id == args.candidate]
+        candidates = [candidate for candidate in candidates if candidate.id == args.candidate]
     if not candidates:
         print("No active candidate found in candidates/*.yaml")
         return 1
@@ -149,14 +154,14 @@ def run_add_candidate(args: argparse.Namespace) -> int:
     first_name = ask("First name(s)", required=True)
     last_name = ask("Last name(s)", required=True)
     print(f"  -> id: {make_candidate_id(first_name, last_name)}\n")
-    labels = [f"{d.label} ({', '.join(d.searches)})" for d in domains.values()]
+    labels = [f"{domain.label} ({', '.join(domain.searches)})" for domain in domains.values()]
     domain = list(domains.values())[labels.index(choose("Domain", labels))]
     german_level = choose("German level", list(LANGUAGE_LEVELS), default="4")
     earliest_start = ask_date("Earliest possible start")
     provider = choose("Mailbox provider", list(MAIL_PROVIDERS), required=False)
     address = ask("Mailbox address")
     preferred_regions = choose_many("Preferred federal states", list(FEDERAL_STATES))
-    excluded_regions = choose_many("Excluded federal states", [s for s in FEDERAL_STATES if s not in preferred_regions])
+    excluded_regions = choose_many("Excluded federal states", [state for state in FEDERAL_STATES if state not in preferred_regions])
     excluded_keywords = ask_list("Excluded keywords (free text, e.g. Nachtdienst)")
 
     candidate = NewCandidate(
@@ -209,7 +214,7 @@ def run_prepare_letters(args: argparse.Namespace) -> int:
 
 
 def run_drafts(args: argparse.Namespace) -> int:
-    candidates = [c for c in storage.current().candidates() if c.active and (not args.candidate or c.id == args.candidate)]
+    candidates = [candidate for candidate in storage.current().candidates() if candidate.active and (not args.candidate or candidate.id == args.candidate)]
     applications = find_applications(candidates)
     if not applications:
         print("No letter found in letters/. Run 'prepare-letters' and ask Claude to write the letters.")
@@ -248,8 +253,8 @@ def run_auto_command(args: argparse.Namespace) -> int:
 
 
 def auto_once(args: argparse.Namespace) -> int:
-    candidates = [c for c in storage.current().candidates() if not args.candidate or c.id == args.candidate]
-    auto_candidates = [c for c in candidates if c.active and (args.dry_run or c.profile.get("auto_apply"))]
+    candidates = [candidate for candidate in storage.current().candidates() if not args.candidate or candidate.id == args.candidate]
+    auto_candidates = [candidate for candidate in candidates if candidate.active and (args.dry_run or candidate.profile.get("auto_apply"))]
     today = date.today()
     if is_paused():
         log("auto: paused (python -m ausbildung_bot resume to restart), no application sent")
@@ -257,7 +262,7 @@ def auto_once(args: argparse.Namespace) -> int:
     else:
         history = storage.current().history()
         if auto_candidates and not args.no_search and not searched_today(today):
-            log(f"auto: searching new offers for {', '.join(c.id for c in auto_candidates)}")
+            log(f"auto: searching new offers for {', '.join(candidate.id for candidate in auto_candidates)}")
             try:
                 _, failures = search_and_report(auto_candidates, history)
             except requests.RequestException as error:
@@ -281,7 +286,7 @@ def run_wake_check(args: argparse.Namespace) -> int:
 
 
 def run_sent(args: argparse.Namespace) -> int:
-    candidates = [c for c in storage.current().candidates() if not args.candidate or c.id == args.candidate]
+    candidates = [candidate for candidate in storage.current().candidates() if not args.candidate or candidate.id == args.candidate]
     for candidate in candidates:
         rows = sent_applications(candidate)
         path = write_sent_list(candidate, rows)
@@ -293,7 +298,7 @@ def run_sent(args: argparse.Namespace) -> int:
 
 
 def run_check_replies(args: argparse.Namespace) -> int:
-    candidates = [c for c in storage.current().candidates() if c.active and (not args.candidate or c.id == args.candidate)]
+    candidates = [candidate for candidate in storage.current().candidates() if candidate.active and (not args.candidate or candidate.id == args.candidate)]
     check_replies(candidates, load_settings(), runtime_env(), date.today())
     update_sent_lists(candidates)
     return 0
@@ -326,7 +331,7 @@ def run_migrate(args: argparse.Namespace) -> int:
         finally:
             target.close()
     storage.use(None)
-    log(f"migrate: files imported into {database.name} ({', '.join(f'{k} {v}' for k, v in counts.items())})")
+    log(f"migrate: files imported into {database.name} ({', '.join(f'{name} {count}' for name, count in counts.items())})")
     print(f"From now on the bot reads and writes {database}; the status.json and history.json files are no longer used.")
     return 0
 
@@ -368,10 +373,9 @@ def run_web(args: argparse.Namespace) -> int:
 def run_classify_replies(args: argparse.Namespace) -> int:
     from collections import Counter
 
-    from .reply_kinds import classify, classify_long
+    from .core.reply_kinds import classify, classify_long
+    from .services.replies import read_texts
     from .services.reply_log import ReplyLog, status_values
-
-    from .replies import read_texts
 
     store = storage.current()
     reply_log = ReplyLog.of(store)
@@ -397,12 +401,12 @@ def run_classify_replies(args: argparse.Namespace) -> int:
                 reply_log.record(candidate.id, f"status:{refnr}", refnr, status["reply_at"], status.get("reply_from", ""), status["reply_subject"], kind, snippet, "before forwarding existed")
                 if refnr in texts:
                     reply_log.update_text(candidate.id, f"status:{refnr}", kind, snippet)
-    log(f"classify-replies: {sum(kinds.values())} replies ({', '.join(f'{k} {v}' for k, v in sorted(kinds.items())) or 'none'})")
+    log(f"classify-replies: {sum(kinds.values())} replies ({', '.join(f'{kind} {count}' for kind, count in sorted(kinds.items())) or 'none'})")
     return 0
 
 
 def run_import_mail_passwords(args: argparse.Namespace) -> int:
-    from .mail import load_env
+    from .integrations.mail import load_env
     from .services.secrets import MailSecrets
 
     store = storage.current()
@@ -435,7 +439,7 @@ def run_backup(args: argparse.Namespace) -> int:
 
 
 def _candidate(candidate_id: str) -> Candidate | None:
-    found = next((c for c in storage.current().candidates() if c.id == candidate_id), None)
+    found = next((candidate for candidate in storage.current().candidates() if candidate.id == candidate_id), None)
     if found is None:
         print(f"Unknown candidate {candidate_id}")
     return found
@@ -492,12 +496,15 @@ def run_portal_next(args: argparse.Namespace) -> int:
     claims = _portal_claims()
     if claims is None:
         return 1
-    held = [c for c in claims.live() if c.worker == args.worker and c.state == OPEN]
+    held = [claim for claim in claims.live() if claim.worker == args.worker and claim.state == OPEN]
     if held:
         print(f"{args.worker} still holds {held[0].candidate} | {held[0].refnr} | {held[0].employer}: close it with portal-done, portal-wait or portal-skip first")
         return 1
     store = storage.current()
-    candidates = [c for c in store.candidates() if c.active and c.profile.get("auto_apply") and args.candidate in (None, c.id)]
+    candidates = [
+        candidate for candidate in store.candidates()
+        if candidate.active and candidate.profile.get("auto_apply") and args.candidate in (None, candidate.id)
+    ]
     if not candidates:
         print("No active candidate with automatic applications" + (f" named {args.candidate}" if args.candidate else ""))
         return 1
@@ -569,7 +576,7 @@ def run_portal_claims(args: argparse.Namespace) -> int:
 
 
 def run_portal_email(args: argparse.Namespace) -> int:
-    from .auto import apply_to
+    from .services.sending import apply_to
     candidate = _candidate(args.candidate)
     if candidate is None:
         return 1
@@ -629,7 +636,7 @@ def run_set_status(args: argparse.Namespace) -> int:
         key, value = item.split("=", 1)
         values[key.strip()] = value.strip() or None
     status = store.update_status(args.candidate, args.refnr, **values)
-    log(f"set-status: {args.candidate} | {args.refnr}: {', '.join(f'{k}={v}' for k, v in values.items())}")
+    log(f"set-status: {args.candidate} | {args.refnr}: {', '.join(f'{key}={value}' for key, value in values.items())}")
     print(status)
     return 0
 
@@ -656,13 +663,13 @@ def run_check_mail(args: argparse.Namespace) -> int:
 
 
 def run_cv(args: argparse.Namespace) -> int:
-    candidates = [c for c in storage.current().candidates() if not args.candidate or c.id == args.candidate]
+    candidates = [candidate for candidate in storage.current().candidates() if not args.candidate or candidate.id == args.candidate]
     for candidate in candidates:
         if not candidate.profile.get("cv"):
             print(f"  - {candidate.id}: no 'cv' section in the profile, skipped")
             continue
         folder = DOCUMENTS_DIR / candidate.id
-        photo = next((p for p in folder.glob("photo.*") if p.suffix.lower() in (".jpg", ".jpeg", ".png")), None)
+        photo = next((path for path in folder.glob("photo.*") if path.suffix.lower() in (".jpg", ".jpeg", ".png")), None)
         path = render_cv(candidate.profile, folder / "01_Lebenslauf.pdf", photo)
         print(f"  + {candidate.id}: {path}{'' if photo else ' (no photo.jpg found)'}")
     return 0
@@ -675,7 +682,7 @@ def run_import_priority(args: argparse.Namespace) -> int:
 
     store = storage.current()
     priorities = PriorityList.of(store)
-    candidate = next((c for c in store.candidates() if c.id == args.candidate), None)
+    candidate = next((candidate for candidate in store.candidates() if candidate.id == args.candidate), None)
     if priorities is None or candidate is None:
         print("Needs the SQLite database and an existing candidate id.")
         return 1
@@ -704,7 +711,7 @@ def run_import_priority(args: argparse.Namespace) -> int:
     return 0
 
 
-def main() -> int:
+def main() -> int:  # noqa: C901 - one branch per command
     parser = argparse.ArgumentParser(prog="ausbildung_bot")
     sub = parser.add_subparsers(dest="command", required=True)
     search = sub.add_parser("search", help="find and score apprenticeship offers")

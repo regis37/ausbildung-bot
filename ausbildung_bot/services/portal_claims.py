@@ -8,8 +8,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from ..history import employer_key
 from ..storage import SqliteStorage, Storage
+from ..storage.history import employer_key
 
 OPEN, WAITING, DONE = "open", "waiting", "done"
 BOT = "bot"  # worker name of the automatic run

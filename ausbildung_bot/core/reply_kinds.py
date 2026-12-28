@@ -57,7 +57,7 @@ BOUNCE_SUBJECT = re.compile(r"unzustellbar|undeliver|delivery status notificatio
 
 def _sentence_before(text: str, position: int) -> str:
     """The part of the sentence before position; when the sentence starts with "Dann", the sentence before it too."""
-    ends = [m.end() for m in SENTENCE_END.finditer(text, 0, position)]
+    ends = [match.end() for match in SENTENCE_END.finditer(text, 0, position)]
     start = ends[-1] if ends else 0
     before = text[start:position]
     if before.strip().lower().startswith("dann") and len(ends) > 1:
@@ -85,11 +85,11 @@ QUOTED = re.compile(r"^\s*(?:-{2,}\s*(?:Ursprüngliche Nachricht|Original Messag
 
 def _without_small_print(text: str) -> str:
     parts = re.split(r"([.!?\n])", text)
-    for i, part in enumerate(parts):
+    for index, part in enumerate(parts):
         if DELETION.search(part):
-            parts[i] = DELETION_NOTICE.sub(" ", part)
+            parts[index] = DELETION_NOTICE.sub(" ", part)
         elif UNPAID_COSTS.search(part):
-            parts[i] = COSTS_NOTICE.sub(" ", part)
+            parts[index] = COSTS_NOTICE.sub(" ", part)
     return "".join(parts)
 
 

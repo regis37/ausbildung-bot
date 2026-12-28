@@ -3,11 +3,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from . import storage
-from .config import DOCUMENTS_DIR, Candidate
-from .mail import build_message, password_key, save_eml, upload_draft
-from .pdf import contact_lines, display_name, merge_pdfs, render_letter
-from .services.secrets import runtime_env
+from .. import storage
+from ..config import DOCUMENTS_DIR, Candidate
+from ..integrations.mail import build_message, password_key, save_eml, upload_draft
+from ..integrations.pdf import contact_lines, display_name, merge_pdfs, render_letter
+from .secrets import runtime_env
 
 NUMBERED_DOCUMENT = re.compile(r"^\d+[a-z]?[_\- ]", re.IGNORECASE)
 
@@ -61,7 +61,7 @@ def split_letter(text: str) -> tuple[str, str]:
 
 def candidate_documents(candidate: Candidate, documents_dir: Path = DOCUMENTS_DIR) -> list[Path]:
     folder = documents_dir / candidate.id
-    return sorted(p for p in folder.glob("*.pdf") if NUMBERED_DOCUMENT.match(p.name))
+    return sorted(path for path in folder.glob("*.pdf") if NUMBERED_DOCUMENT.match(path.name))
 
 
 def find_applications(candidates: list[Candidate]) -> list[Application]:
@@ -89,7 +89,6 @@ def clear_old_pdfs(folder: Path) -> None:
 
 def build_pdf(application: Application) -> Path:
     candidate = application.candidate
-    offer = application.offer
     subject, body = split_letter(application.letter_path.read_text(encoding="utf-8"))
     recipient = application.recipient
     clear_old_pdfs(application.folder)
@@ -101,7 +100,7 @@ def build_pdf(application: Application) -> Path:
 
 def address_lines(address: str) -> list[str]:
     parts = [part.strip() for part in address.split(",") if part.strip()]
-    city = next((i for i, part in enumerate(parts) if re.match(r"\d{5}\b", part)), None)
+    city = next((index for index, part in enumerate(parts) if re.match(r"\d{5}\b", part)), None)
     return parts if city is None else parts[: city + 1]
 
 

@@ -15,7 +15,7 @@ push or merge to main  ──►  Deploy: tests ──► green? ──► SSH t
                                                                └─ app does not answer? back to the previous version
 ```
 
-A push to `main` that changes **only** files the server does not use starts nothing at all: no tests, no deploy. The list is `paths-ignore` at the top of `deploy.yml`: the `.md` files at the root, `docs/`, `scripts/`, `.claude/`, `.github/`, `.gitignore`, `LICENSE`. One other file in the push is enough to deploy. `tests/` is not on the list on purpose: a push to `main` that changes a test must still run the tests.
+A push to `main` that changes **only** files the server does not use starts nothing at all: no tests, no deploy. The list is `paths-ignore` at the top of `deploy.yml`: the `.md` files at the root, `docs/`, `scripts/`, `.claude/`, `.github/`, `.gitignore`, `LICENSE`, `ruff.toml`. One other file in the push is enough to deploy. `tests/` is not on the list on purpose: a push to `main` that changes a test must still run the tests.
 
 **After a failed run:** if the repair changes only `.github/` (a wrong Python version in `ci.yml`, an old `HOST_KEY` in `deploy.yml`…), pushing it starts nothing, and the code that failed to deploy is still waiting. Start it yourself: Actions > Deploy > **Run workflow** > `deploy`. It runs the tests, then deploys `main` as it is.
 
@@ -23,7 +23,7 @@ A push to `main` that changes **only** files the server does not use starts noth
 
 | Piece | Where | Role |
 |---|---|---|
-| `ci.yml` | `.github/workflows/` | Runs the tests on a GitHub machine (Ubuntu 22.04, Python 3.10, like the server) |
+| `ci.yml` | `.github/workflows/` | Checks the code with Ruff (`ruff.toml`), then runs the tests on a GitHub machine (Ubuntu 22.04, Python 3.10, like the server) |
 | `deploy.yml` | `.github/workflows/` | On `main`: runs the tests again, then deploys. "Run workflow" button: `deploy`, `rollback`, `status` |
 | `Production` environment | GitHub: Settings > Environments | Holds the `DEPLOY_SSH_KEY` secret. Only the `main` branch can use it |
 | Ruleset "main: no force-push, no deletion" | GitHub: Settings > Rules > Rulesets | Forbids rewriting the history of `main` or deleting it |

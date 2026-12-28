@@ -1,11 +1,11 @@
 from datetime import datetime
 
 import pytest
-
-from ausbildung_bot import auto, portal, storage
-from ausbildung_bot.replies import applications as reply_applications, match_application
-
 from test_auto import OFFER, SETTINGS, TEMPLATE, TODAY, make_candidate, make_history
+
+from ausbildung_bot.services import offer_choice, portal
+from ausbildung_bot.services.replies import applications as reply_applications
+from ausbildung_bot.services.replies import match_application
 
 SCORING = {"contact": {"email_found": 15, "no_email": -10}}
 NO_EMAIL = {"email": None, "title": "Ausbildung Pflegefachfrau"}
@@ -25,7 +25,7 @@ def test_queue_keeps_offers_without_email_one_per_employer(tmp_path):
     )
     history.set_status("other", "taken", "applied")
     picked = portal.queue(history, make_candidate(), SETTINGS, SCORING, TODAY)
-    assert [e["refnr"] for e in picked] == ["best", "low-but-ok"]
+    assert [entry["refnr"] for entry in picked] == ["best", "low-but-ok"]
 
 
 def test_queue_skips_offers_recorded_without_details(tmp_path):
@@ -68,7 +68,7 @@ def test_checked_queue_scores_again_with_todays_rules(tmp_path):
                     "firma": "X", "eintrittszeitraum": {"von": "2027-09-01"}, "stellenangebotsBeschreibung": texts[refnr]}
 
     kept = portal.checked_queue(history, make_candidate(), SETTINGS | {"min_score": 40}, load_scoring(), TODAY, Jobs(), limit=5)
-    assert [e["refnr"] for e in kept] == ["good"]
+    assert [entry["refnr"] for entry in kept] == ["good"]
     assert history.entries["test-maria:email"]["email"] == "ausbildung@klinik-b.de"
     assert history.entries["test-maria:gone"]["status"] == "unavailable"
     assert history.entries["test-maria:permit"]["score"] < 40
@@ -123,7 +123,7 @@ def prepared(tmp_path, monkeypatch):
 def test_prepare_writes_the_files_to_upload(prepared):
     history, folder, link = prepared
     assert link == "https://karriere.klinik-muster.de/apply"
-    assert sorted(p.name for p in folder.iterdir()) == ["01_Lebenslauf.pdf", "Anschreiben.pdf", "Bewerbung_Maria.pdf", "letter.txt"]
+    assert sorted(path.name for path in folder.iterdir()) == ["01_Lebenslauf.pdf", "Anschreiben.pdf", "Bewerbung_Maria.pdf", "letter.txt"]
     assert (folder / "letter.txt").read_text(encoding="utf-8").startswith("Betreff: Bewerbung um einen Ausbildungsplatz zur Pflegefachfrau")
     assert history.entries["test-maria:r1"]["status"] == "new"
 
@@ -134,7 +134,7 @@ def test_done_marks_the_employer_taken_without_counting_as_an_email(prepared):
     status = portal.mark_done(make_candidate(), "r1", history, link, now=now)
     assert status["state"] == "portal" and status["recipient"] == "@karriere.klinik-muster.de"
     assert history.entries["test-maria:r1"]["status"] == "applied"
-    assert auto.sent_today(make_candidate(), TODAY) == 0
+    assert offer_choice.sent_today(make_candidate(), TODAY) == 0
     known = reply_applications(make_candidate())
     assert match_application("bewerbung@klinik-muster.de", "Ihre Bewerbung", "maria@example.org", known) == (True, known[0])
 
@@ -150,7 +150,7 @@ def test_email_found_behind_the_captcha_sends_the_offer_by_email(prepared):
     assert "\nSehr geehrter Herr Köhn,\n" in letter and "Damen und Herren" not in letter
     assert (folder.parent / "letter.txt").read_text(encoding="utf-8").strip() == letter
     assert history.entries["test-maria:r1"]["email"] == "personal@klinik.de"
-    assert auto.pick_offers(history, make_candidate(), SETTINGS, TODAY)[0]["refnr"] == "r1"
+    assert offer_choice.pick_offers(history, make_candidate(), SETTINGS, TODAY)[0]["refnr"] == "r1"
 
 
 def test_done_needs_a_prepared_application(tmp_path):
@@ -172,4 +172,4 @@ def test_a_new_letter_is_written_from_the_ad_of_today(prepared):
     portal.prepare(make_candidate(), history.entries["test-maria:r1"], Jobs(), new_letter=True)
     assert "old ad" not in (parent / "offer.md").read_text(encoding="utf-8")
     assert "old letter" not in (parent / "letter.txt").read_text(encoding="utf-8")
-    assert [p.read_text(encoding="utf-8") for p in parent.glob("letter.txt.old-*")] == ["an old letter"]
+    assert [path.read_text(encoding="utf-8") for path in parent.glob("letter.txt.old-*")] == ["an old letter"]

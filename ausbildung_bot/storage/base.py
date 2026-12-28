@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Protocol
 
 from ..config import ROOT, Candidate, load_candidates
-from ..history import History
+from .history import History
 
 
 class Storage(Protocol):
@@ -56,7 +56,7 @@ class FolderLayout:
         return self.letters_dir / candidate_id / refnr
 
     def application_folders(self, candidate_id: str) -> list[Path]:
-        return sorted(p for p in (self.letters_dir / candidate_id).glob("*") if p.is_dir())
+        return sorted(path for path in (self.letters_dir / candidate_id).glob("*") if path.is_dir())
 
     def close(self) -> None:
         pass

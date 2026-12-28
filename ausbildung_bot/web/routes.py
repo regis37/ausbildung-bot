@@ -45,10 +45,10 @@ def login_form(request: Request):
 @router.post("/login")
 def login(request: Request, email: str = Form(""), password: str = Form("")):
     if not login_limiter.allow(auth.client_key(request)):
-        return page(request, "login.html", error="trop de tentatives, réessaie dans 15 minutes")
+        return page(request, "login.html", error="too many attempts, try again in 15 minutes")
     user = auth.users().authenticate(email, password)
     if user is None or user.status == "disabled":
-        return page(request, "login.html", error="adresse mail inconnue ou mot de passe incorrect")
+        return page(request, "login.html", error="unknown e-mail address or wrong password")
     audit.record(auth.connection(), user.id, "login")
     response = RedirectResponse("/" if user.active else "/pending", status_code=303)
     auth.start_session(response, user)
@@ -63,7 +63,7 @@ def signup_form(request: Request):
 @router.post("/signup")
 def signup(request: Request, email: str = Form(""), name: str = Form(""), password: str = Form("")):
     if not signup_limiter.allow(auth.client_key(request)):
-        return page(request, "signup.html", errors=["trop de tentatives, réessaie dans 15 minutes"], email=email, name=name)
+        return page(request, "signup.html", errors=["too many attempts, try again in 15 minutes"], email=email, name=name)
     errors = validate_signup(email, name, password)
     if errors:
         return page(request, "signup.html", errors=errors, email=email, name=name)
@@ -100,16 +100,19 @@ def dashboard(request: Request, user: User = Depends(auth.require_user)):
     access = auth.access()
     ownerships, names = access.ownerships(), auth.users().names()
     candidates = access.visible(user, store.candidates())
-    summaries = [candidate_summary(store, c, ownerships.get(c.id), names) for c in candidates]
+    summaries = [candidate_summary(store, candidate, ownerships.get(candidate.id), names) for candidate in candidates]
     from ..services import profiles
     from ..services.secrets import has_password
     missing = {
-        c.id: [READINESS_LABELS.get(item, item) for item, ok in profiles.readiness(store, c.id, c.profile, has_password(store, c.id)).items() if not ok]
-        for c in candidates
+        candidate.id: [
+            READINESS_LABELS.get(item, item)
+            for item, ok in profiles.readiness(store, candidate.id, candidate.profile, has_password(store, candidate.id)).items() if not ok
+        ]
+        for candidate in candidates
     }
     for summary in summaries:
         summary["missing"] = missing[summary["candidate"].id]
-    feed = activity(store, {c.id: c.name for c in candidates}, {c.id for c in candidates})
+    feed = activity(store, {candidate.id: candidate.name for candidate in candidates}, {candidate.id for candidate in candidates})
     return page(request, "dashboard.html", nav="home", summaries=summaries, run=run_status(store), todos=todos(summaries, missing, i18n.translator(getattr(request.state, "lang", i18n.DEFAULT))), activity=feed)
 
 
@@ -120,7 +123,7 @@ def candidate(request: Request, candidate_id: str, notice: str = "", doc_error: 
     from ..services.secrets import MailSecrets, has_password
 
     store = storage.current()
-    found = next((c for c in store.candidates() if c.id == candidate_id), None)
+    found = next((candidate for candidate in store.candidates() if candidate.id == candidate_id), None)
     if found is None or not auth.access().can_access(user, candidate_id):
         raise HTTPException(404)
     names = auth.users().names()
@@ -130,7 +133,10 @@ def candidate(request: Request, candidate_id: str, notice: str = "", doc_error: 
     folder = profiles.documents_dir(store, candidate_id)
     priority = PriorityList(store).for_candidate(candidate_id)
     address = ((found.mailbox or {}).get("address") or "").strip().lower()
-    shared_with = [c.name for c in store.candidates() if c.id != candidate_id and address and ((c.mailbox or {}).get("address") or "").strip().lower() == address]
+    shared_with = [
+        other.name for other in store.candidates()
+        if other.id != candidate_id and address and ((other.mailbox or {}).get("address") or "").strip().lower() == address
+    ]
     if tab not in ("priority", "applications", "replies", "documents"):
         tab = "documents" if doc_error else ("priority" if priority else "applications")
     return page(
@@ -146,10 +152,10 @@ def candidate(request: Request, candidate_id: str, notice: str = "", doc_error: 
 def admin(request: Request, user: User = Depends(auth.require_admin)):
     users = auth.users()
     everyone = users.all()
-    names = {u.id: u.name for u in everyone}
+    names = {user.id: user.name for user in everyone}
     ownerships = auth.access().ownerships()
-    candidates = [(c, ownerships.get(c.id)) for c in storage.current().candidates()]
-    events = [(e, names.get(e.actor_id, "")) for e in audit.recent(auth.connection())]
+    candidates = [(candidate, ownerships.get(candidate.id)) for candidate in storage.current().candidates()]
+    events = [(event, names.get(event.actor_id, "")) for event in audit.recent(auth.connection())]
     return page(request, "admin.html", nav="admin", everyone=everyone, candidates=candidates, names=names, events=events)
 
 
@@ -180,7 +186,7 @@ def set_see_all(request: Request, user_id: int, see_all: str = Form("0"), csrf: 
 @router.post("/admin/candidates/{candidate_id}/owner")
 def set_owner(request: Request, candidate_id: str, owner_id: str = Form(""), csrf: str = Form(""), user: User = Depends(auth.require_admin)):
     auth.check_csrf(request, csrf)
-    if candidate_id not in {c.id for c in storage.current().candidates()}:
+    if candidate_id not in {candidate.id for candidate in storage.current().candidates()}:
         raise HTTPException(404)
     owner = auth.users().by_id(int(owner_id)) if owner_id.isdigit() else None
     if owner_id and owner is None:

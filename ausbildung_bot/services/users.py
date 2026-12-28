@@ -6,6 +6,8 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from ..core.messages import Message
+
 ROLES = ("admin", "member")
 STATUSES = ("pending", "active", "disabled")
 EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[a-z]{2,}", re.IGNORECASE)
@@ -62,11 +64,11 @@ DUMMY_HASH = hash_password("timing-equalizer")
 def validate_signup(email: str, name: str, password: str) -> list[str]:
     errors = []
     if not EMAIL.fullmatch(email.strip()) or len(email) > MAX_FIELD_LENGTH:
-        errors.append("adresse mail invalide")
+        errors.append("invalid e-mail address")
     if not name.strip() or len(name) > MAX_FIELD_LENGTH:
-        errors.append("le nom est obligatoire")
+        errors.append("name is required")
     if len(password) < MIN_PASSWORD_LENGTH:
-        errors.append(f"le mot de passe doit faire au moins {MIN_PASSWORD_LENGTH} caractères")
+        errors.append(Message("the password must have at least {count} characters", count=MIN_PASSWORD_LENGTH))
     return errors
 
 
@@ -88,7 +90,7 @@ class Users:
     def create(self, email: str, name: str, password: str, role: str = "member", status: str = "pending") -> User:
         email = email.strip().lower()
         if self.by_email(email):
-            raise ValueError("un compte existe déjà avec cette adresse mail")
+            raise ValueError("an account with this e-mail address already exists")
         with self.connection:
             cursor = self.connection.execute(
                 "INSERT INTO users (email, name, password_hash, role, status, created_at) VALUES (?, ?, ?, ?, ?, ?)",

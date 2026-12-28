@@ -5,7 +5,7 @@ from pathlib import Path
 
 from cryptography.fernet import Fernet, InvalidToken
 
-from ..mail import load_env, password_key
+from ..integrations.mail import load_env, password_key
 from ..storage import SqliteStorage, current
 
 KEY_FILE_VARIABLE = "AUSBILDUNG_BOT_KEY_FILE"

@@ -3,7 +3,7 @@ import yaml
 from fastapi.testclient import TestClient
 
 from ausbildung_bot import storage
-from ausbildung_bot.mail import password_key
+from ausbildung_bot.integrations.mail import password_key
 from ausbildung_bot.services import profiles
 from ausbildung_bot.services.access import Access
 from ausbildung_bot.services.secrets import KEY_FILE_VARIABLE, MailSecrets, MissingKey, runtime_env
@@ -20,7 +20,7 @@ def setup(temporary_storage, tmp_path, monkeypatch):
     if not isinstance(temporary_storage, storage.SqliteStorage):
         pytest.skip("the web app needs SQLite")
     monkeypatch.delenv(KEY_FILE_VARIABLE, raising=False)
-    monkeypatch.setattr("ausbildung_bot.mail.ENV_FILE", tmp_path / ".env")
+    monkeypatch.setattr("ausbildung_bot.integrations.mail.ENV_FILE", tmp_path / ".env")
     login_limiter.hits.clear()
     candidate_routes.connection_limiter.hits.clear()
     users = Users(temporary_storage.connection)
@@ -53,7 +53,7 @@ def test_member_creates_and_owns_a_candidate(setup):
     me = users.by_email("member@example.org")
     assert ownership.owner_id == me.id and ownership.created_by == me.id
     page = member.get("/candidates/doe-jane").text
-    assert "application<span class=\"visually-hidden\"> : manquant" in page and "créée par member" in page
+    assert "App password<span class=\"visually-hidden\">: missing" in page and "created by member" in page
     assert create(member, csrf).headers["location"] == "/candidates/doe-jane?notice=already_created"
 
 
@@ -62,7 +62,7 @@ def test_invalid_forms_and_csrf(setup):
     member, csrf = login(app, users, "member@example.org")
     assert create(member, "forged").status_code == 403
     page = create(member, csrf, domain="space", mailbox_address="nope", earliest_start="tomorrow").text
-    assert "choisis un domaine" in page and "adresse de la boîte mail invalide" in page and "date de début invalide" in page
+    assert "choose a field" in page and "invalid mailbox address" in page and "invalid start date" in page
     assert not (store.candidates_dir / "doe-jane.yaml").exists()
 
 
@@ -100,7 +100,7 @@ def test_password_is_encrypted_and_used_by_the_bot(setup):
     assert "abcdefghijklmnop" not in token
     assert runtime_env()[password_key("doe-jane")] == "abcdefghijklmnop"
     page = member.get("/candidates/doe-jane").text
-    assert "abcdefghijklmnop" not in page and "chiffré, jamais réaffiché" in page
+    assert "abcdefghijklmnop" not in page and "encrypted, never shown" in page
     (store.data_dir / "master.key").unlink()
     with pytest.raises(MissingKey):
         MailSecrets(store).password("doe-jane")
@@ -127,7 +127,7 @@ def test_auto_apply_needs_everything_ready(setup, monkeypatch):
     assert calls == [("gmail", "jane@gmail.com", "abcdefghijklmnop")]
     member.post("/candidates/doe-jane/auto", data={"enabled": "1", "csrf": csrf})
     assert yaml.safe_load((store.candidates_dir / "doe-jane.yaml").read_text(encoding="utf-8"))["auto_apply"] is True
-    assert [c.id for c in store.candidates() if c.profile.get("auto_apply")] == ["doe-jane"]
+    assert [candidate.id for candidate in store.candidates() if candidate.profile.get("auto_apply")] == ["doe-jane"]
 
 
 def test_auto_apply_stays_off_after_a_failed_mail_test(setup, monkeypatch):
@@ -182,8 +182,9 @@ def test_import_mail_passwords_from_env(setup, tmp_path, monkeypatch, capsys):
     profiles.save_profile(store, "doe-jane", {"name": "Jane Doe", "domain": "nursing"})
     (tmp_path / ".env").write_text("MAIL_PASSWORD_DOE_JANE=abcdefghijklmnop\n", encoding="utf-8")
     from argparse import Namespace
+
     from ausbildung_bot.__main__ import run_import_mail_passwords
-    monkeypatch.setattr("ausbildung_bot.auto.LOG_FILE", tmp_path / "auto.log")
+    monkeypatch.setattr("ausbildung_bot.worker.run_log.LOG_FILE", tmp_path / "auto.log")
     assert run_import_mail_passwords(Namespace()) == 0
     assert MailSecrets(store).password("doe-jane") == "abcdefghijklmnop"
 
@@ -195,14 +196,14 @@ def test_sending_the_creation_form_twice_opens_the_existing_profile(setup):
     again = create(member, csrf)
     assert again.status_code == 303 and again.headers["location"] == "/candidates/doe-jane?notice=already_created"
     stranger, other_csrf = login(app, users, "stranger@example.org")
-    assert "existe déjà" in create(stranger, other_csrf).text
+    assert "already exists" in create(stranger, other_csrf).text
 
 
 def test_start_date_in_the_past_is_refused(setup):
     from datetime import date
     app, users, store = setup
     member, csrf = login(app, users, "member@example.org")
-    assert "doit être dans le futur" in create(member, csrf, earliest_start=date.today().isoformat()).text
+    assert "must be in the future" in create(member, csrf, earliest_start=date.today().isoformat()).text
 
 
 def test_shared_mailbox_is_shown(setup):
@@ -211,4 +212,4 @@ def test_shared_mailbox_is_shown(setup):
     create(member, csrf, mailbox_address="team@gmail.com")
     create(member, csrf, first_name="Nora", last_name="Neu", mailbox_address="Team@gmail.com")
     page = member.get("/candidates/doe-jane").text
-    assert "Boîte partagée" in page and "Nora Neu" in page
+    assert "Shared mailbox" in page and "Nora Neu" in page

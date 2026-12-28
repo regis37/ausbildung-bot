@@ -7,12 +7,12 @@ from email import policy
 from email.utils import parseaddr, parsedate_to_datetime
 from pathlib import Path
 
-from . import storage
-from .config import Candidate
-from .mail import IMAP_HOSTS
-from .reply_kinds import classify, classify_long, is_automatic_header
+from .. import storage
+from ..config import Candidate
+from ..core.reply_kinds import classify, classify_long, is_automatic_header
+from ..integrations.mail import IMAP_HOSTS
 
-APPLIED_STATES = ("sent", "drafted", "eml", "portal")
+APPLIED_STATES = ("sent", "sending", "drafted", "eml", "portal")  # "sending": interrupted, the mail may have left
 FREE_MAIL_DOMAINS = {
     "gmail.com", "googlemail.com", "yahoo.com", "yahoo.de", "yahoo.fr", "web.de", "gmx.de", "gmx.net", "t-online.de",
     "outlook.com", "outlook.de", "hotmail.com", "hotmail.de", "live.de", "freenet.de", "aol.com", "icloud.com", "mail.de",
@@ -156,7 +156,7 @@ def fetch_replies(candidate: Candidate, password: str, known: list[Application],
     address, host = mailbox.get("address", ""), IMAP_HOSTS.get(mailbox.get("provider") or "")
     if not known or not address or not host:
         return []
-    first = min((a.applied[:10] for a in known if a.applied), default=today.isoformat())
+    first = min((application.applied[:10] for application in known if application.applied), default=today.isoformat())
     since = max(date.fromisoformat(first), today - timedelta(days=MAX_LOOKBACK_DAYS))
     connection = imaplib.IMAP4_SSL(host)
     replies = []
@@ -269,7 +269,7 @@ def read_texts(candidate: Candidate, password: str, wanted: list[tuple[str, str,
 def record_reply(candidate_id: str, reply: Reply) -> None:
     if reply.application is None:
         return
-    from .services.reply_log import status_values
+    from .reply_log import status_values
 
     store = storage.current()
     refnr = reply.application.folder.name

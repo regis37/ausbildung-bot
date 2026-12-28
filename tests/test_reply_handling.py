@@ -1,15 +1,14 @@
 import email
-from datetime import date
 from email import policy
 
 import pytest
-
-from ausbildung_bot import auto, storage
-from ausbildung_bot.reply_kinds import classify, is_automatic_header
-from ausbildung_bot.replies import Application, Reply, _snippet
-from ausbildung_bot.services.reply_log import ReplyLog
-
 from test_auto import TODAY, make_candidate
+
+from ausbildung_bot import storage
+from ausbildung_bot.core.reply_kinds import classify, is_automatic_header
+from ausbildung_bot.services.replies import Application, Reply, _snippet
+from ausbildung_bot.services.reply_log import ReplyLog
+from ausbildung_bot.worker import reply_check, run_log, run_settings
 
 RAW = b"From: personal@klinik.de\r\nTo: maria@example.org\r\nSubject: Einladung\r\nMessage-ID: <m1@klinik.de>\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nGuten Tag, wir laden Sie zu einem Videogespraech ein.\r\n"
 
@@ -155,16 +154,16 @@ def replies_setup(temporary_storage, tmp_path, monkeypatch):
             raise OSError("network down")
         sent.append(message)
 
-    monkeypatch.setattr(auto, "fetch_replies", lambda *args, **kwargs: [reply])
-    monkeypatch.setattr(auto, "sync_sent_drafts", lambda *args: [])
-    monkeypatch.setattr(auto, "send_message", send)
-    monkeypatch.setattr(auto, "LOG_FILE", tmp_path / "auto.log")
+    monkeypatch.setattr(reply_check, "fetch_replies", lambda *args, **kwargs: [reply])
+    monkeypatch.setattr(reply_check, "sync_sent_drafts", lambda *args: [])
+    monkeypatch.setattr(reply_check, "send_message", send)
+    monkeypatch.setattr(run_log, "LOG_FILE", tmp_path / "auto.log")
     candidate = make_candidate(forward_to="family@example.org")
     return temporary_storage, candidate, reply, sent, failures
 
 
 def run(candidate):
-    auto.check_replies([candidate], auto.DEFAULTS, {"MAIL_PASSWORD_TEST_MARIA": "x", "ALERT_TO": "me@example.org"}, TODAY)
+    reply_check.check_replies([candidate], run_settings.DEFAULTS, {"MAIL_PASSWORD_TEST_MARIA": "x", "ALERT_TO": "me@example.org"}, TODAY)
 
 
 def test_reply_is_forwarded_once_with_the_original_attached(replies_setup):
@@ -193,15 +192,15 @@ def test_failed_notification_is_retried_without_forwarding_twice(replies_setup):
             raise OSError("network down")
         sent.append(message)
 
-    auto.send_message, original = notification_fails_once, auto.send_message
+    reply_check.send_message, original = notification_fails_once, reply_check.send_message
     try:
         run(candidate)
-        assert [m["To"] for m in sent] == ["family@example.org"] and store.seen_replies("test-maria") == set()
+        assert [message["To"] for message in sent] == ["family@example.org"] and store.seen_replies("test-maria") == set()
         run(candidate)
-        assert [m["To"] for m in sent] == ["family@example.org", "me@example.org"]
+        assert [message["To"] for message in sent] == ["family@example.org", "me@example.org"]
         assert store.seen_replies("test-maria") == {"<m1@klinik.de>"}
     finally:
-        auto.send_message = original
+        reply_check.send_message = original
 
 
 def test_out_of_office_is_neither_forwarded_nor_notified(replies_setup):
@@ -228,8 +227,8 @@ def test_a_rejection_after_an_acknowledgement_wins_but_a_manual_outcome_stays(re
 
 def test_no_separate_notification_when_the_forward_goes_to_the_alert_address(replies_setup):
     store, candidate, reply, sent, failures = replies_setup
-    auto.check_replies([make_candidate(forward_to="Me@Example.org")], auto.DEFAULTS, {"MAIL_PASSWORD_TEST_MARIA": "x", "ALERT_TO": "me@example.org"}, TODAY)
-    assert [m["To"] for m in sent] == ["Me@Example.org"]
+    reply_check.check_replies([make_candidate(forward_to="Me@Example.org")], run_settings.DEFAULTS, {"MAIL_PASSWORD_TEST_MARIA": "x", "ALERT_TO": "me@example.org"}, TODAY)
+    assert [message["To"] for message in sent] == ["Me@Example.org"]
     logged = ReplyLog(store).for_candidate("test-maria")[0]
     assert logged.forwarded_at and logged.notified_at
     assert store.seen_replies("test-maria") == {"<m1@klinik.de>"}
@@ -244,7 +243,8 @@ def test_acknowledgement_is_logged_but_not_forwarded(replies_setup):
 
 
 def test_reply_is_matched_by_the_id_of_the_mail_it_answers(tmp_path):
-    from ausbildung_bot.replies import Application as Sent, by_reference, match_application, sent_message_id
+    from ausbildung_bot.services.replies import Application as Sent
+    from ausbildung_bot.services.replies import by_reference, match_application, sent_message_id
     folder = tmp_path / "r1"
     folder.mkdir()
     (folder / "sent.eml").write_bytes(b"From: maria@example.org\r\nMessage-ID: <abc.123@example.org>\r\nSubject: Bewerbung\r\n\r\nbody Message-ID: <wrong@x>\r\n")
@@ -257,7 +257,7 @@ def test_reply_is_matched_by_the_id_of_the_mail_it_answers(tmp_path):
 
 
 def test_shared_mailbox_keeps_only_replies_that_name_the_candidate():
-    from ausbildung_bot.replies import names_candidate
+    from ausbildung_bot.services.replies import names_candidate
     maria = make_candidate()
     assert names_candidate(maria, "Sehr geehrte Frau Test, vielen Dank für Ihre Bewerbung")
     assert not names_candidate(maria, "Sehr geehrte Frau Nkouami, vielen Dank für Ihre Bewerbung")

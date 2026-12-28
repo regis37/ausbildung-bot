@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from .. import storage
+from ..core.messages import Message
 from ..services import audit
 from ..services import settings as app_settings
 from ..services.users import User
@@ -10,6 +11,15 @@ from .routes import page
 
 router = APIRouter()
 PAUSE_NOTE_MAX = 200
+PAUSED_BY = "paused by {name}"
+
+
+def pause_note(note: str | None) -> str | None:
+    """The stored note, translatable when nobody gave a reason ("pause par" was stored until 2026-12-28)."""
+    for name in auth.users().names().values():
+        if note in (PAUSED_BY.format(name=name), f"pause par {name}"):
+            return Message(PAUSED_BY, name=name)
+    return note
 
 
 def settings_page(request: Request, errors: list[str] = (), notice: str = "", status_code: int = 200) -> HTMLResponse:
@@ -19,11 +29,11 @@ def settings_page(request: Request, errors: list[str] = (), notice: str = "", st
     changed = app_settings.overrides(connection)
     current = app_settings.effective(connection)
     rows = [
-        {"setting": s, "value": current.get(s.key), "file_value": file_values.get(s.key, s.default), "changed": s.key in changed}
-        for s in app_settings.SETTINGS
+        {"setting": setting, "value": current.get(setting.key), "file_value": file_values.get(setting.key, setting.default), "changed": setting.key in changed}
+        for setting in app_settings.SETTINGS
     ]
     response = page(request, "settings.html", nav="settings", rows=rows, errors=list(errors), notice=notice,
-                    paused=store.is_paused(), paused_note=store.pause_note(), max_per_run=current.get("max_per_run"))
+                    paused=store.is_paused(), paused_note=pause_note(store.pause_note()), max_per_run=current.get("max_per_run"))
     response.status_code = status_code
     return response
 
@@ -46,7 +56,10 @@ async def save_settings(request: Request, user: User = Depends(auth.require_admi
         try:
             value = app_settings.validate(setting.key, raw)
         except ValueError:
-            errors.append(f"{setting.label} : un nombre entre {setting.minimum} et {setting.maximum}")
+            errors.append(Message(
+                "{setting}: a number between {minimum} and {maximum}",
+                setting=Message(setting.label), minimum=setting.minimum, maximum=setting.maximum,
+            ))
             continue
         # The same value as in the file is not an override: keeping it out lets a later file change apply.
         new_values[setting.key] = None if value == file_values.get(setting.key, setting.default) else value
@@ -64,7 +77,7 @@ async def save_settings(request: Request, user: User = Depends(auth.require_admi
 @router.post("/admin/settings/pause")
 def pause_sending(request: Request, note: str = Form(""), csrf: str = Form(""), user: User = Depends(auth.require_admin)):
     auth.check_csrf(request, csrf)
-    note = " ".join(note.split())[:PAUSE_NOTE_MAX] or f"pause par {user.name}"
+    note = " ".join(note.split())[:PAUSE_NOTE_MAX] or PAUSED_BY.format(name=user.name)
     storage.current().pause(note)
     audit.record(auth.connection(), user.id, "sending_paused", "", note)
     return RedirectResponse("/admin/settings?notice=paused", status_code=303)

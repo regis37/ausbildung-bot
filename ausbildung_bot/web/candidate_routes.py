@@ -4,13 +4,14 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from .. import storage
-from ..candidates import FEDERAL_STATES, LANGUAGE_LEVELS, MAIL_PROVIDERS
 from ..config import load_domains
-from ..mail import check_login
-from ..reply_kinds import OUTCOMES
-from ..services import audit
-from ..services import profiles
+from ..core.reply_kinds import OUTCOMES
+from ..integrations.mail import check_login
+from ..services import audit, profiles
+from ..services.candidates import FEDERAL_STATES, LANGUAGE_LEVELS, MAIL_PROVIDERS
+from ..services.priority import is_priority_folder
 from ..services.secrets import MailSecrets, MissingKey, has_password
+from ..services.sent import answer_wait, settle_interrupted
 from ..services.users import User
 from . import auth
 from .routes import page
@@ -37,8 +38,8 @@ async def read_form(request: Request) -> tuple[profiles.ProfileForm, str]:
     values = {name: str(data.get(name, ""))[:2000] for name in FORM_FIELDS}
     form = profiles.ProfileForm(
         **values,
-        preferred_regions=tuple(str(v) for v in data.getlist("preferred_regions")),
-        excluded_regions=tuple(str(v) for v in data.getlist("excluded_regions")),
+        preferred_regions=tuple(str(region) for region in data.getlist("preferred_regions")),
+        excluded_regions=tuple(str(region) for region in data.getlist("excluded_regions")),
     )
     return form, str(data.get("csrf", ""))
 
@@ -47,8 +48,8 @@ def form_page(request: Request, form: profiles.ProfileForm, errors: list[str], c
     domains = load_domains()
     return page(
         request, "candidate_form.html", nav="home", form=form, errors=errors, candidate_id=candidate_id,
-        domains=[(key, DOMAIN_LABELS.get(key, d.label)) for key, d in domains.items()], levels=LANGUAGE_LEVELS,
-        providers=[p for p in MAIL_PROVIDERS if p != "other"], states=FEDERAL_STATES,
+        domains=[(key, DOMAIN_LABELS.get(key, domain.label)) for key, domain in domains.items()], levels=LANGUAGE_LEVELS,
+        providers=[provider for provider in MAIL_PROVIDERS if provider != "other"], states=FEDERAL_STATES,
     )
 
 
@@ -69,7 +70,7 @@ async def create_candidate(request: Request, user: User = Depends(auth.require_u
         try:
             candidate_id = profiles.create_profile(store(), form)
         except ValueError as error:
-            errors = [str(error)]
+            errors = [error.args[0]]  # not str(error): it would lose the Message
     if errors:
         return form_page(request, form, errors)
     auth.access().set_owner(candidate_id, user.id, user)
@@ -177,6 +178,25 @@ def set_outcome(request: Request, candidate_id: str, refnr: str, outcome: str = 
     store().update_status(candidate_id, refnr, outcome=outcome or None, outcome_by=user.name)
     audit.record(auth.connection(), user.id, "outcome_set", candidate_id, f"{refnr}: {outcome or 'none'}")
     return RedirectResponse(f"/candidates/{candidate_id}?tab=applications", status_code=303)
+
+
+@router.post("/candidates/{candidate_id}/applications/{refnr}/interrupted")
+def settle_send(request: Request, candidate_id: str, refnr: str, mail_left: str = Form(""), csrf: str = Form(""), user: User = Depends(auth.require_user)):
+    accessible(user, candidate_id)
+    auth.check_csrf(request, csrf)
+    candidate = next(candidate for candidate in store().candidates() if candidate.id == candidate_id)
+    status = store().status(candidate_id, refnr)
+    if mail_left not in ("yes", "no") or not status or is_priority_folder(refnr):
+        raise HTTPException(400)
+    if status.get("state") != "sending":
+        notice = "send_answered"  # a second click, or somebody else was faster
+    elif answer_wait(status):
+        notice = "send_waiting"
+    else:
+        notice = "send_confirmed" if mail_left == "yes" else "send_again"
+        settle_interrupted(candidate, refnr, mail_left == "yes", user.name)
+        audit.record(auth.connection(), user.id, "interrupted_send_settled", candidate_id, f"{refnr}: {'sent' if mail_left == 'yes' else 'not sent'}")
+    return RedirectResponse(f"/candidates/{candidate_id}?tab=applications&notice={notice}", status_code=303)
 
 
 @router.post("/candidates/{candidate_id}/delete")

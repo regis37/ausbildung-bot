@@ -2,8 +2,8 @@ from datetime import date
 
 import yaml
 
-from ausbildung_bot.candidates import NewCandidate, create_candidate, make_candidate_id, validate
 from ausbildung_bot.config import Domain, _parse_candidate
+from ausbildung_bot.services.candidates import NewCandidate, create_candidate, make_candidate_id, validate
 
 
 def make_new(**overrides) -> NewCandidate:
@@ -35,7 +35,7 @@ def test_create_candidate_writes_loadable_profile(tmp_path):
     assert profile.name == "muster-anna-lena.yaml"
     domains = {"nursing": Domain("nursing", "Nursing", ["Pflegefachfrau"], ["Pflegefachmann/-frau"])}
     loaded = _parse_candidate(profile, domains)
-    assert [s.query for s in loaded.searches] == ["Pflegefachfrau"]
+    assert [search.query for search in loaded.searches] == ["Pflegefachfrau"]
     assert loaded.occupation_patterns == ["Pflegefachmann/-frau"]
     assert loaded.id == "muster-anna-lena"
     assert loaded.german_level == "B2"
@@ -50,7 +50,7 @@ def test_extra_occupations_add_to_the_domain_for_one_candidate(tmp_path):
     profile.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
     domains = {"nursing": Domain("nursing", "Nursing", ["Pflegefachfrau"], ["Pflegefachmann/-frau"])}
     loaded = _parse_candidate(profile, domains)
-    assert [s.query for s in loaded.searches] == ["Pflegefachfrau", "Altenpflegehelfer"]
+    assert [search.query for search in loaded.searches] == ["Pflegefachfrau", "Altenpflegehelfer"]
     assert loaded.occupation_patterns == ["Pflegefachmann/-frau", "Altenpflegehelfer/in"]
     assert domains["nursing"].occupation_patterns == ["Pflegefachmann/-frau"]
 

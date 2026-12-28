@@ -2,8 +2,8 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 
-from .api import Job
-from .config import Candidate
+from ..config import Candidate
+from .jobs import Job
 
 IGNORED_EMAIL_DOMAINS = ("arbeitsagentur.de", "jobcenter-ge.de", "example.com")
 IGNORED_EMAIL_LOCAL_PARTS = r"(no-?reply|do-?not-?reply|datenschutz|privacy|dsb|webmaster|newsletter)"
@@ -34,7 +34,7 @@ def extract_emails(text: str) -> list[str]:
 
 
 def contact_email(emails: list[str]) -> str | None:
-    return next((e for e in emails if not re.match(IGNORED_EMAIL_LOCAL_PARTS, e.split("@")[0])), None)
+    return next((email for email in emails if not re.match(IGNORED_EMAIL_LOCAL_PARTS, email.split("@")[0])), None)
 
 
 def normalize_region(value: str) -> str:
@@ -46,7 +46,7 @@ def normalize_region(value: str) -> str:
 
 def _region_in(region: str, regions) -> bool:
     key = normalize_region(region)
-    return bool(key) and any(normalize_region(r) == key for r in regions)
+    return bool(key) and any(normalize_region(region) == key for region in regions)
 
 
 def _months_between(start: date, end: date) -> float:
@@ -66,7 +66,7 @@ def _apply_keywords(rules: dict, text: str, reasons: list[str]) -> int:
     return total
 
 
-def score_job(job: Job, candidate: Candidate, rules: dict, today: date | None = None) -> ScoredJob:
+def score_job(job: Job, candidate: Candidate, rules: dict, today: date | None = None) -> ScoredJob:  # noqa: C901 - one branch per scoring rule
     today = today or date.today()
     text = " ".join([job.title, job.occupation, job.employer, job.description])
     reasons: list[str] = []
@@ -124,7 +124,7 @@ def score_job(job: Job, candidate: Candidate, rules: dict, today: date | None = 
         score += region_bonus
         reasons.append(f"+{region_bonus} region {job.region}")
     penalty = region_rules.get("big_city_penalty", -5)
-    if penalty and job.city and any(job.city.lower().startswith(c.lower()) for c in region_rules.get("big_cities", [])):
+    if penalty and job.city and any(job.city.lower().startswith(big_city.lower()) for big_city in region_rules.get("big_cities", [])):
         score += penalty
         reasons.append(f"{penalty} big city {job.city}")
 

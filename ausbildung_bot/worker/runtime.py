@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Callable
 
-from .config import DATA_DIR
+from ..config import DATA_DIR
 
 LOCK_FILE = DATA_DIR / "auto.lock"
 STALE_LOCK_SECONDS = 2 * 3600

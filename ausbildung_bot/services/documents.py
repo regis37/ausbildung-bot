@@ -3,7 +3,7 @@ import string
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..applications import safe_name
+from .applications import safe_name
 
 MAX_BYTES = 10 * 1024 * 1024
 DOCUMENT = re.compile(r"^(\d+)([a-z]?)[_\- ](.+)\.pdf$", re.IGNORECASE)
@@ -29,7 +29,8 @@ def parse(name: str) -> Document | None:
 
 
 def groups(folder: Path) -> list[list[Document]]:
-    found = sorted((d for d in (parse(p.name) for p in folder.glob("*.pdf")) if d), key=lambda d: (d.number, d.letter, d.name))
+    parsed = (parse(path.name) for path in folder.glob("*.pdf"))
+    found = sorted((document for document in parsed if document), key=lambda document: (document.number, document.letter, document.name))
     grouped: dict[int, list[Document]] = {}
     for document in found:
         grouped.setdefault(document.number, []).append(document)
@@ -37,7 +38,7 @@ def groups(folder: Path) -> list[list[Document]]:
 
 
 def unattached(folder: Path) -> list[str]:
-    return sorted(p.name for p in folder.glob("*.pdf") if not parse(p.name))
+    return sorted(path.name for path in folder.glob("*.pdf") if not parse(path.name))
 
 
 def target_names(ordered: list[list[str]]) -> list[list[str]]:
@@ -51,15 +52,15 @@ def target_names(ordered: list[list[str]]) -> list[list[str]]:
 def clean_label(label: str) -> str:
     cleaned = safe_name(label.strip())
     if not cleaned:
-        raise DocumentError("donne un nom au document")
+        raise DocumentError("give the document a name")
     return cleaned
 
 
 def check_pdf(content: bytes) -> None:
     if len(content) > MAX_BYTES:
-        raise DocumentError("le fichier dépasse 10 Mo")
+        raise DocumentError("the file is larger than 10 MB")
     if not content.startswith(b"%PDF-"):
-        raise DocumentError("seuls les fichiers PDF peuvent être joints")
+        raise DocumentError("only PDF files can be attached")
 
 
 def _rename(folder: Path, current: list[list[Document]], wanted: list[list[str]]) -> None:
@@ -81,10 +82,10 @@ def add(folder: Path, content: bytes, label: str, translation_of: int | None = N
     label = clean_label(label)
     folder.mkdir(parents=True, exist_ok=True)
     current = groups(folder)
-    ordered = [[d.label for d in group] for group in current]
+    ordered = [[document.label for document in group] for group in current]
     if translation_of is not None:
         if not 0 <= translation_of < len(current):
-            raise DocumentError("document inconnu")
+            raise DocumentError("unknown document")
         ordered[translation_of].append(label)
         position = (translation_of, len(ordered[translation_of]) - 1)
     else:
@@ -104,7 +105,7 @@ def _find(current: list[list[Document]], name: str) -> tuple[int, int]:
         for doc_index, document in enumerate(group):
             if document.name == name:
                 return group_index, doc_index
-    raise DocumentError("document inconnu")
+    raise DocumentError("unknown document")
 
 
 def delete(folder: Path, name: str) -> None:
@@ -116,7 +117,7 @@ def delete(folder: Path, name: str) -> None:
     (folder / name).unlink()
     del current[group_index][doc_index]
     current = [group for group in current if group]
-    _arrange(folder, current, [[d.label for d in group] for group in current])
+    _arrange(folder, current, [[document.label for document in group] for group in current])
 
 
 def move(folder: Path, name: str, step: int) -> None:
@@ -126,7 +127,7 @@ def move(folder: Path, name: str, step: int) -> None:
     if not 0 <= target < len(current):
         return
     current[group_index], current[target] = current[target], current[group_index]
-    _arrange(folder, current, [[d.label for d in group] for group in current])
+    _arrange(folder, current, [[document.label for document in group] for group in current])
 
 
 def replace(folder: Path, name: str, content: bytes) -> None:
@@ -138,15 +139,15 @@ def replace(folder: Path, name: str, content: bytes) -> None:
 
 
 def photo(folder: Path) -> str | None:
-    return next((p.name for p in sorted(folder.glob("photo.*")) if p.suffix.lower() in (".jpg", ".jpeg", ".png")), None)
+    return next((path.name for path in sorted(folder.glob("photo.*")) if path.suffix.lower() in (".jpg", ".jpeg", ".png")), None)
 
 
 def set_photo(folder: Path, content: bytes) -> str:
     if len(content) > MAX_BYTES:
-        raise DocumentError("le fichier dépasse 10 Mo")
-    suffix = next((s for magic, s in PHOTO_TYPES.items() if content.startswith(magic)), None)
+        raise DocumentError("the file is larger than 10 MB")
+    suffix = next((suffix for magic, suffix in PHOTO_TYPES.items() if content.startswith(magic)), None)
     if suffix is None:
-        raise DocumentError("la photo doit être une image JPEG ou PNG")
+        raise DocumentError("the photo must be a JPEG or PNG image")
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob("photo.*"):
         old.unlink()

@@ -8,8 +8,9 @@ from pathlib import Path
 
 import yaml
 
-from ..candidates import FEDERAL_STATES, LANGUAGE_LEVELS, MAIL_PROVIDERS, NewCandidate, to_yaml_data
+from ..core.messages import Message
 from ..storage import SqliteStorage
+from .candidates import FEDERAL_STATES, LANGUAGE_LEVELS, MAIL_PROVIDERS, NewCandidate, to_yaml_data
 
 EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[a-z]{2,}", re.IGNORECASE)
 MAX_TEXT = 200
@@ -61,7 +62,7 @@ class ProfileForm:
         )
 
     def keywords(self) -> list[str]:
-        return [k.strip() for k in self.excluded_keywords.split(",") if k.strip()][:MAX_KEYWORDS]
+        return [keyword.strip() for keyword in self.excluded_keywords.split(",") if keyword.strip()][:MAX_KEYWORDS]
 
     def start_date(self) -> date | None:
         return date.fromisoformat(self.earliest_start) if self.earliest_start else None
@@ -70,33 +71,34 @@ class ProfileForm:
 def validate(form: ProfileForm, domains: list[str], creating: bool) -> list[str]:
     errors = []
     if creating and (not form.first_name.strip() or not form.last_name.strip()):
-        errors.append("le prénom et le nom sont obligatoires")
+        errors.append("first and last name are required")
     if form.domain not in domains:
-        errors.append("choisis un domaine")
+        errors.append("choose a field")
     if form.german_level not in LANGUAGE_LEVELS:
-        errors.append("choisis un niveau d'allemand")
+        errors.append("choose a German level")
     if form.status not in ("active", "inactive"):
-        errors.append("statut invalide")
+        errors.append("invalid status")
     if form.mailbox_provider and form.mailbox_provider not in MAIL_PROVIDERS:
-        errors.append("fournisseur de boîte mail inconnu")
-    for label, value in (("adresse de la boîte mail", form.mailbox_address), ("adresse de transfert", form.forward_to)):
-        if value and not EMAIL.fullmatch(value.strip()):
-            errors.append(f"{label} invalide")
+        errors.append("unknown mailbox provider")
+    if form.mailbox_address and not EMAIL.fullmatch(form.mailbox_address.strip()):
+        errors.append("invalid mailbox address")
+    if form.forward_to and not EMAIL.fullmatch(form.forward_to.strip()):
+        errors.append("invalid forward address")
     try:
         start = form.start_date()
     except ValueError:
-        errors.append("date de début invalide")
+        errors.append("invalid start date")
     else:
         if start and start <= date.today():
-            errors.append("la date de début doit être dans le futur (le visa prend environ 5 mois)")
+            errors.append("the start date must be in the future (the visa takes about 5 months)")
     for value in (form.first_name, form.last_name, form.full_name, form.phone, form.city, form.excluded_keywords):
         if len(value) > MAX_TEXT:
-            errors.append("un champ est trop long")
+            errors.append("a field is too long")
             break
     if len(form.address) > MAX_ADDRESS:
-        errors.append("l'adresse est trop longue")
+        errors.append("the address is too long")
     if any(region not in FEDERAL_STATES for region in form.preferred_regions + form.excluded_regions):
-        errors.append("Land inconnu")
+        errors.append("unknown federal state")
     return errors
 
 
@@ -175,7 +177,7 @@ def create_profile(store: SqliteStorage, form: ProfileForm) -> str:
     new = NewCandidate(form.first_name.strip(), form.last_name.strip(), form.domain, form.german_level)
     candidate_id = new.id
     if not candidate_id or profile_path(store, candidate_id).exists():
-        raise ValueError(f"une candidate avec l'identifiant '{candidate_id}' existe déjà")
+        raise ValueError(Message("a candidate with the id '{id}' already exists", id=candidate_id))
     profile = apply_form(to_yaml_data(new) | {"auto_apply": False}, form)
     save_profile(store, candidate_id, profile)
     documents_dir(store, candidate_id).mkdir(parents=True, exist_ok=True)
@@ -189,7 +191,7 @@ def set_auto_apply(store: SqliteStorage, candidate_id: str, enabled: bool) -> No
 def readiness(store: SqliteStorage, candidate_id: str, profile: dict, has_password: bool) -> dict[str, bool]:
     mailbox = profile.get("mailbox") or {}
     folder = documents_dir(store, candidate_id)
-    documents = [p for p in folder.glob("*.pdf") if NUMBERED_PDF.match(p.name)] if folder.exists() else []
+    documents = [path for path in folder.glob("*.pdf") if NUMBERED_PDF.match(path.name)] if folder.exists() else []
     return {
         "mailbox address": bool(mailbox.get("address") and mailbox.get("provider")),
         "mailbox password": has_password,

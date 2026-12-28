@@ -1,6 +1,9 @@
+import smtplib
 from email.message import EmailMessage
 
-from ausbildung_bot import mail
+import pytest
+
+from ausbildung_bot.integrations import mail
 
 
 class FakeImap:
@@ -13,7 +16,7 @@ class FakeImap:
         return "OK", [b"1"]
 
     def search(self, charset, *criteria):
-        return "OK", [b" ".join(str(i).encode() for i in self.drafts)]
+        return "OK", [b" ".join(str(number).encode() for number in self.drafts)]
 
     def fetch(self, number, query):
         subject = self.drafts[int(number)]
@@ -43,7 +46,8 @@ def test_password_key():
 def test_long_subject_with_umlauts_keeps_its_spaces(tmp_path):
     import email as email_lib
     from email import policy as email_policy
-    from ausbildung_bot.mail import build_message
+
+    from ausbildung_bot.integrations.mail import build_message
 
     subject = "Bewerbung um einen Ausbildungsplatz als Anlagenmechaniker für Sanitär-, Heizungs- und Klimatechnik ab 01.09.2027"
     body = "Sehr geehrte Damen und Herren,\n\n" + "ich möchte mich bewerben und freue mich über Ihre Antwort. " * 20 + "\n\nMit freundlichen Grüßen"
@@ -58,8 +62,10 @@ def test_long_subject_with_umlauts_keeps_its_spaces(tmp_path):
 
 def test_connect_retries_once_on_dns_error(monkeypatch):
     import socket
+
     import pytest
-    from ausbildung_bot import mail
+
+    from ausbildung_bot.integrations import mail
 
     calls = []
 
@@ -73,7 +79,7 @@ def test_connect_retries_once_on_dns_error(monkeypatch):
     assert mail._connect("smtp.example.org", 465, True, None, pause_seconds=0) == "connection"
     assert len(calls) == 2
 
-    monkeypatch.setattr(mail.smtplib, "SMTP_SSL", lambda *a, **k: (_ for _ in ()).throw(socket.gaierror(11001, "down")))
+    monkeypatch.setattr(mail.smtplib, "SMTP_SSL", lambda *args, **kwargs: (_ for _ in ()).throw(socket.gaierror(11001, "down")))
     with pytest.raises(socket.gaierror):
         mail._connect("smtp.example.org", 465, True, None, pause_seconds=0)
 
@@ -140,3 +146,53 @@ def test_forward_turns_an_html_only_reply_into_text_without_layout_images():
     assert "Hallo Mustermann," in body and "leider müssen wir Ihnen absagen & wünschen\nalles Gute." in body
     assert "width" not in body and "<p>" not in body
     assert set(files) == {"original-message.eml"}
+
+
+class FakeServer:
+    """An SMTP connection that fails where the test wants."""
+    def __init__(self, on_login=None, on_send=None, on_quit=None):
+        self.on_login, self.on_send, self.on_quit, self.sent = on_login, on_send, on_quit, []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *details):
+        if self.on_quit:
+            raise self.on_quit
+
+    def login(self, address, password):
+        if self.on_login:
+            raise self.on_login
+
+    def send_message(self, message):
+        self.sent.append(message)
+        if self.on_send:
+            raise self.on_send
+
+
+def send_through(monkeypatch, server):
+    monkeypatch.setattr(mail, "_connect", lambda *args: server)
+    mail.send_message(EmailMessage(), "gmail", "a@example.org", "x")
+
+
+@pytest.mark.parametrize("error", [TimeoutError("no answer"), smtplib.SMTPServerDisconnected("closed")])
+def test_a_connection_lost_during_the_send_leaves_the_delivery_unknown(monkeypatch, error):
+    with pytest.raises(mail.DeliveryUnknown) as raised:
+        send_through(monkeypatch, FakeServer(on_send=error))
+    assert raised.value.__cause__ is error
+
+
+@pytest.mark.parametrize("server", [
+    FakeServer(on_login=smtplib.SMTPServerDisconnected("closed")),
+    FakeServer(on_send=smtplib.SMTPDataError(550, b"spam")),
+    FakeServer(on_send=smtplib.SMTPRecipientsRefused({})),
+])
+def test_an_error_before_the_send_or_a_clear_refusal_means_not_sent(monkeypatch, server):
+    with pytest.raises(smtplib.SMTPException):
+        send_through(monkeypatch, server)
+
+
+def test_an_error_after_the_server_took_the_mail_is_ignored(monkeypatch):
+    server = FakeServer(on_quit=smtplib.SMTPResponseException(421, b"busy"))
+    send_through(monkeypatch, server)
+    assert len(server.sent) == 1

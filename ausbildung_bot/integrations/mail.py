@@ -1,13 +1,13 @@
 import email
 import html
 import imaplib
-from email import policy
-from email.header import decode_header, make_header
 import re
 import smtplib
 import socket
 import ssl
 import time
+from email import policy
+from email.header import decode_header, make_header
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
 from pathlib import Path
@@ -15,7 +15,7 @@ from pathlib import Path
 import dns.exception
 import dns.resolver
 
-from .config import ROOT
+from ..config import ROOT
 
 HEADER_POLICY = policy.default.clone(max_line_length=998)
 ENV_FILE = ROOT / ".env"
@@ -236,17 +236,37 @@ def upload_draft(message: EmailMessage, provider: str, address: str, password: s
             pass
 
 
+class DeliveryUnknown(Exception):
+    """The connection broke while the mail was being handed over: it may have left."""
+
+
 def send_message(message: EmailMessage, provider: str, address: str, password: str) -> None:
+    """DeliveryUnknown when nobody can tell whether the mail left; any other error means it did not."""
     server = SMTP_HOSTS.get(provider)
     if not server:
         raise ValueError(f"no SMTP host known for provider '{provider}'")
     host, port, implicit_tls = server
     context = ssl.create_default_context()
-    with _connect(host, port, implicit_tls, context) as smtp:
-        if not implicit_tls:
-            smtp.starttls(context=context)
-        smtp.login(address, password)
+    accepted = False
+    try:
+        with _connect(host, port, implicit_tls, context) as smtp:
+            if not implicit_tls:
+                smtp.starttls(context=context)
+            smtp.login(address, password)
+            _hand_over(smtp, message)
+            accepted = True
+    except smtplib.SMTPException:
+        if not accepted:  # an error while saying goodbye changes nothing: the server has the mail
+            raise
+
+
+def _hand_over(smtp: smtplib.SMTP, message: EmailMessage) -> None:
+    try:
         smtp.send_message(message)
+    except (smtplib.SMTPResponseException, smtplib.SMTPRecipientsRefused, smtplib.SMTPNotSupportedError):
+        raise  # the server clearly said no
+    except OSError as error:  # timeout or lost connection, SMTPServerDisconnected included
+        raise DeliveryUnknown(f"the mail may have left, check the Sent folder ({type(error).__name__}: {error})") from error
 
 
 def _connect(host: str, port: int, implicit_tls: bool, context: ssl.SSLContext, attempts: int = 2, pause_seconds: float = 10) -> smtplib.SMTP:

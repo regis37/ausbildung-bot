@@ -27,7 +27,9 @@ jobs:
           python-version: "3.10"
           cache: pip
       - name: Install packages
-        run: pip install --only-binary ":all:" -r requirements.txt
+        run: pip install --only-binary ":all:" -r requirements.txt ruff==0.17.8  # ruff: not in requirements.txt, the server does not need it
+      - name: Code checks (ruff.toml)
+        run: ruff check .
       - name: Tests
         env:
           TZ: Europe/Berlin

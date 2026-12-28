@@ -2,7 +2,7 @@ import dns.exception
 import dns.resolver
 import pytest
 
-from ausbildung_bot.mail import domain_receives_mail
+from ausbildung_bot.integrations.mail import domain_receives_mail
 
 
 class Record:

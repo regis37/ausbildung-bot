@@ -1,32 +1,32 @@
 {% extends "base.html" %}
-{% block title %}{{ _("Tableau de bord") }}{% endblock %}
+{% block title %}{{ _("Dashboard") }}{% endblock %}
 {% set sent_today = summaries | sum(attribute="today") %}
 {% block content %}
 <section class="page-head">
   <div>
-    <h1>{{ _("Tableau de bord") }}</h1>
-    <p>{{ _("Page chargée le {when}", when=run.now) }}</p>
+    <h1>{{ _("Dashboard") }}</h1>
+    <p>{{ _("Page loaded on {when}", when=run.now) }}</p>
   </div>
   <a class="btn btn-primary" href="/candidates/new">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-    {{ _("Nouvelle candidate") }}
+    {{ _("New candidate") }}
   </a>
 </section>
 
-<section class="card btn-row" aria-label="{{ _('État du bot') }}" style="gap: 12px 28px">
+<section class="card btn-row" aria-label="{{ _('Bot status') }}" style="gap: 12px 28px">
   {% if run.paused %}
-  <span class="btn-row"><span class="dot off" aria-hidden="true"></span><strong class="warn">{{ _("Envoi en pause") }}</strong></span>
+  <span class="btn-row"><span class="dot off" aria-hidden="true"></span><strong class="warn">{{ _("Sending paused") }}</strong></span>
   {% else %}
-  <span class="btn-row"><span class="dot" aria-hidden="true"></span><strong>{{ _("Envoi automatique actif") }}</strong></span>
+  <span class="btn-row"><span class="dot" aria-hidden="true"></span><strong>{{ _("Automatic sending on") }}</strong></span>
   {% endif %}
-  <span class="muted">{{ _("Aujourd'hui : {n} candidature(s) envoyée(s)", n=sent_today) }}</span>
-  <span class="muted">{{ _("Passages vers 08:30, 11:30, 15:30 et 20:00") }}</span>
-  <span class="muted">{{ _("Dernière recherche : {when}", when=_(run.last_search)) }}</span>
+  <span class="muted">{{ _("Today: {n} application(s) sent", n=sent_today) }}</span>
+  <span class="muted">{{ _("Runs around 08:30, 11:30, 15:30 and 20:00") }}</span>
+  <span class="muted">{{ _("Last search: {when}", when=_(run.last_search)) }}</span>
 </section>
 
 {% if todos %}
 <section class="section" aria-labelledby="todo-title">
-  <h2 id="todo-title">{{ _("À faire") }}</h2>
+  <h2 id="todo-title">{{ _("To do") }}</h2>
   <div class="grid-small">
     {% for item in todos %}
     <a class="card card-link" href="{{ item.href }}">
@@ -42,49 +42,49 @@
 <section class="section" aria-labelledby="cand-title">
   <h2 id="cand-title">{{ _("Candidates") }}</h2>
   {% if not summaries %}
-  <p class="muted">{{ _("Aucune candidate ne t'est encore attribuée. Demande à un administrateur.") }}</p>
+  <p class="muted">{{ _("No candidate is assigned to you yet. Ask an administrator.") }}</p>
   {% endif %}
   <div class="grid">
-  {% for s in summaries %}
+  {% for summary in summaries %}
     <article class="card" style="display: flex; flex-direction: column; gap: 14px">
       <div class="between" style="align-items: flex-start">
         <div>
-          <h3><a href="/candidates/{{ s.candidate.id }}" style="color: var(--ink); text-decoration: none">{{ s.candidate.name }}</a></h3>
-          <p class="muted small" style="margin: 2px 0 0">{{ _(s.domain) }} · {{ _("allemand {level}", level=s.candidate.german_level) }}{% if s.start %} · {{ _("début {date}", date=s.start) }}{% endif %}</p>
+          <h3><a href="/candidates/{{ summary.candidate.id }}" style="color: var(--ink); text-decoration: none">{{ summary.candidate.name }}</a></h3>
+          <p class="muted small" style="margin: 2px 0 0">{{ _(summary.domain) }} · {{ _("German {level}", level=summary.candidate.german_level) }}{% if summary.start %} · {{ _("start {date}", date=summary.start) }}{% endif %}</p>
         </div>
-        {% if s.candidate.status != "active" %}<span class="pill">{{ _("Inactive") }}</span>
-        {% elif s.auto_apply %}<span class="pill pill-ok">{{ _("Auto") }}</span>
-        {% else %}<span class="pill">{{ _("En préparation") }}</span>{% endif %}
+        {% if summary.candidate.status != "active" %}<span class="pill">{{ _("Inactive") }}</span>
+        {% elif summary.auto_apply %}<span class="pill pill-ok">{{ _("Auto") }}</span>
+        {% else %}<span class="pill">{{ _("Being set up") }}</span>{% endif %}
       </div>
-      {% if s.sent or s.auto_apply %}
+      {% if summary.sent or summary.auto_apply %}
       <div class="minis">
-        <div class="mini"><div class="value">{{ s.sent }}</div><div class="label">{{ _("envoyées") }}</div></div>
-        <div class="mini"><div class="value">{{ s.replies }}</div><div class="label">{{ _("réponses") }}</div></div>
-        <div class="mini"><div class="value">{{ s.interviews }}</div><div class="label">{{ _("entretiens") }}</div></div>
-        <div class="mini"><div class="value">{{ s.rejections }}</div><div class="label">{{ _("refus") }}</div></div>
+        <div class="mini"><div class="value">{{ summary.sent }}</div><div class="label">{{ _("applications sent") }}</div></div>
+        <div class="mini"><div class="value">{{ summary.replies }}</div><div class="label">{{ _("replies") }}</div></div>
+        <div class="mini"><div class="value">{{ summary.interviews }}</div><div class="label">{{ _("interviews") }}</div></div>
+        <div class="mini"><div class="value">{{ summary.rejections }}</div><div class="label">{{ _("rejections") }}</div></div>
       </div>
       <div>
-        {% if s.shared_mailbox %}
-        <div class="between small muted"><span>{{ _("Boîte commune aujourd'hui") }}</span><span>{{ s.mailbox_today }} / {{ s.mailbox_limit }}</span></div>
-        <div class="bar" role="img" aria-label="{{ _("{n} sur {total} aujourd'hui", n=s.mailbox_today, total=s.mailbox_limit) }}"><span style="width: {{ [s.mailbox_today * 100 // s.mailbox_limit, 100] | min }}%"></span></div>
-        <div class="small muted" style="margin-top: 4px">{{ _("dont {n} pour {name} · boîte partagée avec {names}", n=s.today, name=s.candidate.name.split()[0], names=", ".join(s.mailbox_names)) }}</div>
+        {% if summary.shared_mailbox %}
+        <div class="between small muted"><span>{{ _("Shared mailbox today") }}</span><span>{{ summary.mailbox_today }} / {{ summary.mailbox_limit }}</span></div>
+        <div class="bar" role="img" aria-label="{{ _("{n} of {total} today", n=summary.mailbox_today, total=summary.mailbox_limit) }}"><span style="width: {{ [summary.mailbox_today * 100 // summary.mailbox_limit, 100] | min }}%"></span></div>
+        <div class="small muted" style="margin-top: 4px">{{ _("{n} of them for {name} · mailbox shared with {names}", n=summary.today, name=summary.candidate.name.split()[0], names=", ".join(summary.mailbox_names)) }}</div>
         {% else %}
-        <div class="between small muted"><span>{{ _("Aujourd'hui") }}</span><span>{{ s.today }} / {{ s.daily_limit }}</span></div>
-        <div class="bar" role="img" aria-label="{{ _("{n} sur {total} aujourd'hui", n=s.today, total=s.daily_limit) }}"><span style="width: {{ [s.today * 100 // s.daily_limit, 100] | min }}%"></span></div>
+        <div class="between small muted"><span>{{ _("Today") }}</span><span>{{ summary.today }} / {{ summary.daily_limit }}</span></div>
+        <div class="bar" role="img" aria-label="{{ _("{n} of {total} today", n=summary.today, total=summary.daily_limit) }}"><span style="width: {{ [summary.today * 100 // summary.daily_limit, 100] | min }}%"></span></div>
         {% endif %}
       </div>
       {% endif %}
-      {% if s.missing %}
+      {% if summary.missing %}
       <ul class="checklist">
-        {% for item in s.missing %}<li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>{{ _("Manque : {what}", what=_(item)) }}</li>{% endfor %}
+        {% for item in summary.missing %}<li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>{{ _("Missing: {what}", what=_(item)) }}</li>{% endfor %}
       </ul>
       {% endif %}
       <p class="muted small" style="margin: 0">
-        {% if s.priority_total %}{{ _("{n} prioritaire(s)", n=s.priority_total) }}{% if s.drafts %} : {{ _("{n} à relire", n=s.drafts) }}{% endif %}{% if s.approved %}, {{ _("{n} approuvée(s)", n=s.approved) }}{% endif %} · {% endif %}
-        {% if s.last_sent_short %}{{ _("dernier envoi {when}", when=s.last_sent_short) }}{% else %}{{ _("rien envoyé") }}{% endif %}
-        {% if s.errors %} · <span class="bad">{{ _("{n} erreur(s)", n=s.errors) }}</span>{% endif %}
+        {% if summary.priority_total %}{{ _("{n} priority employer(s)", n=summary.priority_total) }}{% if summary.drafts %} : {{ _("{n} to review", n=summary.drafts) }}{% endif %}{% if summary.approved %}, {{ _("{n} approved", n=summary.approved) }}{% endif %} · {% endif %}
+        {% if summary.last_sent_short %}{{ _("last sent {when}", when=summary.last_sent_short) }}{% else %}{{ _("nothing sent") }}{% endif %}
+        {% if summary.errors %} · <span class="bad">{{ _("{n} error(s)", n=summary.errors) }}</span>{% endif %}
       </p>
-      <p class="muted small" style="margin: 0">{{ _("Gérée par {who}", who=s.owner or _("personne")) }}{% if s.created_by %} · {{ _("créée par {who}", who=s.created_by) }}{% endif %}</p>
+      <p class="muted small" style="margin: 0">{{ _("Managed by {who}", who=summary.owner or _("nobody")) }}{% if summary.created_by %} · {{ _("created by {who}", who=summary.created_by) }}{% endif %}</p>
     </article>
   {% endfor %}
   </div>
@@ -92,7 +92,7 @@
 
 <section class="card" aria-labelledby="activity-title">
   <div class="section-head" style="margin-bottom: 8px">
-    <h2 id="activity-title">{{ _("Activité récente") }}</h2>
+    <h2 id="activity-title">{{ _("Recent activity") }}</h2>
   </div>
   {% if activity %}
   <ol class="activity">
@@ -100,11 +100,11 @@
     <li><time>{{ item.time }}</time><span><span class="pill pill-{{ item.tone }}">{{ _(item.label) }}</span> {% if item.who %}<strong>{{ item.who }}</strong> · {% endif %}{{ item.what }}</span></li>
     {% endfor %}
   </ol>
-  {% else %}<p class="muted">{{ _("Rien pour l'instant.") }}</p>{% endif %}
+  {% else %}<p class="muted">{{ _("Nothing yet.") }}</p>{% endif %}
   {% if user.is_admin %}
   <details style="margin-top: 12px">
-    <summary>{{ _("Journal brut du bot") }}</summary>
-    <pre class="log">{{ run.log | join("\n") or _("vide") }}</pre>
+    <summary>{{ _("Raw bot log") }}</summary>
+    <pre class="log">{{ run.log | join("\n") or _("empty") }}</pre>
   </details>
   {% endif %}
 </section>

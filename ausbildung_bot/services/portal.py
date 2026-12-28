@@ -13,16 +13,17 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlparse
 
-from . import storage
-from .api import JOB_PAGE_URL, JobSearchClient, _job_from_search_item, extract_description
+from .. import storage
+from ..config import Candidate
+from ..core.jobs import JOB_PAGE_URL
+from ..core.letter_checks import SKIP_PREFIX, letter_problems
+from ..core.scoring import contact_email, score_job
+from ..core.templates import build_letter, load_template, template_path
+from ..integrations.jobboard import JobSearchClient, _job_from_search_item, extract_description
+from ..storage.history import History, employer_key
 from .applications import Application, build_pdf, candidate_documents, parse_offer
-from .config import Candidate
-from .history import History, employer_key
 from .letters import SelectedOffer, prepare_letters
-from .scoring import contact_email, score_job
-from .services.portal_claims import BOT, DONE, PortalClaims
-from .templates import build_letter, load_template, template_path
-from .writer import SKIP_PREFIX, letter_problems
+from .portal_claims import BOT, DONE, PortalClaims
 
 PORTAL = "portal"
 SKIPPED = "portal_skip"  # history status: a session read the ad and ruled the offer out
@@ -62,8 +63,8 @@ def queue(history: History, candidate: Candidate, settings: dict, scoring: dict,
     minimum = settings["min_score"] - email_allowance(scoring)
     taken = history.taken_employers()
     entries = sorted(
-        (e for e in history.entries.values() if e["candidate"] == candidate.id),
-        key=lambda e: (e.get("score", 0), e.get("published") or ""),
+        (entry for entry in history.entries.values() if entry["candidate"] == candidate.id),
+        key=lambda entry: (entry.get("score", 0), entry.get("published") or ""),
         reverse=True,
     )
     picked, employers = [], set()
@@ -152,8 +153,8 @@ GENERIC_WORDS ={"ggmbh", "gmbh", "mbh", "e.v.", "ev", "ag", "kg", "co.", "&", "u
 
 
 def _signature(employer: str) -> tuple[str, ...]:
-    words = [w.strip(".,()") for w in employer_key(employer).split()]
-    return tuple(w for w in words if w and w not in GENERIC_WORDS)[:3]
+    words = [word.strip(".,()") for word in employer_key(employer).split()]
+    return tuple(word for word in words if word and word not in GENERIC_WORDS)[:3]
 
 
 def similar_contacted(employer: str, contacted: list[str]) -> list[str]:
@@ -162,8 +163,8 @@ def similar_contacted(employer: str, contacted: list[str]) -> list[str]:
     signature = _signature(employer)
 
     def same_start(other: tuple[str, ...]) -> bool:
-        n = min(len(signature), len(other))
-        return n >= 2 and signature[:n] == other[:n]
+        length = min(len(signature), len(other))
+        return length >= 2 and signature[:length] == other[:length]
 
     return sorted({name for name in contacted if same_start(_signature(name))})
 
@@ -178,15 +179,15 @@ def contacted_employers(history: History, store) -> list[str]:
     """Names of every employer already applied to (by e-mail or on a portal) or planned on a priority list. A priority
     list often spells the employer differently from its ad ("KLIMOS GmbH", "Fa. KLIMOS GmbH"), so the name in the ad
     it links to counts too."""
-    from .services.priority import PriorityList
-    names = {e.get("employer", "") for e in history.entries.values() if e.get("status") in ("selected", "applied")}
+    from .priority import PriorityList
+    names = {entry.get("employer", "") for entry in history.entries.values() if entry.get("status") in ("selected", "applied")}
     priority = PriorityList.of(store)
     if priority:
-        targets = [t for candidate in store.candidates() for t in priority.for_candidate(candidate.id)]
-        ads = {ad_refnr(t.link) for t in targets} - {""}
-        names |= {t.employer for t in targets}
-        names |= {e.get("employer", "") for e in history.entries.values() if e["refnr"] in ads}
-    return sorted(n for n in names if n)
+        targets = [target for candidate in store.candidates() for target in priority.for_candidate(candidate.id)]
+        ads = {ad_refnr(target.link) for target in targets} - {""}
+        names |= {target.employer for target in targets}
+        names |= {entry.get("employer", "") for entry in history.entries.values() if entry["refnr"] in ads}
+    return sorted(name for name in names if name)
 
 
 def apply_link(details: dict, refnr: str) -> str:
@@ -261,7 +262,7 @@ def next_offer(worker: str, candidates: list[Candidate], history: History, setti
     store = storage.current()
     claims = PortalClaims.of(store)
     live = [claim for claim in claims.live() if claim.worker != BOT]
-    load = {c.id: sum(claim.candidate == c.id for claim in live) for c in candidates}
+    load = {candidate.id: sum(claim.candidate == candidate.id for claim in live) for candidate in candidates}
     closed = {employer_key(name) for name in contacted_employers(history, store)} | {claim.employer for claim in live}
     minimum = settings["min_score"] - email_allowance(scoring)
     ready = []
@@ -273,7 +274,7 @@ def next_offer(worker: str, candidates: list[Candidate], history: History, setti
     # Each candidate has a share of the checks, so one with many bad ads does not keep the others from being served.
     share = max(MIN_CHECKS, MAX_CHECKS // max(1, len(ready)))
     unfinished = False
-    for candidate in sorted(ready, key=lambda c: load[c.id]):
+    for candidate in sorted(ready, key=lambda candidate: load[candidate.id]):
         checks = 0
         for entry in queue(history, candidate, settings, scoring, today):
             refnr, employer = entry["refnr"], entry["employer"]
@@ -334,8 +335,8 @@ def skip(candidate: Candidate, refnr: str, history: History, reason: str, everyo
     """Never offer this ad again, to this candidate or to everyone (post only, recognition wanted first…), and free the
     employer. Returns the number of candidates concerned."""
     entries = [
-        e for e in history.entries.values()
-        if e["refnr"] == refnr and e.get("status") == "new" and (everyone or e["candidate"] == candidate.id)
+        entry for entry in history.entries.values()
+        if entry["refnr"] == refnr and entry.get("status") == "new" and (everyone or entry["candidate"] == candidate.id)
     ]
     for entry in entries:
         history.record(entry["candidate"], refnr, entry.get("employer", ""), entry.get("score", 0), portal_skip=reason)
@@ -368,7 +369,7 @@ def email_found(candidate: Candidate, entry: dict, history: History, email: str,
     letter_path = folder / "letter.txt"
     lines = letter_path.read_text(encoding="utf-8").splitlines()
     if salutation:
-        index = next((i for i, line in enumerate(lines) if line.startswith("Sehr geehrte")), None)
+        index = next((index for index, line in enumerate(lines) if line.startswith("Sehr geehrte")), None)
         if index is None:
             raise ValueError("no salutation line in the letter")
         lines[index] = salutation.strip()

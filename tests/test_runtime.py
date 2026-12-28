@@ -1,7 +1,7 @@
 import os
 import time
 
-from ausbildung_bot.runtime import single_run
+from ausbildung_bot.worker.runtime import single_run
 
 
 def test_only_one_run_at_a_time(tmp_path):
@@ -25,7 +25,8 @@ def test_stale_lock_is_ignored(tmp_path):
 def test_lock_of_a_dead_process_is_removed(tmp_path):
     import subprocess
     import sys
-    from ausbildung_bot.runtime import pid_alive
+
+    from ausbildung_bot.worker.runtime import pid_alive
 
     finished = subprocess.run([sys.executable, "-c", "pass"])
     child = subprocess.Popen([sys.executable, "-c", "pass"])
@@ -47,7 +48,8 @@ def test_lock_of_a_living_process_is_kept(tmp_path):
 
 def test_watchdog_stops_a_stuck_run(monkeypatch):
     import threading
-    from ausbildung_bot import runtime
+
+    from ausbildung_bot.worker import runtime
 
     stopped, exited = threading.Event(), threading.Event()
     monkeypatch.setattr(runtime.os, "_exit", lambda code: exited.set())
@@ -57,7 +59,7 @@ def test_watchdog_stops_a_stuck_run(monkeypatch):
 
 
 def test_network_check_does_not_hang(monkeypatch):
-    from ausbildung_bot import runtime
+    from ausbildung_bot.worker import runtime
 
     monkeypatch.setattr(runtime, "_connects", lambda host, port, timeout: time.sleep(30))
     started = time.monotonic()

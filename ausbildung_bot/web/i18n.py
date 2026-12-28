@@ -1,12 +1,15 @@
-"""Interface languages. French is the source text; English and German come from the catalog, French when a text is missing."""
+"""Interface languages. English is the source text; French and German come from the catalog, English when a text is missing."""
 from collections.abc import Callable
 
+from ..core.messages import Message
 from .i18n_catalog import CATALOG
 
-LANGUAGES = {"fr": "Français", "en": "English", "de": "Deutsch"}
-DEFAULT = "fr"
+LANGUAGES = {"en": "English", "fr": "Français", "de": "Deutsch"}
+DEFAULT = "en"
 COOKIE = "lang"
 COOKIE_SECONDS = 365 * 24 * 3600
+# French was the source text until 2026-12-27, and the notes of the priority lists stored before that are in French.
+FROM_FRENCH = {texts["fr"]: english for english, texts in CATALOG.items()}
 
 Translator = Callable[..., str]
 
@@ -29,6 +32,11 @@ def pick(cookie: str | None, accept_language: str | None) -> str:
 
 def translator(lang: str) -> Translator:
     def translate(text: str, **values) -> str:
+        if isinstance(text, Message):
+            values = {name: translate(value) if isinstance(value, Message) else value for name, value in text.values.items()}
+            text = text.pattern
+        if text not in CATALOG:
+            text = FROM_FRENCH.get(text, text)
         result = CATALOG.get(text, {}).get(lang) if lang != DEFAULT else None
         result = result or text
         return result.format(**values) if values else result

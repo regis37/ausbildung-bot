@@ -69,10 +69,10 @@ def test_signup_waits_for_approval(app, users):
     response = client.post("/signup", data={"email": "New@Example.org", "name": "New", "password": PASSWORD})
     assert response.status_code == 303 and response.headers["location"] == "/pending"
     assert client.get("/").headers["location"] == "/pending"
-    assert "En attente de validation" in client.get("/pending").text
+    assert "Waiting for approval" in client.get("/pending").text
     user = users.by_email("new@example.org")
     assert user.status == "pending" and user.role == "member"
-    assert "existe déjà" in client.post("/signup", data={"email": "new@example.org", "name": "X", "password": PASSWORD}).text
+    assert "already exists" in client.post("/signup", data={"email": "new@example.org", "name": "X", "password": PASSWORD}).text
 
 
 def test_wrong_password_and_disabled_account(app, users):
@@ -81,21 +81,21 @@ def test_wrong_password_and_disabled_account(app, users):
     user = users.by_email("jane@example.org")
     users.set_status(user.id, "disabled")
     assert client.get("/").headers["location"] == "/login"
-    assert "mot de passe incorrect" in client.post("/login", data={"email": "jane@example.org", "password": PASSWORD}).text
+    assert "wrong password" in client.post("/login", data={"email": "jane@example.org", "password": PASSWORD}).text
 
 
 def test_login_is_rate_limited(app, users):
     client = TestClient(app, follow_redirects=False)
     for _ in range(login_limiter.limit):
         client.post("/login", data={"email": "x@example.org", "password": "wrong"})
-    assert "trop de tentatives" in client.post("/login", data={"email": "x@example.org", "password": "wrong"}).text
+    assert "too many attempts" in client.post("/login", data={"email": "x@example.org", "password": "wrong"}).text
 
 
 def test_member_sees_only_own_candidates(app, users, temporary_storage):
     admin = client_for(app, users, "admin@example.org", role="admin", status="active")
     member = client_for(app, users, "member@example.org", status="active")
     member_user = users.by_email("member@example.org")
-    assert "Aucune candidate ne t" in member.get("/").text
+    assert "No candidate is assigned to you" in member.get("/").text
     assert member.get("/candidates/doe-jane").status_code == 404
     assert member.get("/admin").status_code == 403
 
@@ -106,7 +106,7 @@ def test_member_sees_only_own_candidates(app, users, temporary_storage):
     assert response.status_code in (404, 405)
     assert admin.post("/admin/candidates/doe-jane/owner", data={"owner_id": member_user.id, "csrf": csrf}).status_code == 303
     page = member.get("/").text
-    assert "Jane Doe" in page and "Max Roe" not in page and "Gérée par member" in page and "créée par admin" in page
+    assert "Jane Doe" in page and "Max Roe" not in page and "Managed by member" in page and "created by admin" in page
     detail = member.get("/candidates/doe-jane").text
     assert "Klinik" in detail and "12.11.2026 09:00" in detail
     assert member.get("/candidates/roe-max").status_code == 404
@@ -127,7 +127,7 @@ def test_see_all_grant_and_approval(app, users):
     csrf = csrf_of(admin)
     assert admin.post(f"/admin/users/{new.id}/status", data={"status": "active", "csrf": csrf}).status_code == 303
     assert pending.get("/").status_code == 200
-    assert "Aucune candidate ne t" in pending.get("/").text
+    assert "No candidate is assigned to you" in pending.get("/").text
     admin.post(f"/admin/users/{new.id}/see-all", data={"see_all": "1", "csrf": csrf})
     assert "Max Roe" in pending.get("/").text and pending.get("/candidates/roe-max").status_code == 200
     admin.post(f"/admin/users/{new.id}/status", data={"status": "disabled", "csrf": csrf})
@@ -152,7 +152,7 @@ def test_pages_never_leak_password_hashes(app, users):
 def test_pages_are_never_cached(app, users):
     client = client_for(app, users, "admin@example.org", role="admin", status="active")
     page = client.get("/")
-    assert page.headers["cache-control"] == "no-store" and "Page chargée le" in page.text
+    assert page.headers["cache-control"] == "no-store" and "Page loaded on" in page.text
     assert client.get("/login").headers["cache-control"] == "no-store"
 
 
@@ -170,14 +170,15 @@ def test_activity_feed_reads_the_log_for_visible_candidates_only(temporary_stora
         "2026-11-20 09:20:00 auto: run started (pid 1)",
     ]) + "\n", encoding="utf-8")
     items = activity(temporary_storage, {"maria": "Maria Test"}, {"maria"})
-    assert [(i["label"], i["what"]) for i in items] == [
-        ("Prioritaire envoyée", "Haus Sonne"), ("Refus", "hr@sued.de"), ("Envoyée", "Klinik Nord"), ("Recherche", ""),
+    assert [(item["label"], item["what"]) for item in items] == [
+        ("Priority sent", "Haus Sonne"), ("Rejection", "hr@sued.de"), ("Sent", "Klinik Nord"), ("Search", ""),
     ]
-    assert all(i["who"] in ("Maria Test", "") for i in items)
+    assert all(item["who"] in ("Maria Test", "") for item in items)
 
 
 def test_todos_list_drafts_portals_replies_and_blockers():
     from types import SimpleNamespace
+
     from ausbildung_bot.web.views import todos
     maria = SimpleNamespace(id="maria", name="Maria Test", status="active")
     nora = SimpleNamespace(id="nora", name="Nora Neu", status="active")
@@ -185,10 +186,10 @@ def test_todos_list_drafts_portals_replies_and_blockers():
         {"candidate": maria, "drafts": 3, "manual": 1, "to_handle": 2},
         {"candidate": nora, "drafts": 0, "manual": 0, "to_handle": 0},
     ]
-    items = todos(summaries, {"maria": [], "nora": ["boîte mail"]})
-    assert [i.tone for i in items] == ["review", "action", "action", "bad"]
-    assert items[0].label == "3 brouillon(s)" and items[0].href == "/candidates/maria?tab=priority"
-    assert "boîte mail" in items[-1].text
+    items = todos(summaries, {"maria": [], "nora": ["mailbox"]})
+    assert [item.tone for item in items] == ["review", "action", "action", "bad"]
+    assert items[0].label == "Drafts: 3" and items[0].href == "/candidates/maria?tab=priority"
+    assert "mailbox" in items[-1].text
 
 
 def test_browser_tab_icon_is_public_and_cached(app):
@@ -209,6 +210,6 @@ def test_cards_of_a_shared_mailbox_show_its_daily_total(app, users, temporary_st
     temporary_storage.update_status("roe-max", "r9", state="sent", sent_at=f"{date.today().isoformat()}T08:00:00", recipient="b@klinik.de")
     admin = client_for(app, users, "admin@example.org", role="admin", status="active")
     page = admin.get("/").text
-    assert "Boîte commune aujourd&#39;hui" in page or "Boîte commune aujourd'hui" in page
+    assert "Shared mailbox today" in page
     from ausbildung_bot.web import views
-    assert f"1 / {views.mailbox_limit()}" in page and "boîte partagée avec Max" in page and "boîte partagée avec Jane" in page
+    assert f"1 / {views.mailbox_limit()}" in page and "mailbox shared with Max" in page and "mailbox shared with Jane" in page

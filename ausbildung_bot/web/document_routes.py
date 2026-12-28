@@ -1,9 +1,8 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse
 
-from ..services import audit
+from ..services import audit, profiles
 from ..services import documents as docs
-from ..services import profiles
 from ..services.users import User
 from . import auth
 from .candidate_routes import accessible, store
@@ -18,7 +17,7 @@ def folder(candidate_id: str):
 async def read_upload(upload: UploadFile) -> bytes:
     content = await upload.read(docs.MAX_BYTES + 1)
     if len(content) > docs.MAX_BYTES:
-        raise docs.DocumentError("le fichier dépasse 10 Mo")
+        raise docs.DocumentError("the file is larger than 10 MB")
     return content
 
 
@@ -97,7 +96,7 @@ async def upload_photo(request: Request, candidate_id: str, file: UploadFile = F
 def open_document(candidate_id: str, name: str, user: User = Depends(auth.require_user)):
     accessible(user, candidate_id)
     directory = folder(candidate_id)
-    allowed = {d.name for group in docs.groups(directory) for d in group} | set(docs.unattached(directory)) | {docs.photo(directory)}
+    allowed = {document.name for group in docs.groups(directory) for document in group} | set(docs.unattached(directory)) | {docs.photo(directory)}
     if name not in allowed:
         raise HTTPException(404)
     return FileResponse(directory / name, headers={"Content-Disposition": f'inline; filename="{name}"', "X-Content-Type-Options": "nosniff"})

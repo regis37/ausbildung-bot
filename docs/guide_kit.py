@@ -55,35 +55,35 @@ def box(title, text, color="#EAF2FB"):
 
 def step(number, title, goal, commands, why, interview=None, learned=None):
     h2(f"{number}. {title}")
-    story.append(Paragraph("But", LABEL))
+    story.append(Paragraph("Goal", LABEL))
     p(goal)
     if commands:
-        story.append(Paragraph("Comment", LABEL))
+        story.append(Paragraph("How", LABEL))
         code(commands)
-    story.append(Paragraph("Pourquoi comme ça", LABEL))
+    story.append(Paragraph("Why this way", LABEL))
     if isinstance(why, list):
         bullets(why)
     else:
         p(why)
     if learned:
-        box("Ce que ça m'a appris", learned, "#FFF7E6")
+        box("What it taught me", learned, "#FFF7E6")
     if interview:
-        box("En entretien, je dis", interview)
+        box("In an interview, I say", interview)
 
 
 def table(rows, widths):
     data = [[Paragraph(cell, CELL) for cell in row] for row in rows]
-    t = Table(data, colWidths=[w * cm for w in widths], repeatRows=1)
-    t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), ACCENT), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white), ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#D0D7E2")), ("VALIGN", (0, 0), (-1, -1), "TOP"), ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
-    for i in range(1, len(rows)):
-        if i % 2 == 0:
-            t.setStyle(TableStyle([("BACKGROUND", (0, i), (-1, i), colors.HexColor("#F5F8FC"))]))
-    story.append(t)
+    grid = Table(data, colWidths=[width * cm for width in widths], repeatRows=1)
+    grid.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), ACCENT), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white), ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#D0D7E2")), ("VALIGN", (0, 0), (-1, -1), "TOP"), ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
+    for index in range(1, len(rows)):
+        if index % 2 == 0:
+            grid.setStyle(TableStyle([("BACKGROUND", (0, index), (-1, index), colors.HexColor("#F5F8FC"))]))
+    story.append(grid)
     story.append(Spacer(1, 8))
 
 
 def header_row(rows):
-    rows[0] = [f"<font color='white'><b>{c}</b></font>" for c in rows[0]]
+    rows[0] = [f"<font color='white'><b>{cell}</b></font>" for cell in rows[0]]
     return rows
 
 

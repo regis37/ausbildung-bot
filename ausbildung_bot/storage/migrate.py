@@ -12,7 +12,7 @@ def migrate(source: FileStorage, target: SqliteStorage) -> dict[str, int]:
     history.save()
     counts["history"] = len(entries)
     if source.letters_dir.exists():
-        for candidate_dir in sorted(p for p in source.letters_dir.iterdir() if p.is_dir()):
+        for candidate_dir in sorted(path for path in source.letters_dir.iterdir() if path.is_dir()):
             for refnr, status in source.statuses(candidate_dir.name).items():
                 target.update_status(candidate_dir.name, refnr, **status)
                 counts["statuses"] += 1

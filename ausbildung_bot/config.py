@@ -60,8 +60,8 @@ def load_domains(path: Path = OCCUPATIONS_FILE) -> dict[str, Domain]:
         domains[key] = Domain(
             key=key,
             label=value.get("label", key),
-            searches=[o["search"] for o in occupations],
-            occupation_patterns=[o["match"] for o in occupations],
+            searches=[occupation["search"] for occupation in occupations],
+            occupation_patterns=[occupation["match"] for occupation in occupations],
         )
     return domains
 
@@ -71,10 +71,10 @@ def _parse_candidate(path: Path, domains: dict[str, Domain]) -> Candidate:
     domain = domains.get(data["domain"])
     # extra_occupations: [{search, match}] in a profile adds occupations for this candidate only, on top of her domain's.
     extra = data.get("extra_occupations") or []
-    raw_searches = (data.get("searches") or (domain.searches if domain else [])) + [o["search"] for o in extra]
+    raw_searches = (data.get("searches") or (domain.searches if domain else [])) + [occupation["search"] for occupation in extra]
     searches = [
-        SearchQuery(query=s) if isinstance(s, str) else SearchQuery(**s)
-        for s in raw_searches
+        SearchQuery(query=search) if isinstance(search, str) else SearchQuery(**search)
+        for search in raw_searches
     ]
     earliest = data.get("earliest_start")
     if isinstance(earliest, str):
@@ -90,7 +90,7 @@ def _parse_candidate(path: Path, domains: dict[str, Domain]) -> Candidate:
         preferred_regions=data.get("preferred_regions", []),
         excluded_regions=data.get("excluded_regions", []),
         excluded_keywords=data.get("excluded_keywords", []),
-        occupation_patterns=(domain.occupation_patterns if domain else []) + [o["match"] for o in extra],
+        occupation_patterns=(domain.occupation_patterns if domain else []) + [occupation["match"] for occupation in extra],
         mailbox=data.get("mailbox", {}),
         profile=data,
     )

@@ -4,10 +4,10 @@ from pathlib import Path
 
 import yaml
 
-from .config import ROOT, Candidate
+from ..config import ROOT, Candidate
+from .letter_checks import SKIP_PREFIX
 
 TEMPLATES_DIR = ROOT / "templates"
-SKIP_PREFIX = "SKIP:"
 CONTACT = re.compile(
     r"(?:Ansprechpartner(?:in)?|Ansprechperson|zu Händen|z\.\s?Hd\.?)\W{0,20}(?:[a-zäöüß]+\s+){0,3}?"
     r"(Frau|Herrn?)\s+(Dr\.\s+)?([A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)?)"
@@ -61,7 +61,7 @@ CONDITION_AFTER = re.compile(
 
 
 def _sentence_bounds(text: str, start: int, end: int) -> tuple[int, int]:
-    before = [m.end() for m in SENTENCE_END.finditer(text, 0, start)]
+    before = [match.end() for match in SENTENCE_END.finditer(text, 0, start)]
     after = SENTENCE_END.search(text, end)
     return (before[-1] if before else 0), (after.end() if after else len(text))
 
@@ -89,7 +89,7 @@ def _affirmed(pattern: str, text: str) -> bool:
 
 def salutation(ad_text: str) -> str:
     text = _clean(ad_text)
-    matches = [m for m in CONTACT.finditer(text) if "hierfür" not in m.group(0)] + list(CONTACT_LINE.finditer(text))
+    matches = [match for match in CONTACT.finditer(text) if "hierfür" not in match.group(0)] + list(CONTACT_LINE.finditer(text))
     for match in matches:
         title, doctor, first, second = match.groups()
         name = second if second and second not in NOT_A_NAME else first
@@ -116,14 +116,14 @@ def _part(part, ad_text: str, focus: str) -> str:
 
 def _paragraph(paragraph, ad_text: str, focus: str) -> str:
     parts = paragraph if isinstance(paragraph, list) else [paragraph]
-    return " ".join(text for text in (_part(p, ad_text, focus).strip() for p in parts) if text)
+    return " ".join(text for text in (_part(part, ad_text, focus).strip() for part in parts) if text)
 
 
 def _values(template: dict, candidate: Candidate, offer: dict[str, str], ad_text: str) -> dict | str:
     title = offer.get("title", "")
     focus = f"{title} {offer.get('employer', '')} {offer.get('occupation', '')}"
-    occupation = next((o["text"] for o in template.get("occupations", []) if _matches(o["match"], focus)), None)
-    occupation = occupation or next((o["text"] for o in template.get("occupations", []) if _matches(o["match"], ad_text)), None)
+    occupation = next((rule["text"] for rule in template.get("occupations", []) if _matches(rule["match"], focus)), None)
+    occupation = occupation or next((rule["text"] for rule in template.get("occupations", []) if _matches(rule["match"], ad_text)), None)
     if not occupation:
         return f"{SKIP_PREFIX} no occupation of the template matches '{title}'"
     start = offer.get("start", "").strip()
@@ -155,14 +155,14 @@ def build_letter(template: dict, candidate: Candidate, offer: dict[str, str], ad
     if isinstance(values, str):
         return values
     text = _clean(ad_text)
-    body = [_paragraph(p, text, values["focus"]).format_map(values) for p in template["paragraphs"]]
+    body = [_paragraph(paragraph, text, values["focus"]).format_map(values) for paragraph in template["paragraphs"]]
     full_name = candidate.profile.get("full_name") or candidate.name
     lines = [
         "Betreff: " + template["subject"].format_map(values),
         "",
         values["salutation"],
         "",
-        "\n\n".join(p for p in body if p),
+        "\n\n".join(paragraph for paragraph in body if paragraph),
         "",
         "Mit freundlichen Grüßen",
         "",

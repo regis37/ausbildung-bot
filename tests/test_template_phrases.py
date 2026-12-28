@@ -1,4 +1,4 @@
-from ausbildung_bot.templates import _affirmed
+from ausbildung_bot.core.templates import _affirmed
 
 HOUSING = r"Wohnmöglichkeit|Azubi-?(WG|Wohn(?!bereich))"
 ABROAD = r"aus dem Ausland|internationale (Bewerb|Auszubild)"

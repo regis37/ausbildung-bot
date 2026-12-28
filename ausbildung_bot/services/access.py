@@ -46,4 +46,4 @@ class Access:
         if user.sees_all:
             return candidates
         owners = self.ownerships()
-        return [c for c in candidates if c.id in owners and owners[c.id].owner_id == user.id]
+        return [candidate for candidate in candidates if candidate.id in owners and owners[candidate.id].owner_id == user.id]

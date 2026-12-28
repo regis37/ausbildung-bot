@@ -20,6 +20,7 @@ on:
       - ".github/**"
       - ".gitignore"
       - "LICENSE"
+      - "ruff.toml"
   workflow_dispatch:
     inputs:
       action:

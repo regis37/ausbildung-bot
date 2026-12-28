@@ -2,114 +2,114 @@ import sys
 
 from guide_kit import *
 
-p("Traiter les réponses des employeurs", TITLE)
-p("Étape 5 du projet : classer, transférer une seule fois, suivre l'issue de chaque candidature.<br/>Journal pédagogique : ce qui a été fait, comment, et pourquoi.", SUB)
+p("Handling the employers' replies", TITLE)
+p("Step 5 of the project: classify, forward only once, follow the outcome of each application.<br/>Learning log: what was done, how, and why.", SUB)
 
-box("Le pitch en 30 secondes", "Le bot détectait déjà les réponses des employeurs, mais il comptait une réponse automatique « Automatische Antwort » comme une vraie réponse, et personne d'autre que moi n'était prévenu. J'ai ajouté une <b>classification par règles</b> (invitation, refus, accusé de réception, absence, autre), un <b>transfert de chaque réponse utile</b>, avec l'e-mail original en pièce jointe, vers l'adresse choisie pour le candidat, avec une garantie de <b>non-doublon même en cas de panne réseau</b>, et un <b>suivi de l'issue</b> de chaque candidature dans l'app. Sur les vraies données, Anna est passée de « 11 réponses » à 6 vraies réponses.")
+box("The 30-second pitch", "The bot already detected the employers' replies, but it counted an automatic reply “Automatische Antwort” as a real one, and nobody but me was told. I added a <b>rule-based classification</b> (invitation, rejection, acknowledgement, absence, other), a <b>forward of each useful reply</b>, with the original e-mail attached, to the address chosen for the candidate, with a guarantee of <b>no duplicate even after a network failure</b>, and a <b>follow-up of the outcome</b> of each application in the app. On the real data, Anna went from “11 replies” to 6 real replies.")
 
-h1("1. Le problème")
+h1("1. The problem")
 bullets([
-    "Les compteurs mentaient : un accusé de réception automatique comptait autant qu'une invitation à un entretien.",
-    "Les réponses arrivaient dans la boîte du candidat, que l'équipe ne consulte pas. Seule une notification partait vers mon adresse.",
-    "Rien ne permettait de suivre où en est chaque candidature : entretien, refus, offre.",
+    "The counters lied: an automatic acknowledgement counted as much as an invitation to an interview.",
+    "The replies arrived in the candidate's mailbox, which the team does not read. Only a notification went to my address.",
+    "Nothing showed where each application stood: interview, rejection, offer.",
 ])
 
-h1("2. Les choix, un par un")
+h1("2. The choices, one by one")
 
-step("2.1", "Classer par règles, pas par IA",
-     "Reconnaître le type d'une réponse de façon fiable, gratuite et explicable.",
+step("2.1", "Classifying with rules, not with AI",
+     "Recognise the type of a reply in a reliable, free and explainable way.",
      """
-classify(objet, texte, automatique) :
-  absence     si automatique et "nicht im Büro", "Urlaub", "wieder erreichbar"...
-  refus       si "Absage", "leider müssen", "nicht berücksichtigen", "bereits vergeben"...
-  invitation  si "Einladung", "Vorstellungsgespräch", "Kennenlern", "Videogespräch"...
-  accusé      si automatique ou "Eingangsbestätigung", "Bewerbung erhalten"...
-  autre       sinon
-automatique = en-têtes Auto-Submitted, X-Autoreply, Precedence: auto_reply
+classify(subject, text, automatic):
+  absence          if automatic and "nicht im Büro", "Urlaub", "wieder erreichbar"...
+  rejection        if "Absage", "leider müssen", "nicht berücksichtigen", "bereits vergeben"...
+  invitation       if "Einladung", "Vorstellungsgespräch", "Kennenlern", "Videogespräch"...
+  acknowledgement  if automatic or "Eingangsbestätigung", "Bewerbung erhalten"...
+  other            otherwise
+automatic = headers Auto-Submitted, X-Autoreply, Precedence: auto_reply
 """,
-     ["<b>Pourquoi pas d'IA</b> : on avait écarté les coûts d'un modèle. Surtout, les réponses des employeurs allemands suivent des formules très stables. Des règles lisibles se testent (10 cas réels en test automatique) et s'expliquent.",
-      "<b>Ordre de priorité</b> : le refus passe avant l'invitation, car un refus peut contenir le mot « Einladung » (« wir können Ihnen leider keine Einladung… »).",
-      "<b>Le piège de la citation</b> : une réponse contient souvent la lettre d'origine en dessous. Or la lettre finit par « Über eine Einladung … würde ich mich freuen ». Sans précaution, chaque réponse aurait été classée « invitation ». Le texte analysé est donc coupé au début de la citation (« Von: », « Am … schrieb », « Ursprüngliche Nachricht »), et cette phrase précise est ignorée.",
-      "<b>Les en-têtes standard</b> (RFC 3834 : Auto-Submitted) signalent les réponses automatiques mieux que l'objet."],
-     interview="« J'ai préféré des règles testées à un modèle : le domaine est étroit, les formules allemandes sont stables, et je peux expliquer chaque décision. J'ai eu un piège : le texte cité de notre propre lettre contenait le mot Einladung, alors je coupe la citation avant d'analyser. »")
+     ["<b>Why no AI</b>: we had ruled out the cost of a model. Above all, the replies of German employers follow very stable wordings. Readable rules can be tested (10 real cases as automatic tests) and explained.",
+      "<b>Order of priority</b>: a rejection comes before an invitation, because a rejection can contain the word “Einladung” (“wir können Ihnen leider keine Einladung…”).",
+      "<b>The trap of the quote</b>: a reply often contains the original letter below it. And the letter ends with “Über eine Einladung … würde ich mich freuen”. Without care, every reply would have been classified as an “invitation”. So the text analysed is cut at the start of the quote (“Von:”, “Am … schrieb”, “Ursprüngliche Nachricht”), and this exact sentence is ignored.",
+      "<b>The standard headers</b> (RFC 3834: Auto-Submitted) signal automatic replies better than the subject."],
+     interview="“I preferred tested rules to a model: the field is narrow, the German wordings are stable, and I can explain each decision. I met one trap: the quoted text of our own letter contained the word Einladung, so I cut the quote before analysing.”")
 
-step("2.2", "Transférer chaque réponse une seule fois",
-     "Envoyer chaque réponse utile à l'adresse de transfert du candidat, sans jamais l'envoyer deux fois, même si une panne interrompt le passage.",
+step("2.2", "Forwarding each reply only once",
+     "Send each useful reply to the candidate's forward address, without ever sending it twice, even if a failure interrupts the run.",
      """
-table replies : (candidat, message_id) clé unique
-                forwarded_at, notified_at   <- une colonne par livraison
+table replies: (candidate, message_id) unique key
+               forwarded_at, notified_at   <- one column per delivery
 
-pour chaque réponse :
-    enregistrer (INSERT OR IGNORE)
-    si pas absence :
-        transfert    : si forwarded_at vide -> envoyer, puis noter forwarded_at
-        notification : si notified_at vide  -> envoyer, puis noter notified_at
-    marquer « vue » seulement si tout est livré
+for each reply:
+    record it (INSERT OR IGNORE)
+    if not an absence:
+        forward      : if forwarded_at is empty -> send, then write forwarded_at
+        notification : if notified_at is empty  -> send, then write notified_at
+    mark as "seen" only if everything is delivered
 """,
-     ["<b>Idempotence</b> : relancer le même traitement donne le même résultat, sans doublon. Si la notification échoue après un transfert réussi, le passage suivant retente seulement la notification. Un test simule exactement cette panne.",
-      "<b>Message-ID</b> : chaque e-mail a un identifiant unique mondial. C'est la clé naturelle pour reconnaître un message déjà traité.",
-      "<b>L'original en pièce jointe</b> (message/rfc822) : le destinataire reçoit l'e-mail complet, avec ses pièces jointes (convocation PDF, formulaire…). Rien n'est recopié ou perdu.",
-      "<b>Envoyé depuis la boîte du candidat</b> : le transfert part du compte du candidat. C'est là que l'employeur attend la réponse, et aucune autre boîte n'a besoin d'être configurée.",
-      "Les messages d'absence sont seulement enregistrés : ni transférés, ni notifiés."],
-     interview="« Pour ne jamais transférer deux fois, je trace chaque livraison séparément, avec le Message-ID comme clé. Un échec partiel est retenté au passage suivant sans renvoyer ce qui est déjà parti. »")
+     ["<b>Idempotence</b>: running the same treatment again gives the same result, without a duplicate. If the notification fails after a successful forward, the next run only tries the notification again. A test simulates exactly this failure.",
+      "<b>Message-ID</b>: each e-mail has an identifier that is unique worldwide. It is the natural key to recognise a message already handled.",
+      "<b>The original as an attachment</b> (message/rfc822): the recipient gets the complete e-mail, with its attachments (PDF invitation, form…). Nothing is retyped or lost.",
+      "<b>Sent from the candidate's mailbox</b>: the forward leaves from the candidate's account. That is where the employer expects the answer, and no other mailbox needs to be configured.",
+      "Absence messages are only recorded: neither forwarded nor notified."],
+     interview="“To never forward twice, I track each delivery separately, with the Message-ID as the key. A partial failure is retried at the next run without sending again what already left.”")
 
-step("2.3", "Suivre l'issue de chaque candidature",
-     "Savoir en un coup d'œil où en est chaque candidature, et laisser l'humain corriger.",
+step("2.3", "Following the outcome of each application",
+     "See at a glance where each application stands, and let a human correct it.",
      """
-issues : -, interview, rejected, offer, accepted, withdrawn
-invitation reçue -> issue proposée « interview » (outcome_by = reply)
-refus reçu       -> issue proposée « rejected »
-choix manuel     -> jamais écrasé par une réponse arrivée ensuite
+outcomes: -, interview, rejected, offer, accepted, withdrawn
+invitation received -> suggested outcome "interview" (outcome_by = reply)
+rejection received  -> suggested outcome "rejected"
+choice by hand      -> never overwritten by a reply that arrives later
 """,
-     ["La machine propose, l'humain dispose. Une issue choisie à la main n'est jamais remplacée automatiquement.",
-      "Quand plusieurs réponses arrivent (accusé, puis invitation), c'est la plus significative qui compte, pas la première.",
-      "Le tableau de bord ne compte plus les réponses automatiques, et affiche le nombre d'entretiens. Le fichier Excel gagne deux colonnes : type de réponse et issue."])
+     ["The machine suggests, the human decides. An outcome chosen by hand is never replaced automatically.",
+      "When several replies arrive (acknowledgement, then invitation), the most meaningful one counts, not the first.",
+      "The dashboard no longer counts automatic replies, and shows the number of interviews. The Excel file gains two columns: reply type and outcome."])
 
-step("2.4", "Rattraper l'historique",
-     "Classer les 15 réponses reçues avant cette étape.",
+step("2.4", "Catching up on the history",
+     "Classify the 15 replies received before this step.",
      """
-ausbildung-bot classify-replies            # d'après l'objet seul
-ausbildung-bot classify-replies --fetch    # relit les messages (lecture seule)
+ausbildung-bot classify-replies            # from the subject alone
+ausbildung-bot classify-replies --fetch    # reads the messages again (read-only)
 """,
-     ["Premier passage, d'après l'objet seul : 5 accusés, 1 refus, 9 « autre ». Ces « AW: Bewerbung… » sont impossibles à classer sans leur texte, que l'ancien code ne gardait pas.",
-      "Une invitation pouvait se cacher dans ces 9. D'où l'option --fetch, qui relit chaque message dans la boîte mail en lecture seule (BODY.PEEK : rien n'est marqué comme lu) et le reclasse d'après son texte.",
-      "La commande peut être relancée sans risque : elle ne touche jamais une issue choisie à la main, et les anciennes réponses sont marquées comme reçues « avant le transfert », donc jamais transférées après coup."])
+     ["First pass, from the subject alone: 5 acknowledgements, 1 rejection, 9 “other”. These “AW: Bewerbung…” cannot be classified without their text, which the old code did not keep.",
+      "An invitation could be hiding in these 9. Hence the --fetch option, which reads each message again in the mailbox, read-only (BODY.PEEK: nothing is marked as read), and classifies it again from its text.",
+      "The command can be run again without risk: it never touches an outcome chosen by hand, and the old replies are marked as received “before the forward existed”, so they are never forwarded afterwards."])
 
-step("2.5", "Vérifier le classement sur les vraies réponses",
-     "Ne pas déployer des règles qui « passent les tests » mais se trompent sur la réalité.",
+step("2.5", "Checking the classification on the real replies",
+     "Not deploy rules that “pass the tests” but get reality wrong.",
      """
-1er essai    : 1 « invitation » qui était un accusé de réception
-               1 refus classé « autre »
-correction 1 : mot d'invitation ignoré après « keine » / « nicht »
-               nouvelle tournure de refus « nicht möglich, Ihre Bewerbung zu berücksichtigen »
-2e essai     : régression -> une demande de pièces manquantes classée « refus »
-               (« eine Online-Teilnahme ist leider nicht möglich » = une condition, pas un refus)
-correction 2 : règle trop large retirée ; la classification par le texte remplace celle par l'objet
-3e essai     : règles testées à blanc sur les 15 réponses du serveur, AVANT de déployer -> 15/15 justes
+1st attempt  : 1 "invitation" that was an acknowledgement
+               1 rejection classified as "other"
+fix 1        : invitation word ignored after "keine" / "nicht"
+               new rejection wording "nicht möglich, Ihre Bewerbung zu berücksichtigen"
+2nd attempt  : regression -> a request for missing papers classified as "rejection"
+               ("eine Online-Teilnahme ist leider nicht möglich" = a condition, not a rejection)
+fix 2        : rule that was too wide removed; classifying by the text replaces classifying by the subject
+3rd attempt  : rules dry-run on the 15 replies of the server BEFORE deploying -> 15/15 right
 """,
-     ["J'ai relu moi-même les extraits des 15 réponses et comparé avec le classement. Les tests automatiques passaient, mais ils ne contenaient que les cas auxquels j'avais pensé.",
-      "Chaque erreur réelle est devenue un test (reformulé, sans données personnelles). Ces cas ne peuvent plus revenir sans être signalés.",
-      "La régression m'a appris à <b>tester les nouvelles règles à blanc sur les vraies données avant de déployer</b> : j'ai copié le nouveau module dans /tmp sur le serveur et classé les 15 réponses sans rien modifier.",
-      "Les issues proposées à tort pendant les essais ont été corrigées automatiquement, car elles venaient d'une réponse et non d'un humain."],
-     interview="« Mes tests passaient, mais sur les vraies réponses j'avais deux erreurs, puis une régression en les corrigeant. J'ai transformé chaque cas réel en test et j'ai pris l'habitude de valider à blanc sur les données de production avant de déployer. »")
+     ["I read the excerpts of the 15 replies myself and compared them with the classification. The automatic tests passed, but they held only the cases I had thought of.",
+      "Each real mistake became a test (reworded, without personal data). These cases can no longer come back unnoticed.",
+      "The regression taught me to <b>dry-run new rules on the real data before deploying</b>: I copied the new module into /tmp on the server and classified the 15 replies without changing anything.",
+      "The outcomes wrongly suggested during the attempts were corrected automatically, because they came from a reply and not from a human."],
+     interview="“My tests passed, but on the real replies I had two mistakes, then a regression while fixing them. I turned each real case into a test and got into the habit of a dry run on production data before deploying.”")
 
-h1("3. Comment j'ai vérifié")
+h1("3. How I checked")
 bullets([
-    "<b>247 tests automatiques</b>, dont 41 nouveaux : 10 classements sur des formulations réelles, la coupure des citations, le transfert avec l'original attaché, la reprise après panne sans doublon, l'absence ni transférée ni notifiée, la priorité entre réponses, l'issue manuelle préservée, les droits et le CSRF sur le changement d'issue.",
-    "<b>Sur une copie des vraies données</b> : rattrapage des 15 réponses existantes, puis affichage des pages des deux candidates.",
+    "<b>247 automatic tests</b>, 41 of them new: 10 classifications on real wordings, cutting the quotes, the forward with the original attached, recovery after a failure without a duplicate, absences neither forwarded nor notified, priority between replies, the outcome chosen by hand preserved, rights and CSRF on changing an outcome.",
+    "<b>On a copy of the real data</b>: catching up on the 15 existing replies, then showing the pages of the two candidates.",
 ])
 
-h1("4. Ce que j'ai appris")
-box("Une donnée qu'on ne garde pas est perdue", "L'ancien code ne gardait que l'objet des réponses. Il a fallu relire les boîtes mail pour reclasser l'historique. Désormais, le texte utile (sans la citation) est gardé dans le journal des réponses.", "#FFF7E6")
-box("Un incident sans gravité, mais instructif", "Pendant les tests, la copie de travail dans un dossier temporaire a été vidée en partie par le système, et un candidat semblait avoir disparu. Avant de chercher plus loin, j'ai vérifié que les vraies données (PC et serveur) étaient intactes, puis j'ai reconstruit la copie. Réflexe : ne jamais tester sur les vraies données, et ne jamais faire confiance à un dossier temporaire.", "#FFF7E6")
+h1("4. What I learned")
+box("Data you do not keep is lost", "The old code kept only the subject of the replies. The mailboxes had to be read again to classify the history. From now on, the useful text (without the quote) is kept in the reply log.", "#FFF7E6")
+box("A harmless but instructive incident", "During the tests, the system partly emptied the working copy in a temporary folder, and a candidate seemed to have disappeared. Before looking further, I checked that the real data (PC and server) was intact, then rebuilt the copy. The reflex: never test on the real data, and never trust a temporary folder.", "#FFF7E6")
 
-h1("5. Questions d'entretien probables")
+h1("5. Likely interview questions")
 for question, answer in [
-    ("Comment garantis-tu qu'un e-mail n'est pas transféré deux fois ?", "Chaque réponse est enregistrée avec son Message-ID, et chaque livraison (transfert, notification) a sa propre date. On n'envoie que ce qui n'a pas de date, et on note la date juste après l'envoi réussi. Un test simule une panne entre les deux envois."),
-    ("Pourquoi ne pas utiliser un modèle de langage pour classer ?", "Coût, latence et explicabilité. Le vocabulaire est étroit et stable, les règles sont testées sur de vrais cas, et l'humain peut corriger l'issue. Si les règles devenaient insuffisantes, on pourrait brancher un modèle derrière la même fonction classify()."),
-    ("Que fais-tu des faux positifs ?", "La classification ne fait que proposer : l'issue se corrige d'un clic dans l'app, et une correction manuelle n'est jamais écrasée."),
-    ("Lire la boîte mail d'un candidat, ce n'est pas intrusif ?", "Seuls les messages qui ressemblent à une réponse d'employeur sont lus (même adresse ou même domaine que la candidature, ou objet typique), en lecture seule, et seul un extrait utile est gardé."),
+    ("How do you guarantee that an e-mail is not forwarded twice?", "Each reply is recorded with its Message-ID, and each delivery (forward, notification) has its own date. Only what has no date is sent, and the date is written right after the successful send. A test simulates a failure between the two sends."),
+    ("Why not use a language model to classify?", "Cost, latency and explainability. The vocabulary is narrow and stable, the rules are tested on real cases, and a human can correct the outcome. If the rules were no longer enough, a model could be plugged in behind the same classify() function."),
+    ("What do you do about false positives?", "The classification only suggests: the outcome is corrected in one click in the app, and a correction by hand is never overwritten."),
+    ("Isn't reading a candidate's mailbox intrusive?", "Only messages that look like an employer's reply are read (same address or same domain as the application, or a typical subject), read-only, and only a useful excerpt is kept."),
 ]:
     story.append(KeepTogether([Paragraph(f"<b>{question}</b>", BODY), Paragraph(answer, BODY), Spacer(1, 2)]))
 
-build(sys.argv[1], "Traiter les réponses des employeurs", "ausbildung-bot - Étape 5 : réponses")
+build(sys.argv[1], "Handling the employers' replies", "ausbildung-bot - Step 5: replies")
