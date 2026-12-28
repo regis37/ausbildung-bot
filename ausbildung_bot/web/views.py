@@ -13,7 +13,7 @@ from ..services.access import Ownership
 from ..services.offer_choice import mailbox_group, sent_today
 from ..services.priority import PriorityList
 from ..services.reply_log import ReplyLog, reply_kind
-from ..services.sent import sent_applications
+from ..services.sent import interrupted_sends, sent_applications
 from ..storage import Storage
 
 LOG_TAIL_LINES = 400
@@ -100,6 +100,7 @@ def candidate_summary(store: Storage, candidate: Candidate, ownership: Ownership
         "manual": priority_states["manual"],
         "approved": priority_states["approved"],
         "priority_total": sum(priority_states[state] for state in priority_states if state != "removed"),
+        "interrupted": [row | {"started_label": when(row["started"])} for row in interrupted_sends(candidate)],
         "last_sent": when(last),
         "last_sent_short": short_when(last),
         "errors": sum(1 for status in statuses.values() if status.get("state") == "error"),
@@ -136,6 +137,10 @@ def todos(summaries: list[dict], missing: dict[str, list[str]], _=lambda text, *
                           _("{names}: read them and choose the outcome.", names=" · ".join(candidate.name for candidate, _count in to_handle)),
                           f"/candidates/{to_handle[0][0].id}?tab=replies", "action"))
     for summary in summaries:
+        if summary.get("interrupted"):
+            items.append(Todo(_("To check"), _("Interrupted sends: {n}", n=len(summary["interrupted"])),
+                              _("{name}: look in the Sent folder.", name=summary["candidate"].name),
+                              f"/candidates/{summary['candidate'].id}?tab=applications", "bad"))
         gaps = missing.get(summary["candidate"].id) or []
         if gaps and summary["candidate"].status == "active":
             items.append(Todo(_("Blocking"), _("{name}: not ready to apply", name=summary["candidate"].name),

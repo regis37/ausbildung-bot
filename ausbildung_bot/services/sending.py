@@ -73,7 +73,9 @@ class Mail:
         return f"dry run: {path} for {self.recipient}"
 
     def mark_sending(self) -> None:
-        """Before the send: if the server stops now, nobody knows whether the mail left, so it must never be sent again."""
+        """Before the send: if the server stops now, nobody knows whether the mail left, so it must never be sent again.
+        The copy is saved first: its Message-ID is what links a reply or a bounce to this application."""
+        save_eml(self.message, self.application.folder / "sent.eml")
         self.sent_at = datetime.now().isoformat(timespec="seconds")
         self.application.save_status(state="sending", recipient=self.recipient, attachment=self.attachment, sent_at=self.sent_at)
 
@@ -86,12 +88,12 @@ class Mail:
             self.application.save_status(error=_error_text(error))
             raise
         except Exception as error:
+            (self.application.folder / "sent.eml").unlink(missing_ok=True)
             self.application.save_status(state="error", error=_error_text(error), sent_at=None)
             raise
 
     def mark_sent(self) -> None:
         """Kept out of send(): an error here must not make the callers believe the mail did not leave."""
-        save_eml(self.message, self.application.folder / "sent.eml")
         self.application.save_status(state="sent", sent_at=self.sent_at)
 
 

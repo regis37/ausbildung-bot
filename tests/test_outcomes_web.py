@@ -1,4 +1,5 @@
 from argparse import Namespace
+from datetime import datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -70,3 +71,35 @@ def test_fetch_reclassifies_from_the_reply_text(setup, monkeypatch):
     assert status["reply_kind"] == "invitation" and status["outcome"] == "interview"
     logged = ReplyLog(setup).get("doe-jane", "status:r1")
     assert logged.kind == "invitation" and "Videogespräch" in logged.snippet
+
+
+@pytest.mark.parametrize(("mail_left", "state", "history_status"), [("yes", "sent", "applied"), ("no", "error", "new")])
+def test_a_person_settles_an_interrupted_send(setup, mail_left, state, history_status):
+    history = setup.history()
+    for refnr, started in (("r8", "2026-11-08T08:00:00"), ("r9", datetime.now().isoformat(timespec="seconds"))):
+        folder = setup.application_folder("doe-jane", refnr)
+        folder.mkdir(parents=True)
+        (folder / "offer.md").write_text(f"# Pflege\n\n- Employer: Klinik {refnr}\n", encoding="utf-8")
+        (folder / "sent.eml").write_text("Message-ID: <x@y>\n\n", encoding="utf-8")
+        setup.update_status("doe-jane", refnr, state="sending", sent_at=started, recipient=f"{refnr}@klinik.de", error="may have left")
+        history.record("doe-jane", refnr, f"Klinik {refnr}", 60, email=f"{refnr}@klinik.de")
+        history.set_status("doe-jane", refnr, "selected")
+    history.save()
+    Users(setup.connection).create("admin@example.org", "Admin", "correct-horse-battery", role="admin", status="active")
+    client = TestClient(create_app(), follow_redirects=False)
+    client.post("/login", data={"email": "admin@example.org", "password": "correct-horse-battery"})
+    assert "Interrupted sends: 1" in client.get("/").text
+    page = client.get("/candidates/doe-jane?tab=applications").text
+    csrf = page.split('name="csrf" value="')[1].split('"')[0]
+    assert "Klinik r8" in page and "Klinik r9" not in page  # r9 may still be going on
+    address = "/candidates/doe-jane/applications/{}/interrupted"
+    assert client.post(address.format("r9"), data={"mail_left": "no", "csrf": csrf}).status_code == 400
+    assert client.post(address.format("r8"), data={"mail_left": "maybe", "csrf": csrf}).status_code == 400
+    assert client.post(address.format("r8"), data={"mail_left": mail_left, "csrf": "forged"}).status_code == 403
+    assert client.post(address.format("r8"), data={"mail_left": mail_left, "csrf": csrf}).status_code == 303
+    status = setup.status("doe-jane", "r8")
+    assert status["state"] == state and bool(status["sent_at"]) == (mail_left == "yes")
+    assert (setup.application_folder("doe-jane", "r8") / "sent.eml").exists() == (mail_left == "yes")
+    assert setup.history().entries["doe-jane:r8"]["status"] == history_status
+    assert "Interrupted sends" not in client.get("/").text
+    assert client.post(address.format("r8"), data={"mail_left": mail_left, "csrf": csrf}).status_code == 400

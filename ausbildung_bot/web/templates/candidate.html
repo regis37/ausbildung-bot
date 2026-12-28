@@ -103,6 +103,20 @@
     </details>
 
     {% elif tab == "applications" %}
+    {% if summary.interrupted %}
+    <div class="notice warn" role="note">
+      <strong>{{ _("Interrupted sends: {n}", n=summary.interrupted | length) }}</strong>
+      <p style="margin: 4px 0 0">{{ _("The connection broke during the send. Look in the mailbox's Sent folder: is the e-mail there?") }}</p>
+      {% for row in summary.interrupted %}
+      <form class="btn-row" style="margin-top: 8px" method="post" action="/candidates/{{ cid }}/applications/{{ row.refnr }}/interrupted">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <span><strong>{{ row.employer }}</strong> · {{ row.email }} · {{ row.started_label }}</span>
+        <button class="btn btn-sm" type="submit" name="mail_left" value="yes">{{ _("Yes, it was sent") }}</button>
+        <button class="btn btn-sm" type="submit" name="mail_left" value="no">{{ _("No, send it again") }}</button>
+      </form>
+      {% endfor %}
+    </div>
+    {% endif %}
     {% if rows %}
     <p class="muted" style="margin: 0">{{ _("{interviews} interview(s) · {rejections} rejection(s) · {offers} offer(s). The outcome is suggested from the replies and can be changed by hand.", interviews=summary.interviews, rejections=summary.rejections, offers=summary.offers) }}</p>
     <div class="table-box stack">

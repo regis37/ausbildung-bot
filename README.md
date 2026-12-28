@@ -597,7 +597,7 @@ The optional `cv` section of a profile (`profile`, `personal`, `experience`, `ed
 5. **Check** the letter: `Betreff:` line, salutation, closing, full name on the last line, 180–550 words, no placeholders or Markdown. A letter that fails is saved as `letter_rejected.txt` and nothing is sent.
 6. **Send** the e-mail (cover letter as body, followed by the candidate's phone and e-mail address; application PDF attached) from the candidate's mailbox via SMTP, save a copy as `sent.eml`, set `status.json` to `sent` and the history entry to `applied`.
 
-The run stops for a candidate once `daily_limit` applications were sent that day (counted from the application states), so running it twice the same day sends nothing more. A failed send, or an offer whose details could not be downloaded, is retried on a later run; an offer that is no longer online, or whose address the mail server refuses, gets a `skipped.txt`. An application whose state stays `sending` (crash during sending) is never sent again automatically: check the mailbox's **Sent** folder.
+The run stops for a candidate once `daily_limit` applications were sent that day (counted from the application states), so running it twice the same day sends nothing more. A failed send, or an offer whose details could not be downloaded, is retried on a later run; an offer that is no longer online, or whose address the mail server refuses, gets a `skipped.txt`. An application whose state stays `sending` (crash during sending) is never sent again automatically: the dashboard and the candidate's Applications tab ask you to check the mailbox's **Sent** folder and to say whether the mail left. Replies to it are still recognised.
 
 All results are appended to `data/auto.log`.
 

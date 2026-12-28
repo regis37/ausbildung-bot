@@ -7,7 +7,7 @@ from ausbildung_bot import storage
 from ausbildung_bot.config import Candidate, SearchQuery
 from ausbildung_bot.core.letter_checks import letter_problems
 from ausbildung_bot.integrations.mail import DeliveryUnknown
-from ausbildung_bot.services import offer_choice, sending
+from ausbildung_bot.services import offer_choice, replies, sending
 from ausbildung_bot.storage.history import History
 from ausbildung_bot.worker import auto, run_log, run_settings
 
@@ -136,10 +136,14 @@ def test_apply_sends_and_records(tmp_path, monkeypatch):
 def test_an_error_after_the_send_never_leads_to_a_second_one(tmp_path, monkeypatch):
     history, sent, folder = setup_apply(tmp_path, monkeypatch, LETTER)
 
-    def disk_full(message, path):
-        raise OSError("disk full")
+    save_status = sending.Application.save_status
 
-    monkeypatch.setattr(sending, "save_eml", disk_full)
+    def disk_full(application, **values):
+        if values.get("state") == "sent":
+            raise OSError("disk full")
+        save_status(application, **values)
+
+    monkeypatch.setattr(sending.Application, "save_status", disk_full)
     with pytest.raises(OSError):
         sending.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "x"})
     assert len(sent) == 1
@@ -162,6 +166,48 @@ def test_an_offer_whose_delivery_is_unknown_is_never_sent_again(tmp_path, monkey
     assert offer_choice.sent_today(candidate, today) == 1
     auto.sync_history(history, [candidate])
     assert offer_choice.pick_offers(history, candidate, SETTINGS, TODAY) == []
+
+
+def test_without_a_copy_nothing_is_sent(tmp_path, monkeypatch):
+    history, sent, folder = setup_apply(tmp_path, monkeypatch, LETTER)
+
+    def disk_full(message, path):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(sending, "save_eml", disk_full)
+    with pytest.raises(OSError):
+        sending.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "x"})
+    assert sent == [] and storage.current().status("test-maria", "r1").get("state") != "sending"
+    assert history.entries["test-maria:r1"]["status"] == "new"
+
+
+def test_a_reply_to_an_interrupted_send_is_matched(tmp_path, monkeypatch):
+    history, _, folder = setup_apply(tmp_path, monkeypatch, LETTER)
+    messages = []
+
+    def lost(message, *args):
+        messages.append(message)
+        raise DeliveryUnknown("the mail may have left")
+
+    monkeypatch.setattr(sending, "send_message", lost)
+    with pytest.raises(DeliveryUnknown):
+        sending.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "x"})
+    known = replies.applications(make_candidate())
+    assert [application.sent_id for application in known] == [messages[0]["Message-ID"]]
+    assert replies.match_application("ausbildung@klinik-muster.de", "Rückfrage", "me@example.org", known) == (True, known[0])
+    assert replies.match_application("anna@elsewhere.de", "Rückfrage", "me@example.org", known, references=messages[0]["Message-ID"]) == (True, known[0])
+
+
+def test_a_failed_send_leaves_no_copy(tmp_path, monkeypatch):
+    history, _, folder = setup_apply(tmp_path, monkeypatch, LETTER)
+
+    def refused(*args):
+        raise ValueError("refused")
+
+    monkeypatch.setattr(sending, "send_message", refused)
+    with pytest.raises(ValueError):
+        sending.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "x"})
+    assert not (folder / "sent.eml").exists() and storage.current().status("test-maria", "r1")["state"] == "error"
 
 
 def test_two_candidates_of_one_mailbox_are_spaced_out_too(tmp_path, monkeypatch):

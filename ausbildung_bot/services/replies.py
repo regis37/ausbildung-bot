@@ -12,7 +12,7 @@ from ..config import Candidate
 from ..core.reply_kinds import classify, classify_long, is_automatic_header
 from ..integrations.mail import IMAP_HOSTS
 
-APPLIED_STATES = ("sent", "drafted", "eml", "portal")
+APPLIED_STATES = ("sent", "sending", "drafted", "eml", "portal")  # "sending": interrupted, the mail may have left
 FREE_MAIL_DOMAINS = {
     "gmail.com", "googlemail.com", "yahoo.com", "yahoo.de", "yahoo.fr", "web.de", "gmx.de", "gmx.net", "t-online.de",
     "outlook.com", "outlook.de", "hotmail.com", "hotmail.de", "live.de", "freenet.de", "aol.com", "icloud.com", "mail.de",

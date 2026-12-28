@@ -133,6 +133,16 @@ _ENTRIES: dict[str, tuple[str, str]] = {
     "not sent": ("non envoyée", "nicht verschickt"),
     "removed": ("retirée de la liste", "entfernt"),
 
+    # Interrupted sends
+    "To check": ("À vérifier", "Zu prüfen"),
+    "Interrupted sends: {n}": ("Envois interrompus : {n}", "Unterbrochene Sendungen: {n}"),
+    "{name}: look in the Sent folder.": ("{name} : regarde le dossier « Envoyés ».", "{name}: Sieh im Ordner „Gesendet“ nach."),
+    "The connection broke during the send. Look in the mailbox's Sent folder: is the e-mail there?": (
+        "La connexion a coupé pendant l'envoi. Regarde le dossier « Envoyés » de la boîte mail : le mail y est-il ?",
+        "Die Verbindung brach beim Versand ab. Sieh im Ordner „Gesendet“ des Postfachs nach: Ist die E-Mail dort?"),
+    "Yes, it was sent": ("Oui, il est parti", "Ja, sie ist raus"),
+    "No, send it again": ("Non, à renvoyer", "Nein, noch einmal senden"),
+
     # Candidate page
     "replies forwarded to {address}": ("réponses transférées à {address}", "Antworten weitergeleitet an {address}"),
     "Stop": ("Arrêter", "Stoppen"),
