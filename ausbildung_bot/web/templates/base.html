@@ -92,6 +92,7 @@
   .btn-primary:hover { background: var(--primary-dark); color: #fff; }
   .btn-soft { background: var(--primary-soft); border-color: var(--primary-soft); color: var(--primary-dark); font-weight: 600; }
   .btn-danger { color: var(--bad); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
   .btn-sm { min-height: 36px; padding: 0 12px; border-radius: 8px; font-size: 14px; }
   .btn-test { background: var(--ok-soft); border-color: var(--ok-dot); color: var(--ok); font-weight: 600; }
   .btn-test:hover { background: var(--ok-dot); border-color: var(--ok-dot); color: #fff; }
@@ -200,5 +201,15 @@
 <main>
 {% block content %}{% endblock %}
 </main>
+<script>
+  // The answer was received: say so, and block a second click. Disabled a moment later, or the clicked button's value would not be sent.
+  function lockForm(form) {
+    form.querySelector("[data-received]").hidden = false;
+    setTimeout(() => form.querySelectorAll("button").forEach((button) => { button.disabled = true; }), 0);
+  }
+  // A page that says "you can answer from 10:45" loads again at that time.
+  const waits = [...document.querySelectorAll("[data-reload-after]")].map((form) => Number(form.dataset.reloadAfter));
+  if (waits.length) setTimeout(() => location.reload(), Math.min(...waits) * 1000);
+</script>
 </body>
 </html>

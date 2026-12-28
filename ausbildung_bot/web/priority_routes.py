@@ -4,11 +4,13 @@ from fastapi.responses import FileResponse, RedirectResponse
 from ..services import audit
 from ..services.applications import Application, build_pdf
 from ..services.priority import APPROVED, DONE_BY_HAND, DRAFT, ERROR, MANUAL, REMOVED, SENDING, PriorityList, Target, clean_fields
+from ..services.sent import answer_wait
 from ..services.users import User
 from . import auth
 from .candidate_routes import accessible, store
 from .routes import page
 from .template_routes import candidate_object
+from .views import wait_label
 
 router = APIRouter()
 FIELDS = ("employer", "occupation", "email", "link", "address", "salutation", "about", "personal")
@@ -43,8 +45,9 @@ def review_page(request: Request, candidate_id: str, target: Target, errors: lis
     priorities = priority_list()
     saved_letter, saved_mail = priorities.letter(target)
     history = store().history()
+    wait = answer_wait(store().status(candidate_id, target.refnr)) if target.state == SENDING else None
     return page(
-        request, "priority.html", nav="home", candidate=candidate_object(candidate_id), target=target, errors=list(errors), notice=notice,
+        request, "priority.html", nav="home", candidate=candidate_object(candidate_id), target=target, errors=list(errors), notice=notice, wait=wait_label(wait),
         letter=saved_letter if letter is None else letter, mail=saved_mail if mail is None else mail,
         values=values or {name: getattr(target, name) or "" for name in FIELDS},
         warnings=priorities.duplicates({"email": target.email, "employer": target.employer}, history, ignore_id=target.id),
@@ -114,6 +117,10 @@ def change_state(request: Request, candidate_id: str, target_id: int, state: str
         DONE_BY_HAND: (MANUAL, DRAFT, ERROR),
         REMOVED: (DRAFT, APPROVED, MANUAL, ERROR),
     }
+    if target.state == state:  # a second click
+        return back(candidate_id)
+    if target.state == SENDING and answer_wait(store().status(candidate_id, target.refnr)):
+        return back(candidate_id, target.id, "send_waiting")
     if target.state not in allowed.get(state, ()):
         raise HTTPException(400)
     priority_list().set_state(target, state, "set back to draft after an interrupted sending: check the Sent folder first" if target.state == SENDING else "")

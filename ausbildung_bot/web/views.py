@@ -11,9 +11,9 @@ from ..core.reply_kinds import AUTOMATIC_KINDS, OUTCOMES
 from ..services import settings as app_settings
 from ..services.access import Ownership
 from ..services.offer_choice import mailbox_group, sent_today
-from ..services.priority import PriorityList
+from ..services.priority import SENDING, PriorityList
 from ..services.reply_log import ReplyLog, reply_kind
-from ..services.sent import interrupted_sends, sent_applications
+from ..services.sent import answer_wait, sent_applications, unfinished_sends
 from ..storage import Storage
 
 LOG_TAIL_LINES = 400
@@ -67,6 +67,11 @@ def short_when(value: str | None) -> str:
     return moment.strftime("%H:%M") if moment.date() == date.today() else moment.strftime("%d.%m, %H:%M")
 
 
+def wait_label(wait: datetime | None) -> dict | None:
+    """The time shown under a disabled button, and the seconds after which the page loads again."""
+    return {"time": short_when(wait.isoformat()), "seconds": int((wait - datetime.now()).total_seconds()) + 2} if wait else None
+
+
 def candidate_summary(store: Storage, candidate: Candidate, ownership: Ownership | None, names: dict[int, str]) -> dict:
     statuses = store.statuses(candidate.id)
     sent = [status for status in statuses.values() if status.get("state") == "sent"]
@@ -74,6 +79,7 @@ def candidate_summary(store: Storage, candidate: Candidate, ownership: Ownership
     today = date.today()
     priority = PriorityList.of(store)
     priority_states = Counter(target.state for target in priority.for_candidate(candidate.id)) if priority else Counter()
+    unfinished = [row | {"started_label": when(row["started"]), "wait": wait_label(row["wait"])} for row in unfinished_sends(candidate)]
     group = mailbox_group(candidate)
     shared = len(group) > 1
     return {
@@ -100,7 +106,12 @@ def candidate_summary(store: Storage, candidate: Candidate, ownership: Ownership
         "manual": priority_states["manual"],
         "approved": priority_states["approved"],
         "priority_total": sum(priority_states[state] for state in priority_states if state != "removed"),
-        "interrupted": [row | {"started_label": when(row["started"])} for row in interrupted_sends(candidate)],
+        "in_progress": [row for row in unfinished if row["wait"]],
+        "interrupted": [row for row in unfinished if not row["wait"]],
+        "priority_interrupted": sum(
+            1 for target in priority.for_candidate(candidate.id)
+            if target.state == SENDING and not answer_wait(statuses.get(target.refnr, {}))
+        ) if priority else 0,
         "last_sent": when(last),
         "last_sent_short": short_when(last),
         "errors": sum(1 for status in statuses.values() if status.get("state") == "error"),
@@ -137,10 +148,11 @@ def todos(summaries: list[dict], missing: dict[str, list[str]], _=lambda text, *
                           _("{names}: read them and choose the outcome.", names=" · ".join(candidate.name for candidate, _count in to_handle)),
                           f"/candidates/{to_handle[0][0].id}?tab=replies", "action"))
     for summary in summaries:
-        if summary.get("interrupted"):
-            items.append(Todo(_("To check"), _("Interrupted sends: {n}", n=len(summary["interrupted"])),
-                              _("{name}: look in the Sent folder.", name=summary["candidate"].name),
-                              f"/candidates/{summary['candidate'].id}?tab=applications", "bad"))
+        for tab, count in (("applications", len(summary.get("interrupted", []))), ("priority", summary.get("priority_interrupted", 0))):
+            if count:
+                items.append(Todo(_("To check"), _("Interrupted sends: {n}", n=count),
+                                  _("{name}: look in the Sent folder.", name=summary["candidate"].name),
+                                  f"/candidates/{summary['candidate'].id}?tab={tab}", "bad"))
         gaps = missing.get(summary["candidate"].id) or []
         if gaps and summary["candidate"].status == "active":
             items.append(Todo(_("Blocking"), _("{name}: not ready to apply", name=summary["candidate"].name),

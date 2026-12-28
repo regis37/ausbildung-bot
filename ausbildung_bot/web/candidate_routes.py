@@ -9,8 +9,9 @@ from ..core.reply_kinds import OUTCOMES
 from ..integrations.mail import check_login
 from ..services import audit, profiles
 from ..services.candidates import FEDERAL_STATES, LANGUAGE_LEVELS, MAIL_PROVIDERS
+from ..services.priority import is_priority_folder
 from ..services.secrets import MailSecrets, MissingKey, has_password
-from ..services.sent import interrupted_sends, settle_interrupted
+from ..services.sent import answer_wait, settle_interrupted
 from ..services.users import User
 from . import auth
 from .routes import page
@@ -184,11 +185,18 @@ def settle_send(request: Request, candidate_id: str, refnr: str, mail_left: str 
     accessible(user, candidate_id)
     auth.check_csrf(request, csrf)
     candidate = next(candidate for candidate in store().candidates() if candidate.id == candidate_id)
-    if mail_left not in ("yes", "no") or refnr not in {row["refnr"] for row in interrupted_sends(candidate)}:
+    status = store().status(candidate_id, refnr)
+    if mail_left not in ("yes", "no") or not status or is_priority_folder(refnr):
         raise HTTPException(400)
-    settle_interrupted(candidate, refnr, mail_left == "yes", user.name)
-    audit.record(auth.connection(), user.id, "interrupted_send_settled", candidate_id, f"{refnr}: {'sent' if mail_left == 'yes' else 'not sent'}")
-    return RedirectResponse(f"/candidates/{candidate_id}?tab=applications", status_code=303)
+    if status.get("state") != "sending":
+        notice = "send_answered"  # a second click, or somebody else was faster
+    elif answer_wait(status):
+        notice = "send_waiting"
+    else:
+        notice = "send_confirmed" if mail_left == "yes" else "send_again"
+        settle_interrupted(candidate, refnr, mail_left == "yes", user.name)
+        audit.record(auth.connection(), user.id, "interrupted_send_settled", candidate_id, f"{refnr}: {'sent' if mail_left == 'yes' else 'not sent'}")
+    return RedirectResponse(f"/candidates/{candidate_id}?tab=applications&notice={notice}", status_code=303)
 
 
 @router.post("/candidates/{candidate_id}/delete")

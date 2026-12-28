@@ -744,6 +744,8 @@ Never write passwords in code or in any versioned file.
 - [x] Runs 4 times a day without a window, wake-up from sleep (Windows Task Scheduler)
 - [ ] Status tracking (`rejected`, `interview`) and automatic follow-ups
 
+Smaller known points left for later: [docs/IMPROVEMENTS.md](docs/IMPROVEMENTS.md).
+
 ---
 
 ## License

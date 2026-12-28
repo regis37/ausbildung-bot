@@ -13,6 +13,10 @@
   "delete_confirm": ("bad", "Type the candidate id exactly to delete her."),
   "already_created": ("ok", "This candidate already exists (the form was probably sent twice): here is her profile."),
   "priority_invalid": ("bad", "Employer not added: the name, the training and an e-mail address or a link are needed (salutation like “Sehr geehrte Frau Name,”)."),
+  "send_confirmed": ("ok", "Noted: this application counts as sent."),
+  "send_again": ("ok", "Noted: the bot can apply to this offer again at its next run."),
+  "send_answered": ("ok", "This send already has its answer: nothing more to do."),
+  "send_waiting": ("warn", "This send is still being processed: wait a few minutes before you answer."),
   "approved": ("ok", "Approved: it goes out at the next run, before the normal offers."),
 } %}
 {% set cid = summary.candidate.id %}
@@ -103,20 +107,28 @@
     </details>
 
     {% elif tab == "applications" %}
-    {% if summary.interrupted %}
-    <div class="notice warn" role="note">
-      <strong>{{ _("Interrupted sends: {n}", n=summary.interrupted | length) }}</strong>
+    {% for sends, waiting in ((summary.interrupted, false), (summary.in_progress, true)) if sends %}
+    <div class="notice{% if not waiting %} warn{% endif %}"{% if waiting %} style="border-color: var(--line)"{% endif %} role="note">
+      {% if waiting %}
+      <strong>{{ _("Sends in progress: {n}", n=sends | length) }}</strong>
+      {% else %}
+      <strong>{{ _("Interrupted sends: {n}", n=sends | length) }}</strong>
       <p style="margin: 4px 0 0">{{ _("The connection broke during the send. Look in the mailbox's Sent folder: is the e-mail there?") }}</p>
-      {% for row in summary.interrupted %}
-      <form class="btn-row" style="margin-top: 8px" method="post" action="/candidates/{{ cid }}/applications/{{ row.refnr }}/interrupted">
+      {% endif %}
+      {% for row in sends %}
+      <form style="margin-top: 12px" method="post" action="/candidates/{{ cid }}/applications/{{ row.refnr }}/interrupted" onsubmit="lockForm(this)"{% if waiting %} data-reload-after="{{ row.wait.seconds }}"{% endif %}>
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <span><strong>{{ row.employer }}</strong> · {{ row.email }} · {{ row.started_label }}</span>
-        <button class="btn btn-sm" type="submit" name="mail_left" value="yes">{{ _("Yes, it was sent") }}</button>
-        <button class="btn btn-sm" type="submit" name="mail_left" value="no">{{ _("No, send it again") }}</button>
+        <div class="btn-row">
+          <span><strong>{{ row.employer }}</strong> · {{ row.email }} · {{ row.started_label }}</span>
+          <button class="btn btn-sm" type="submit" name="mail_left" value="yes" autocomplete="off"{% if waiting %} disabled{% endif %}>{{ _("Yes, it was sent") }}</button>
+          <button class="btn btn-sm" type="submit" name="mail_left" value="no" autocomplete="off"{% if waiting %} disabled{% endif %}>{{ _("No, send it again") }}</button>
+        </div>
+        {% if waiting %}<p class="muted small" style="margin: 4px 0 0">{{ _("This send is still being processed. You can answer from {time}.", time=row.wait.time) }}</p>{% endif %}
+        <p class="small" style="margin: 4px 0 0" role="status" data-received hidden>{{ _("Got it, your answer is being saved. No need to click again.") }}</p>
       </form>
       {% endfor %}
     </div>
-    {% endif %}
+    {% endfor %}
     {% if rows %}
     <p class="muted" style="margin: 0">{{ _("{interviews} interview(s) · {rejections} rejection(s) · {offers} offer(s). The outcome is suggested from the replies and can be changed by hand.", interviews=summary.interviews, rejections=summary.rejections, offers=summary.offers) }}</p>
     <div class="table-box stack">

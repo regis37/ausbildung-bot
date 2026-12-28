@@ -140,6 +140,21 @@ _ENTRIES: dict[str, tuple[str, str]] = {
     "The connection broke during the send. Look in the mailbox's Sent folder: is the e-mail there?": (
         "La connexion a coupé pendant l'envoi. Regarde le dossier « Envoyés » de la boîte mail : le mail y est-il ?",
         "Die Verbindung brach beim Versand ab. Sieh im Ordner „Gesendet“ des Postfachs nach: Ist die E-Mail dort?"),
+    "Sends in progress: {n}": ("Envois en cours : {n}", "Laufende Sendungen: {n}"),
+    "This send is still being processed. You can answer from {time}.": (
+        "Envoi en cours de traitement. Tu pourras répondre à partir de {time}.",
+        "Der Versand läuft noch. Du kannst ab {time} antworten."),
+    "Got it, your answer is being saved. No need to click again.": (
+        "C'est noté, ta réponse est en cours d'enregistrement. Pas besoin de recliquer.",
+        "Alles klar, deine Antwort wird gespeichert. Du musst nicht noch einmal klicken."),
+    "Noted: this application counts as sent.": ("C'est noté : cette candidature compte comme envoyée.", "Notiert: Diese Bewerbung zählt als verschickt."),
+    "Noted: the bot can apply to this offer again at its next run.": (
+        "C'est noté : le bot pourra de nouveau postuler à cette offre à son prochain passage.",
+        "Notiert: Der Bot kann sich beim nächsten Durchlauf wieder auf dieses Angebot bewerben."),
+    "This send already has its answer: nothing more to do.": ("Cet envoi a déjà sa réponse : plus rien à faire.", "Dieser Versand hat schon eine Antwort: nichts mehr zu tun."),
+    "This send is still being processed: wait a few minutes before you answer.": (
+        "Cet envoi est encore en cours de traitement : attends quelques minutes avant de répondre.",
+        "Dieser Versand läuft noch: Warte ein paar Minuten, bevor du antwortest."),
     "Yes, it was sent": ("Oui, il est parti", "Ja, sie ist raus"),
     "No, send it again": ("Non, à renvoyer", "Nein, noch einmal senden"),
 

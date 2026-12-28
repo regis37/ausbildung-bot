@@ -1,11 +1,12 @@
 from argparse import Namespace
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 
 from ausbildung_bot import storage
 from ausbildung_bot.__main__ import run_classify_replies
+from ausbildung_bot.services.priority import DRAFT, SENDING, PriorityList, clean_fields
 from ausbildung_bot.services.reply_log import ReplyLog
 from ausbildung_bot.services.users import Users
 from ausbildung_bot.web import create_app
@@ -91,15 +92,42 @@ def test_a_person_settles_an_interrupted_send(setup, mail_left, state, history_s
     assert "Interrupted sends: 1" in client.get("/").text
     page = client.get("/candidates/doe-jane?tab=applications").text
     csrf = page.split('name="csrf" value="')[1].split('"')[0]
-    assert "Klinik r8" in page and "Klinik r9" not in page  # r9 may still be going on
+    interrupted, in_progress = page.split("Interrupted sends: 1")[1].split("Sends in progress: 1")
+    assert "Klinik r8" in interrupted and " disabled>" not in interrupted
+    assert "Klinik r9" in in_progress and in_progress.count(" disabled>Yes, it was sent") == 1 and "You can answer from" in in_progress
     address = "/candidates/doe-jane/applications/{}/interrupted"
-    assert client.post(address.format("r9"), data={"mail_left": "no", "csrf": csrf}).status_code == 400
+    early = client.post(address.format("r9"), data={"mail_left": "no", "csrf": csrf})
+    assert early.headers["location"].endswith("notice=send_waiting") and setup.status("doe-jane", "r9")["state"] == "sending"
+    assert client.post(address.format("nope"), data={"mail_left": "no", "csrf": csrf}).status_code == 400
     assert client.post(address.format("r8"), data={"mail_left": "maybe", "csrf": csrf}).status_code == 400
     assert client.post(address.format("r8"), data={"mail_left": mail_left, "csrf": "forged"}).status_code == 403
-    assert client.post(address.format("r8"), data={"mail_left": mail_left, "csrf": csrf}).status_code == 303
+    answered = client.post(address.format("r8"), data={"mail_left": mail_left, "csrf": csrf})
+    assert "Noted: " in client.get(answered.headers["location"]).text
     status = setup.status("doe-jane", "r8")
     assert status["state"] == state and bool(status["sent_at"]) == (mail_left == "yes")
     assert (setup.application_folder("doe-jane", "r8") / "sent.eml").exists() == (mail_left == "yes")
     assert setup.history().entries["doe-jane:r8"]["status"] == history_status
     assert "Interrupted sends" not in client.get("/").text
-    assert client.post(address.format("r8"), data={"mail_left": mail_left, "csrf": csrf}).status_code == 400
+    second_click = client.post(address.format("r8"), data={"mail_left": "no", "csrf": csrf})
+    assert "already has its answer" in client.get(second_click.headers["location"]).text
+    assert setup.status("doe-jane", "r8")["state"] == state
+
+
+@pytest.mark.parametrize("minutes", [1, 20])
+def test_an_interrupted_priority_letter_is_on_the_dashboard(setup, minutes):
+    priorities, candidate = PriorityList(setup), setup.candidates()[0]
+    target = priorities.add(candidate, clean_fields({"employer": "Haus Sonne", "occupation": "Pflegefachfrau", "email": "info@haus-sonne.de"})[0], None)
+    priorities.set_state(target, SENDING)
+    started = datetime.now() - timedelta(minutes=minutes)
+    setup.update_status("doe-jane", target.refnr, state="sending", sent_at=started.isoformat(timespec="seconds"), recipient="info@haus-sonne.de")
+    Users(setup.connection).create("admin@example.org", "Admin", "correct-horse-battery", role="admin", status="active")
+    client = TestClient(create_app(), follow_redirects=False)
+    client.post("/login", data={"email": "admin@example.org", "password": "correct-horse-battery"})
+    assert ("Interrupted sends: 1" in client.get("/").text) == (minutes == 20)
+    address = f"/candidates/doe-jane/priority/{target.id}"
+    page = client.get(address).text
+    assert (" disabled>Not sent: back to draft" in page) == ("You can answer from" in page) == (minutes == 1)
+    csrf = page.split('name="csrf" value="')[1].split('"')[0]
+    for _click in range(2):
+        assert client.post(f"{address}/state", data={"state": "draft", "csrf": csrf}).status_code == 303
+    assert priorities.get("doe-jane", target.id).state == (SENDING if minutes == 1 else DRAFT)

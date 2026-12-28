@@ -4,6 +4,7 @@ A bot and a team web app that apply for German Ausbildung places on behalf of ca
 
 - Architecture and decisions: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Change log, one line per change (in English): [docs/PROGRESS.md](docs/PROGRESS.md). Add a line for every change.
+- Known points left for later: [docs/IMPROVEMENTS.md](docs/IMPROVEMENTS.md). Remove a point there once it is fixed.
 
 ## Working on the code
 
