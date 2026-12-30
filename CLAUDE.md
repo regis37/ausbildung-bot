@@ -8,7 +8,8 @@ A bot and a team web app that apply for German Ausbildung places on behalf of ca
 
 ## Working on the code
 
-- Python, FastAPI with Jinja2 and HTMX, SQLite. No separate frontend.
+- Python, FastAPI with Jinja2 and HTMX, SQLite. No separate frontend yet.
+- **Planned (2026-12-30): a React + Next.js front-end over a FastAPI JSON API, and a product for the applicants themselves.** Read "Where the project is going" in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before working on the web part: the migration plan (API routes and tests first, nothing of the current app may break) and the open points, such as the 1 GB RAM server that may not hold a Node process.
 - Tests: `python -m pytest -q` with the project venv (`.venv`). Keep them green before every commit. `ruff check .` must pass too (rules in `ruff.toml`, run by GitHub before the tests).
 - One file, one job; one function, one step. Split a function when it needs comments to mark its parts, not to reach a line count.
 - Names are whole words that say what the thing is: `candidate`, not `c`; `index`, not `i`. No one-letter name, not even in a comprehension or a lambda (checked by `tests/test_names.py`). When the outer name is taken, say how this one differs: `other`, `member`.
