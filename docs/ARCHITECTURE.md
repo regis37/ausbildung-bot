@@ -1,15 +1,17 @@
 # Architecture
 
-Target: a web app where team members manage their candidates, while a worker on a server searches offers, sends applications and watches replies. Built in small steps; the bot keeps working after every step.
+Today: a web app where team members manage their candidates, while a worker on a server searches offers, sends applications and watches replies. Built in small steps; the bot keeps working after every step.
+
+Next: a product for the applicants themselves, with a new React + Next.js front-end. See [Where the project is going](#where-the-project-is-going-decided-2026-12-30) at the end; nothing of it is built yet.
 
 Progress: [PROGRESS.md](PROGRESS.md).
 
-## Decisions
+## Decisions (current app)
 
 | Topic | Decision | Why |
 |---|---|---|
 | Language | Python everywhere | Reuse the existing bot, one language for a solo developer |
-| Web | FastAPI + server-rendered pages (Jinja2 + HTMX) | No separate frontend to build and maintain |
+| Web | FastAPI + server-rendered pages (Jinja2 + HTMX). To be replaced by a React + Next.js front-end over a FastAPI JSON API (see the end of this file) | No separate frontend to build and maintain |
 | Database | SQLite | One server, few users; one file to back up. Postgres only if ever needed |
 | Files | Documents, letters, PDFs and e-mails stay on disk | Binary files; the database only keeps their state |
 | Hosting | Existing free Oracle Cloud VM (1 GB RAM): Python venv + hardened systemd services and timers, Caddy (HTTPS). No Docker: its daemon costs too much memory here | Always on, replaces the laptop and the Task Scheduler; other apps on other subdomains |
@@ -75,4 +77,56 @@ Rule-based classification (`core/reply_kinds.py`), a `replies` table keyed by (c
 
 ## Deliberately postponed
 
-AI letter writing, React, Postgres, payments, mobile app.
+AI letter writing, Postgres, a native mobile app. (React and payments left this list on 2026-12-30: see below.)
+
+## Where the project is going (decided 2026-12-30)
+
+### The product
+
+- **For the applicants themselves**, not only for a team that manages candidates. The problem: applying is long, repetitive and manual. The promise: the app finds the offers that fit the profile, and the applicant applies in one click.
+- **Wider than nursing and Ausbildung**: also Werkstudent, Praktikum and duales Studium. The job-board API already covers them (one search parameter).
+- **A software tool, never placement**: we charge for automating applications, never for a place found. No promise of a place and no payment on result, in ads, terms or prices.
+- **Pay per application with prepaid credit packs**: a bigger pack makes each application cheaper; credits stay valid a long time; only an application really sent uses a credit, never a failed one.
+- **Volume first**: without partner schools or employers yet, we apply wherever we can. Partners come later.
+- **CAPTCHAs are never bypassed** (no disguised server, no paid solving service): a person solves them.
+
+### Target shape
+
+```
+Next.js front-end (React)
+  candidate space    new: profile, applications to validate, sent, important replies
+  back-office        rebuilt identical to today's pages, for the team
+        │  JSON over HTTPS, session cookie + CSRF
+FastAPI             API only: every page's data, the same permission checks
+services/ core/ integrations/ storage/ worker/   unchanged business logic
+```
+
+The layers and their import rules above stay as they are; `web/` changes from HTML pages to API routes.
+
+New pieces the product needs (none built yet):
+
+| Piece | What it does |
+|---|---|
+| Candidate accounts | A "candidate" role whose account owns exactly one candidate: their own. Today every account is a team member who manages candidates |
+| Credits | A credits ledger per account: packs bought, one credit used per application really sent, nothing used by a failed send |
+| GDPR | Explicit consent at sign-up; export and deletion of one's own data by the candidate (deletion exists today for the team only) |
+| Sending mail | One sending module that works both with our own domain and with the applicant's own mailbox, since that choice is still open |
+
+### Migration plan: nothing may break
+
+The current app keeps running for the whole job. All work is on branches; `main` gets it only when it works.
+
+1. **API routes**: FastAPI gets JSON routes next to the HTML ones, with the same data. The existing pages are not touched. Tests prove that each route returns the same data as its page.
+2. **Login and security for the API**: sessions, CSRF and access rights. The team agrees on the format of the routes before anyone splits off.
+3. **Then in parallel**, each on its own branch: the back-office rebuilt identical to today (page by page, compared with the original), and the new candidate space.
+4. **Merge and deploy** once everything is identical. Only then are the Jinja/HTMX templates removed.
+
+Both fronts depend on the API, so steps 1 and 2 come first. Two people changing the API at the same time is the main risk: agree on the routes before step 3.
+
+### Still open
+
+- **Hosting the front-end**: the server has 1 GB of RAM. A Next.js Node server next to the web app and the worker may not fit; a static export served by Caddy needs no Node process. To decide before step 3.
+- **Mail addresses**: our own domain (one address per applicant) or the applicant's own mailbox (app password, or "Sign in with Google" later).
+- **How applicants solve CAPTCHAs**: proposed, a daily list of prepared applications to validate, with the CAPTCHA shown at the moment of sending.
+- **Letters with AI**: a model hosted by us or an API; to be tested on real letters first. Until then, YAML templates.
+- **Product name and domain**: a serious German word ending in "-bewerbung", wider than Ausbildung.
