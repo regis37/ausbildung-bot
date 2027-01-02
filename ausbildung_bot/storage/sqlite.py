@@ -117,6 +117,12 @@ def _dump(data) -> str:
     return json.dumps(data, ensure_ascii=False)
 
 
+def _merged_status(values: dict) -> tuple[str, list[str]]:
+    """SQL that changes only these values. One statement does it, so the web app and the worker never undo each other's change."""
+    parameters = [part for name, value in values.items() for part in (f'$."{name}"', _dump(value))]
+    return f"json_set(status{', ?, json(?)' * len(values)})", parameters
+
+
 class SqliteHistory(History):
     def __init__(self, connection: sqlite3.Connection):
         self.connection = connection
@@ -181,10 +187,20 @@ class SqliteStorage(FolderLayout):
         return json.loads(row[0]) if row else {}
 
     def update_status(self, candidate_id: str, refnr: str, **values) -> dict:
-        status = self.status(candidate_id, refnr) | values
+        merge, parameters = _merged_status(values)
         with self.connection:
-            self.connection.execute("INSERT OR REPLACE INTO application_status VALUES (?, ?, ?)", (candidate_id, refnr, _dump(status)))
-        return status
+            self.connection.execute(
+                f"INSERT INTO application_status VALUES (?, ?, ?) ON CONFLICT (candidate, refnr) DO UPDATE SET status = {merge}",
+                (candidate_id, refnr, _dump(values), *parameters),
+            )
+        return self.status(candidate_id, refnr)
+
+    def update_existing_status(self, candidate_id: str, refnr: str, **values) -> bool:
+        """Like update_status, but never creates a status. False when there is none."""
+        merge, parameters = _merged_status(values)
+        with self.connection:
+            updated = self.connection.execute(f"UPDATE application_status SET status = {merge} WHERE candidate = ? AND refnr = ?", (*parameters, candidate_id, refnr))
+        return updated.rowcount > 0
 
     def statuses(self, candidate_id: str) -> dict[str, dict]:
         rows = self.connection.execute("SELECT refnr, status FROM application_status WHERE candidate = ? ORDER BY refnr", (candidate_id,))

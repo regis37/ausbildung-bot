@@ -52,6 +52,12 @@ def parse_offer(path: Path) -> dict[str, str]:
     return data
 
 
+def offer_details(folder: Path, status: dict) -> dict[str, str]:
+    """The offer as written in offer.md, or what the status keeps of it once the files of a rejected application are deleted."""
+    offer_file = folder / "offer.md"
+    return parse_offer(offer_file) if offer_file.exists() else status.get("offer") or {}
+
+
 def split_letter(text: str) -> tuple[str, str]:
     lines = text.strip().splitlines()
     if lines and lines[0].lower().startswith("betreff:"):
@@ -139,11 +145,12 @@ def create_draft(application: Application, env: dict[str, str] | None = None, re
     message = build_message(display_name(candidate.profile), sender, recipient, subject, message_body(application), attachment)
     password = env.get(password_key(candidate.id))
     now = datetime.now().isoformat(timespec="seconds")
+    sent_id = str(message["Message-ID"])
     if password:
         folder, removed = upload_draft(message, provider, sender, password, replace=replace)
-        application.save_status(state="drafted", recipient=recipient, attachment=attachment.name, drafted_at=now, mailbox_folder=folder)
+        application.save_status(state="drafted", recipient=recipient, attachment=attachment.name, drafted_at=now, mailbox_folder=folder, sent_id=sent_id)
         replaced = f", replaced {removed} old draft(s)" if removed else ""
         return f"draft created in {sender} ({folder}) for {recipient}{replaced}"
     eml = save_eml(message, application.folder / "draft.eml")
-    application.save_status(state="eml", recipient=recipient, attachment=attachment.name, drafted_at=now)
+    application.save_status(state="eml", recipient=recipient, attachment=attachment.name, drafted_at=now, sent_id=sent_id)
     return f"no password in .env ({password_key(candidate.id)}): saved {eml.name} for {recipient}"

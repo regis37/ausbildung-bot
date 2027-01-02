@@ -422,6 +422,9 @@ _ENTRIES: dict[str, tuple[str, str]] = {
     "The address and phone are added below. Empty: the whole letter becomes the e-mail.": ("L'adresse et le téléphone sont ajoutés en dessous. Vide : la lettre entière devient le mail.", "Adresse und Telefon werden darunter ergänzt. Leer: das ganze Anschreiben wird zur E-Mail."),
     "Save and approve for sending": ("Enregistrer et approuver pour l'envoi", "Speichern und zum Versand freigeben"),
     "Save the draft": ("Enregistrer le brouillon", "Entwurf speichern"),
+    "The letter is no longer on the server: the files of a rejected application are deleted.": (
+        "La lettre n'est plus sur le serveur : les fichiers d'une candidature refusée sont supprimés.",
+        "Das Anschreiben liegt nicht mehr auf dem Server: Die Dateien einer abgelehnten Bewerbung werden gelöscht."),
     "Letter sent": ("Lettre envoyée", "Verschicktes Anschreiben"),
     "E-mail": ("Mail", "E-Mail"),
     "Other actions": ("Autres actions", "Weitere Aktionen"),

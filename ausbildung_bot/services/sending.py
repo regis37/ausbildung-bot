@@ -77,7 +77,7 @@ class Mail:
         The copy is saved first: its Message-ID is what links a reply or a bounce to this application."""
         save_eml(self.message, self.application.folder / "sent.eml")
         self.sent_at = datetime.now().isoformat(timespec="seconds")
-        self.application.save_status(state="sending", recipient=self.recipient, attachment=self.attachment, sent_at=self.sent_at)
+        self.application.save_status(state="sending", recipient=self.recipient, attachment=self.attachment, sent_at=self.sent_at, sent_id=str(self.message["Message-ID"]))
 
     def send(self, env: dict[str, str]) -> None:
         candidate = self.application.candidate
@@ -89,7 +89,7 @@ class Mail:
             raise
         except Exception as error:
             (self.application.folder / "sent.eml").unlink(missing_ok=True)
-            self.application.save_status(state="error", error=_error_text(error), sent_at=None)
+            self.application.save_status(state="error", error=_error_text(error), sent_at=None, sent_id=None)
             raise
 
     def mark_sent(self) -> None:

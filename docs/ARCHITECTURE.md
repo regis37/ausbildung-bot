@@ -75,6 +75,8 @@ Upload in the app: choose the type (Lebenslauf, Abiturzeugnis, Übersetzung, …
 
 Rule-based classification (`core/reply_kinds.py`), a `replies` table keyed by (candidate, Message-ID) with one timestamp per delivery (forward, notification) so a retried run never delivers twice, and an outcome per application suggested from the replies and editable by hand.
 
+Each automatic run ends with a clean-up (`services/cleanup.py`): a sent application keeps only its texts (the PDF can be built again), and one with the outcome "rejected" loses these too after 14 days, the time to correct a wrong outcome. The status keeps what is still read afterwards: employer, position, link and the Message-ID of our mail.
+
 ## Deliberately postponed
 
 AI letter writing, Postgres, a native mobile app. (React and payments left this list on 2026-12-30: see below.)

@@ -65,6 +65,7 @@ def test_draft_without_password_writes_eml_and_merged_pdf(tmp_path, monkeypatch)
     assert "draft.eml" in result
     status = application.status
     assert status["state"] == "eml" and status["recipient"] == "info@muster.de"
+    assert f"Message-ID: {status['sent_id']}" in (application.folder / "draft.eml").read_text(encoding="utf-8")
     merged = application.folder / status["attachment"]
     assert len(PdfReader(str(merged)).pages) == 2
     assert merged.name == "Bewerbung_Max_Paul_Test_Muster_GmbH.pdf"

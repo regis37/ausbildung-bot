@@ -106,3 +106,24 @@ def test_migration_copies_every_state(tmp_path):
     assert target.is_paused() and target.last_search() == "2026-11-16"
     assert target.alert_day("c1") == "2026-11-15" and target.seen_replies("c1") == {"<m1>", "<m2>"}
     target.close()
+
+
+def test_a_status_change_touches_only_its_own_values(temporary_storage):
+    store = temporary_storage
+    assert store.update_existing_status("anna", "r1", state="sent") is False and store.statuses("anna") == {}
+    store.update_status("anna", "r1", state="sent", error="ü \"x\"", sent_at=None)
+    assert store.update_existing_status("anna", "r1", offer={"employer": "Müller"}, error=None) is True
+    assert store.status("anna", "r1") == {"state": "sent", "error": None, "sent_at": None, "offer": {"employer": "Müller"}}
+
+
+def test_two_connections_do_not_undo_each_other(tmp_path, monkeypatch):
+    from ausbildung_bot.storage import SqliteStorage
+    web, worker = SqliteStorage(tmp_path / "shared"), SqliteStorage(tmp_path / "shared")
+    web.update_status("anna", "r1", state="sent")
+    read = worker.status("anna", "r1")
+    monkeypatch.setattr(worker, "status", lambda *arguments: read)  # what the worker read before the web app wrote
+    web.update_status("anna", "r1", outcome="interview")
+    worker.update_status("anna", "r1", sent_id="<x@y>")
+    assert web.status("anna", "r1") == {"state": "sent", "outcome": "interview", "sent_id": "<x@y>"}
+    web.close()
+    worker.close()

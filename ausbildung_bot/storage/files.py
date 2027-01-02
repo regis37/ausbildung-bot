@@ -18,6 +18,8 @@ def _write_json(path: Path, data) -> None:
 
 
 class FileStorage(FolderLayout):
+    state_files = (STATUS_FILE,)
+
     def history(self) -> History:
         return History(self.data_dir / "history.json")
 
@@ -28,6 +30,13 @@ class FileStorage(FolderLayout):
         status = self.status(candidate_id, refnr) | values
         _write_json(self.application_folder(candidate_id, refnr) / STATUS_FILE, status)
         return status
+
+    def update_existing_status(self, candidate_id: str, refnr: str, **values) -> bool:
+        """Like update_status, but never creates a status. False when there is none."""
+        if not (self.application_folder(candidate_id, refnr) / STATUS_FILE).exists():
+            return False
+        self.update_status(candidate_id, refnr, **values)
+        return True
 
     def statuses(self, candidate_id: str) -> dict[str, dict]:
         return {

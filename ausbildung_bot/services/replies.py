@@ -11,6 +11,7 @@ from .. import storage
 from ..config import Candidate
 from ..core.reply_kinds import classify, classify_long, is_automatic_header
 from ..integrations.mail import IMAP_HOSTS
+from .applications import offer_details
 
 APPLIED_STATES = ("sent", "sending", "drafted", "eml", "portal")  # "sending": interrupted, the mail may have left
 FREE_MAIL_DOMAINS = {
@@ -73,10 +74,8 @@ def applications(candidate: Candidate) -> list[Application]:
     for refnr, status in store.statuses(candidate.id).items():
         if status.get("state") in APPLIED_STATES and status.get("recipient"):
             folder = store.application_folder(candidate.id, refnr)
-            employer = ""
-            if (folder / "offer.md").exists():
-                employer = next((line[12:].strip() for line in (folder / "offer.md").read_text(encoding="utf-8").splitlines() if line.startswith("- Employer:")), "")
-            found.append(Application(folder, status["recipient"].lower(), employer, status.get("sent_at") or status.get("drafted_at") or "", sent_message_id(folder)))
+            employer = offer_details(folder, status).get("employer", "")
+            found.append(Application(folder, status["recipient"].lower(), employer, status.get("sent_at") or status.get("drafted_at") or "", status.get("sent_id") or sent_message_id(folder)))
     return found
 
 

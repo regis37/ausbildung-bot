@@ -1,3 +1,4 @@
+import shutil
 from datetime import date
 from pathlib import Path
 from typing import Protocol
@@ -15,9 +16,13 @@ class Storage(Protocol):
 
     def application_folders(self, candidate_id: str) -> list[Path]: ...
 
+    def delete_application_files(self, candidate_id: str, refnr: str, names: set[str]) -> int: ...
+
     def status(self, candidate_id: str, refnr: str) -> dict: ...
 
     def update_status(self, candidate_id: str, refnr: str, **values) -> dict: ...
+
+    def update_existing_status(self, candidate_id: str, refnr: str, **values) -> bool: ...
 
     def statuses(self, candidate_id: str) -> dict[str, dict]: ...
 
@@ -43,6 +48,8 @@ class Storage(Protocol):
 
 
 class FolderLayout:
+    state_files: tuple[str, ...] = ()  # files of an application folder that hold its state, never deleted with the documents
+
     def __init__(self, root: Path = ROOT):
         self.root = root
         self.candidates_dir = root / "candidates"
@@ -57,6 +64,23 @@ class FolderLayout:
 
     def application_folders(self, candidate_id: str) -> list[Path]:
         return sorted(path for path in (self.letters_dir / candidate_id).glob("*") if path.is_dir())
+
+    def delete_application_files(self, candidate_id: str, refnr: str, names: set[str]) -> int:
+        """Deletes these files and subfolders of one application, and its folder when nothing is left. Returns the bytes freed."""
+        folder = self.application_folder(candidate_id, refnr)
+        freed = 0
+        for path in list(folder.iterdir()):
+            if path.name not in names or path.name in self.state_files:
+                continue
+            if path.is_dir():
+                freed += sum(file.stat().st_size for file in path.rglob("*") if file.is_file())
+                shutil.rmtree(path)
+            else:
+                freed += path.stat().st_size
+                path.unlink()
+        if not any(folder.iterdir()):
+            folder.rmdir()
+        return freed
 
     def close(self) -> None:
         pass

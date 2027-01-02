@@ -82,7 +82,7 @@ def test_a_person_settles_an_interrupted_send(setup, mail_left, state, history_s
         folder.mkdir(parents=True)
         (folder / "offer.md").write_text(f"# Pflege\n\n- Employer: Klinik {refnr}\n", encoding="utf-8")
         (folder / "sent.eml").write_text("Message-ID: <x@y>\n\n", encoding="utf-8")
-        setup.update_status("doe-jane", refnr, state="sending", sent_at=started, recipient=f"{refnr}@klinik.de", error="may have left")
+        setup.update_status("doe-jane", refnr, state="sending", sent_at=started, recipient=f"{refnr}@klinik.de", error="may have left", sent_id="<x@y>")
         history.record("doe-jane", refnr, f"Klinik {refnr}", 60, email=f"{refnr}@klinik.de")
         history.set_status("doe-jane", refnr, "selected")
     history.save()
@@ -105,7 +105,7 @@ def test_a_person_settles_an_interrupted_send(setup, mail_left, state, history_s
     assert "Noted: " in client.get(answered.headers["location"]).text
     status = setup.status("doe-jane", "r8")
     assert status["state"] == state and bool(status["sent_at"]) == (mail_left == "yes")
-    assert (setup.application_folder("doe-jane", "r8") / "sent.eml").exists() == (mail_left == "yes")
+    assert (setup.application_folder("doe-jane", "r8") / "sent.eml").exists() == (mail_left == "yes") == bool(status["sent_id"])
     assert setup.history().entries["doe-jane:r8"]["status"] == history_status
     assert "Interrupted sends" not in client.get("/").text
     second_click = client.post(address.format("r8"), data={"mail_left": "no", "csrf": csrf})

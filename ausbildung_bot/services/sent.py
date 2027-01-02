@@ -7,7 +7,7 @@ from openpyxl.styles import Font, PatternFill
 from .. import storage
 from ..config import OUTPUT_DIR, Candidate
 from ..core.jobs import JOB_PAGE_URL
-from .applications import parse_offer
+from .applications import offer_details, parse_offer
 from .priority import is_priority_folder
 from .reply_log import reply_kind
 
@@ -29,7 +29,7 @@ def sent_applications(candidate: Candidate) -> list[dict]:
         if status.get("state") != "sent":
             continue
         folder = store.application_folder(candidate.id, refnr)
-        offer = parse_offer(folder / "offer.md") if (folder / "offer.md").exists() else {}
+        offer = offer_details(folder, status)
         rows.append({
             "sent": status.get("sent_at") or status.get("drafted_at") or "",
             "employer": offer.get("employer", ""),
@@ -79,7 +79,7 @@ def settle_interrupted(candidate: Candidate, refnr: str, mail_left: bool, user_n
         store.update_status(candidate.id, refnr, state="sent", error=None)
     else:
         (store.application_folder(candidate.id, refnr) / "sent.eml").unlink(missing_ok=True)
-        store.update_status(candidate.id, refnr, state="error", error=f"not in the Sent folder, checked by {user_name}", sent_at=None)
+        store.update_status(candidate.id, refnr, state="error", error=f"not in the Sent folder, checked by {user_name}", sent_at=None, sent_id=None)
     history = store.history()
     history.set_status(candidate.id, refnr, "applied" if mail_left else "new")
     history.save()

@@ -129,7 +129,7 @@ def test_apply_sends_and_records(tmp_path, monkeypatch):
     assert ok and message == "sent to ausbildung@klinik-muster.de"
     assert len(sent) == 1 and sent[0]["X-Unsent"] is None
     assert storage.current().status("test-maria", "r1")["state"] == "sent"
-    assert (folder / "sent.eml").exists()
+    assert (folder / "sent.eml").exists() and storage.current().status("test-maria", "r1")["sent_id"] == sent[0]["Message-ID"]
     assert history.entries["test-maria:r1"]["status"] == "applied"
 
 
@@ -207,7 +207,8 @@ def test_a_failed_send_leaves_no_copy(tmp_path, monkeypatch):
     monkeypatch.setattr(sending, "send_message", refused)
     with pytest.raises(ValueError):
         sending.apply_to(history.entries["test-maria:r1"], make_candidate(), history, WRITER, JOBS(), SETTINGS, {"MAIL_PASSWORD_TEST_MARIA": "x"})
-    assert not (folder / "sent.eml").exists() and storage.current().status("test-maria", "r1")["state"] == "error"
+    status = storage.current().status("test-maria", "r1")
+    assert not (folder / "sent.eml").exists() and status["state"] == "error" and status["sent_id"] is None
 
 
 def test_two_candidates_of_one_mailbox_are_spaced_out_too(tmp_path, monkeypatch):

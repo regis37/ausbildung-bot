@@ -74,7 +74,8 @@
 <div class="split">
   <section class="wide">
     <h2 style="margin: 0; font-size: 18px">{{ _("Letter sent") }}</h2>
-    <div class="paper"><pre class="letter" lang="de">{{ letter }}</pre></div>
+    {% if letter %}<div class="paper"><pre class="letter" lang="de">{{ letter }}</pre></div>
+    {% else %}<p class="muted">{{ _("The letter is no longer on the server: the files of a rejected application are deleted.") }}</p>{% endif %}
   </section>
   {% if mail %}
   <aside class="side">

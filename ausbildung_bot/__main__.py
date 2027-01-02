@@ -25,6 +25,7 @@ from .services.secrets import runtime_env
 from .services.sent import sent_applications, write_sent_list
 from .storage.history import History
 from .worker.auto import is_paused, mark_searched, run_auto, searched_today, update_sent_lists
+from .worker.file_cleanup import clean_up_files
 from .worker.reply_check import check_replies
 from .worker.run_log import log
 from .worker.run_settings import load_settings
@@ -274,6 +275,7 @@ def auto_once(args: argparse.Namespace) -> int:
         result = run_auto(candidates, history, dry_run=args.dry_run)
     if not args.dry_run:
         check_replies(auto_candidates, load_settings(), runtime_env(), today)
+        clean_up_files(candidates, today)
         update_sent_lists(auto_candidates)
     return result
 
@@ -625,7 +627,7 @@ def run_portal_done(args: argparse.Namespace) -> int:
 
 def run_set_status(args: argparse.Namespace) -> int:
     store = storage.current()
-    if not store.application_folder(args.candidate, args.refnr).exists():
+    if not store.application_folder(args.candidate, args.refnr).exists() and not store.status(args.candidate, args.refnr):
         print(f"No application folder letters/{args.candidate}/{args.refnr}")
         return 1
     values = {}
